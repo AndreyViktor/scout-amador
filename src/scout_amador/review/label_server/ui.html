@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ball label review</title>
+<style>
+  :root {
+    --bg: #111418; --panel: #1a1f26; --line: #2a313b; --text: #e6e9ee; --muted: #8b95a3;
+    --label: #ffd84a; --ref2: #34d3ee; --det: #4ade80;
+    --draft: #4b5563; --confirmed: #22c55e; --corrected: #3b82f6; --hidden: #a855f7; --out: #ef4444; --interp: #f59e0b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 -apple-system, system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 18px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; }
+  .muted { color: var(--muted); }
+  .badge { padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; color: #0b0d10; }
+  #save { margin-left: auto; font-size: 12px; }
+  main { display: grid; grid-template-columns: 1fr 380px; gap: 12px; padding: 12px 16px 0; }
+  #stage { position: relative; }
+  canvas { display: block; }
+  #main { width: 100%; cursor: crosshair; background: #000; border-radius: 4px; }
+  aside { display: flex; flex-direction: column; gap: 10px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 6px; font-weight: 600; }
+  #zoom { width: 356px; height: 222px; cursor: crosshair; background: #000; border-radius: 4px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  button { background: #252c36; color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px; font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
+  button:hover { background: #2f3844; }
+  kbd { font: 11px ui-monospace, monospace; background: #0b0d10; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; color: var(--muted); float: right; }
+  .legend div { display: flex; align-items: center; gap: 8px; margin: 2px 0; }
+  .sw { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  footer { padding: 10px 16px 16px; }
+  #timeline { width: 100%; height: 34px; cursor: pointer; border-radius: 3px; }
+  #counts { margin-top: 6px; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="clip">Ball label review</h1>
+  <span id="pos" class="muted"></span>
+  <span id="badge" class="badge"></span>
+  <span id="src" class="muted"></span>
+  <span id="save" class="muted"></span>
+</header>
+<main>
+  <div id="stage"><canvas id="main"></canvas></div>
+  <aside>
+    <div class="card">
+      <h2>Close-up <span class="muted" id="zf"></span></h2>
+      <canvas id="zoom" width="712" height="444"></canvas>
+      <div class="muted" style="font-size:12px;margin-top:4px">Click in either view to place the ball.</div>
+    </div>
+    <div class="card">
+      <h2>Mark this frame</h2>
+      <div class="btns">
+        <button data-act="confirm">Ball is here <kbd>Enter</kbd></button>
+        <button data-act="hidden">Can't see it <kbd>H</kbd></button>
+        <button data-act="out">Out of frame <kbd>O</kbd></button>
+        <button data-act="undo">Undo <kbd>U</kbd></button>
+        <button data-act="use2">Use ref. 2 <kbd>2</kbd></button>
+        <button data-act="use3">Use detector <kbd>3</kbd></button>
+        <button data-act="nextDraft">Next unreviewed <kbd>N</kbd></button>
+        <button data-act="fill">Fill gaps <kbd>F</kbd></button>
+        <button data-act="play">Play / pause <kbd>P</kbd></button>
+        <button data-act="toggle">Hide markers <kbd>T</kbd></button>
+      </div>
+    </div>
+    <div class="card legend">
+      <h2>Markers</h2>
+      <div><span class="sw" style="background:var(--label)"></span>Label (what gets saved)</div>
+      <div><span class="sw" style="background:var(--ref2)"></span><span id="ref2name">Reference 2</span></div>
+      <div><span class="sw" style="background:var(--det);border-radius:2px"></span>Our detector</div>
+      <div class="muted" style="font-size:12px;margin-top:6px">
+        <kbd>←</kbd> <kbd>→</kbd> frame · <kbd>Shift</kbd> ×10 · <kbd>+</kbd> <kbd>−</kbd> zoom
+      </div>
+    </div>
+  </aside>
+</main>
+<footer>
+  <canvas id="timeline"></canvas>
+  <div id="counts" class="muted"></div>
+</footer>
+<script>
+const COL = { draft: '#4b5563', confirmed: '#22c55e', corrected: '#3b82f6', hidden: '#a855f7', out: '#ef4444',
+              interp: '#f59e0b', label: '#ffd84a', ref2: '#34d3ee', det: '#4ade80' };
+let D, L, cur = 0, showMarkers = true, zoomF = 4, playing = null;
+const undoStack = [];
+const imgs = new Map();
+const $ = id => document.getElementById(id);
+const main = $('main'), zoom = $('zoom'), tl = $('timeline');
+
+function img(f) {
+  if (f < 0 || f >= D.n) return null;
+  if (!imgs.has(f)) { const im = new Image(); im.onload = () => { if (f === cur) draw(); }; im.src = `/frames/${f}.jpg`; imgs.set(f, im); }
+  return imgs.get(f);
+}
+function pos(f) { const r = L[f]; return (r && r.x !== '' && r.x != null) ? [ +r.x, +r.y ] : null; }
+function kind(r) { return r.visibility === 'hidden' ? 'hidden' : r.visibility === 'out' ? 'out' : r.status; }
+function refNames() { return Object.keys(D.sources).filter(k => k !== D.draft); }
+
+// ---------- saving
+let saveTimer;
+function changed() {
+  $('save').textContent = 'Saving…';
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      const r = await fetch('/api/labels', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(L) });
+      $('save').textContent = r.ok ? `Saved to ${D.labels_path}` : 'Save failed: ' + (await r.text());
+    } catch (e) { $('save').textContent = 'Save failed: server not reachable'; }
+  }, 300);
+  draw();
+}
+function edit(f, fields) { undoStack.push([f, { ...L[f] }]); Object.assign(L[f], fields); changed(); }
+
+// ---------- actions
+function go(f) { cur = Math.max(0, Math.min(D.n - 1, f)); for (let i = -3; i <= 6; i++) img(cur + i); draw(); }
+function setXY(x, y) {
+  edit(cur, { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, visibility: 'visible', status: 'corrected', source: 'manual' });
+}
+const act = {
+  confirm() {
+    if (!pos(cur)) { alert('No position on this frame: click where the ball is first.'); return; }
+    edit(cur, { visibility: 'visible', status: L[cur].status === 'corrected' ? 'corrected' : 'confirmed' }); go(cur + 1);
+  },
+  hidden() { edit(cur, { visibility: 'hidden', status: L[cur].status === 'corrected' ? 'corrected' : 'confirmed' }); go(cur + 1); },
+  out() { edit(cur, { x: '', y: '', visibility: 'out', status: 'confirmed', source: 'manual' }); go(cur + 1); },
+  undo() { const u = undoStack.pop(); if (u) { L[u[0]] = u[1]; cur = u[0]; changed(); } },
+  use2() { const n = refNames()[0], p = n && D.sources[n][cur]; if (p) edit(cur, { x: p[0], y: p[1], visibility: 'visible', status: 'corrected', source: n }); },
+  use3() { const p = D.detector[cur]; if (p) edit(cur, { x: p[0], y: p[1], visibility: 'visible', status: 'corrected', source: 'detector' }); },
+  nextDraft() {
+    // Estimated positions first: they are the ones most often wrong.
+    const next = test => { for (let i = 1; i <= D.n; i++) { const f = (cur + i) % D.n; if (L[f].status === 'draft' && test(L[f])) return f; } return -1; };
+    let f = next(r => /interp/.test(r.source || ''));
+    if (f < 0) f = next(() => true);
+    if (f < 0) alert('Every frame has been reviewed.'); else go(f);
+  },
+  fill() {
+    // Re-interpolate unreviewed frames between reviewed frames that have a position.
+    const anchors = L.map((r, f) => (r.status !== 'draft' && pos(f)) ? f : -1).filter(f => f >= 0);
+    if (anchors.length < 2) { alert('Review at least two frames with a ball position first.'); return; }
+    const updates = [];
+    for (let k = 0; k + 1 < anchors.length; k++) {
+      const a = anchors[k], b = anchors[k + 1], pa = pos(a), pb = pos(b);
+      for (let f = a + 1; f < b; f++) if (L[f].status === 'draft') {
+        const t = (f - a) / (b - a);
+        updates.push([f, Math.round((pa[0] + t * (pb[0] - pa[0])) * 10) / 10, Math.round((pa[1] + t * (pb[1] - pa[1])) * 10) / 10]);
+      }
+    }
+    if (!updates.length) { alert('No unreviewed frames between reviewed ones.'); return; }
+    if (!confirm(`Re-interpolate ${updates.length} unreviewed frames between your reviewed frames?`)) return;
+    for (const [f, x, y] of updates) { undoStack.push([f, { ...L[f] }]); Object.assign(L[f], { x, y, source: 'interp_from_review' }); }
+    changed();
+  },
+  play() {
+    if (playing) { clearInterval(playing); playing = null; return; }
+    playing = setInterval(() => { if (cur >= D.n - 1) { clearInterval(playing); playing = null; } else go(cur + 1); }, 1000 / 15);
+  },
+  toggle() { showMarkers = !showMarkers; draw(); },
+};
+
+// ---------- drawing
+function crosshair(ctx, x, y, s, color, hidden) {
+  ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 2;
+  if (hidden) ctx.setLineDash([4, 3]);
+  const g = 7 * s, l = 18 * s;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.beginPath(); ctx.moveTo(x + dx * g, y + dy * g); ctx.lineTo(x + dx * l, y + dy * l); ctx.stroke(); }
+  ctx.beginPath(); ctx.arc(x, y, g + 2 * s, 0, 7); ctx.globalAlpha = .5; ctx.stroke(); ctx.restore();
+}
+function markers(ctx, toC, s) {
+  // trail of previous labels
+  ctx.save(); ctx.fillStyle = COL.label;
+  for (let i = 10; i >= 1; i--) { const p = pos(cur - i); if (p) { const [x, y] = toC(p); ctx.globalAlpha = .08 + .04 * (10 - i); ctx.beginPath(); ctx.arc(x, y, 2.5 * s, 0, 7); ctx.fill(); } }
+  ctx.restore();
+  if (showMarkers) {
+    const n2 = refNames()[0], p2 = n2 && D.sources[n2][cur], pd = D.detector[cur];
+    if (p2) { const [x, y] = toC(p2); ctx.strokeStyle = COL.ref2; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 5 * s, 0, 7); ctx.stroke(); }
+    if (pd) { const [x, y] = toC(pd); ctx.strokeStyle = COL.det; ctx.lineWidth = 2; ctx.strokeRect(x - 6 * s, y - 6 * s, 12 * s, 12 * s); }
+  }
+  const p = pos(cur);
+  if (p) { const [x, y] = toC(p); crosshair(ctx, x, y, s, COL.label, L[cur].visibility === 'hidden'); }
+}
+function draw() {
+  const im = img(cur), r = L[cur];
+  // main view
+  const w = main.clientWidth, h = Math.round(w * D.height / D.width), dpr = devicePixelRatio || 1;
+  if (main.width !== w * dpr) { main.width = w * dpr; main.height = h * dpr; main.style.height = h + 'px'; }
+  const ctx = main.getContext('2d'), sc = main.width / D.width;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, main.width, main.height);
+  if (im && im.complete) ctx.drawImage(im, 0, 0, main.width, main.height);
+  markers(ctx, p => [p[0] * sc, p[1] * sc], dpr);
+  if (r.visibility === 'out') { ctx.fillStyle = COL.out; ctx.font = `${16 * dpr}px system-ui`; ctx.fillText('OUT OF FRAME', 12 * dpr, 28 * dpr); }
+  // close-up around the label (or the last known position)
+  let c = pos(cur); for (let i = 1; !c && i < D.n; i++) c = pos(cur - i) || pos(cur + i);
+  c = c || [D.width / 2, D.height / 2];
+  const cw = zoom.width / zoomF, ch = zoom.height / zoomF, x0 = c[0] - cw / 2, y0 = c[1] - ch / 2;
+  zoom._view = { x0, y0, f: zoomF };
+  const z = zoom.getContext('2d'); z.imageSmoothingQuality = 'high';
+  z.fillStyle = '#000'; z.fillRect(0, 0, zoom.width, zoom.height);
+  if (im && im.complete) z.drawImage(im, x0, y0, cw, ch, 0, 0, zoom.width, zoom.height);
+  markers(z, p => [(p[0] - x0) * zoomF, (p[1] - y0) * zoomF], 2);
+  $('zf').textContent = `${zoomF}×`;
+  // header
+  const k = kind(r);
+  $('pos').textContent = `frame ${cur} / ${D.n - 1} · ${(cur / D.fps).toFixed(2)} s`;
+  $('badge').textContent = { draft: 'unreviewed', confirmed: 'confirmed', corrected: 'corrected', hidden: "can't see", out: 'out of frame' }[k];
+  $('badge').style.background = COL[k];
+  $('src').textContent = r.source ? `source: ${r.source}` : '';
+  drawTimeline();
+}
+function drawTimeline() {
+  const dpr = devicePixelRatio || 1, w = tl.clientWidth * dpr, h = tl.clientHeight * dpr;
+  if (tl.width !== w) { tl.width = w; tl.height = h; }
+  const ctx = tl.getContext('2d'), cw = w / D.n;
+  ctx.clearRect(0, 0, w, h);
+  const c = { draft: 0, confirmed: 0, corrected: 0, hidden: 0, out: 0 };
+  L.forEach((r, f) => {
+    const k = kind(r); c[k]++;
+    ctx.fillStyle = COL[k]; ctx.fillRect(f * cw, 0, Math.max(1, cw - (cw > 3 ? 1 : 0)), h * .72);
+    if (r.status === 'draft' && /interp/.test(r.source || '')) { ctx.fillStyle = COL.interp; ctx.fillRect(f * cw, h * .8, Math.max(1, cw - 1), h * .2); }
+  });
+  ctx.fillStyle = '#fff'; ctx.fillRect(cur * cw + cw / 2 - dpr, 0, 2 * dpr, h);
+  const done = D.n - c.draft;
+  $('counts').innerHTML = `Reviewed <b>${done}</b> / ${D.n} · confirmed ${c.confirmed} · corrected ${c.corrected} · can't see ${c.hidden} · out ${c.out}` +
+    ` &nbsp; <span style="color:${COL.interp}">▁</span> amber underline = filled in by interpolation in the draft, check these first`;
+}
+
+// ---------- input
+main.addEventListener('click', e => { const b = main.getBoundingClientRect(); setXY((e.clientX - b.left) / b.width * D.width, (e.clientY - b.top) / b.height * D.height); });
+zoom.addEventListener('click', e => {
+  const b = zoom.getBoundingClientRect(), v = zoom._view;
+  setXY(v.x0 + (e.clientX - b.left) / b.width * zoom.width / v.f, v.y0 + (e.clientY - b.top) / b.height * zoom.height / v.f);
+});
+let dragging = false;
+tl.addEventListener('mousedown', e => { dragging = true; seekTl(e); });
+addEventListener('mousemove', e => dragging && seekTl(e));
+addEventListener('mouseup', () => dragging = false);
+function seekTl(e) { const b = tl.getBoundingClientRect(); go(Math.floor((e.clientX - b.left) / b.width * D.n)); }
+document.querySelectorAll('button[data-act]').forEach(b => b.addEventListener('click', () => act[b.dataset.act]()));
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey) return;
+  const step = e.shiftKey ? 10 : 1, k = e.key.toLowerCase();
+  if (k === 'arrowright' || k === 'd') go(cur + step);
+  else if (k === 'arrowleft' || k === 'a') go(cur - step);
+  else if (k === 'enter' || k === ' ') act.confirm();
+  else if (k === 'h') act.hidden();
+  else if (k === 'o') act.out();
+  else if (k === 'u') act.undo();
+  else if (k === '2') act.use2();
+  else if (k === '3') act.use3();
+  else if (k === 'n') act.nextDraft();
+  else if (k === 'f') act.fill();
+  else if (k === 'p') act.play();
+  else if (k === 't') act.toggle();
+  else if (k === '+' || k === '=') { zoomF = Math.min(8, zoomF + 1); draw(); }
+  else if (k === '-') { zoomF = Math.max(2, zoomF - 1); draw(); }
+  else return;
+  e.preventDefault();
+});
+addEventListener('resize', () => draw());
+
+(async () => {
+  D = await (await fetch('/api/data')).json();
+  L = D.labels;
+  $('clip').textContent = `Ball labels · ${D.clip}`;
+  document.title = `Ball labels · ${D.clip}`;
+  $('ref2name').textContent = refNames()[0] ? `Reference: ${refNames()[0]}` : 'Reference (none loaded)';
+  $('save').textContent = `Saves to ${D.labels_path}`;
+  go(0);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+# Stage contracts
+
+What each stage reads, writes and does. Columns are in [data-model.md](data-model.md), and default settings are in [`configs/default.yaml`](../configs/default.yaml). Stages are declared in [`pipeline/dag.py`](../src/scout_amador/pipeline/dag.py).
+
+## detect
+
+- **Reads:** the source video. **Settings:** `detect`, except the device.
+- **Writes, in parts:** `persons`, `ball_candidates`, `frames`.
+- **Does:** runs the detector on every frame, saves the torso histogram of each person, and finds small moving blobs. A pixel counts as moving when it differs from both an earlier and a later frame. With `every` above 1, it analyses only the frames that number divides. With `crop_top`, the detector doesn't see the top of the frame. Motion always sees all of it.
+- **Resumes** at the first chunk with a missing part.
+- **Limits:** the stock model finds few balls. Motion also finds feet, shadows and reflections. The first and last frames of a video have no motion candidates. One file per game for now.
+
+## players
+
+- **Reads:** `frames`, `persons`. **Settings:** `players`, `pitch`.
+- **Writes:** `tracklets`.
+- **Does:** drops weak boxes and people whose feet are off the pitch, then links boxes with ByteTrack.
+- **Limits:** no appearance, so tracks break in duels, and one person gets several. A referee or a person standing inside the pitch polygon is tracked like a player.
+
+## teams
+
+- **Reads:** `tracklets`, `persons`. **Settings:** `teams`.
+- **Writes:** `tracklet_teams`.
+- **Does:** each frame votes for the vest colour that clearly leads in the torso, and a tracklet takes the team with enough votes. If colour doesn't settle it and the player stays in a `keeper_zones` polygon, they get that zone's team. Otherwise they are `uncertain`.
+- **Set per game:** `teams.names`, and `keeper_zones` if the keepers wear no bib.
+- **Limits:** fixed colour ranges. `black` also matches dark kit under other bibs, and shade. A game with a team in dark shirts needs a look at the result.
+
+## ball
+
+- **Reads:** `frames`, `ball_candidates`. **Settings:** `ball`, `pitch`.
+- **Writes:** `ball`.
+- **Does:** keeps candidates from the chosen sources, above the minimum score and on or near the pitch. Drops spots that fire in too many frames, then caps the list per frame. The strongest one left is the ball.
+- **Limits:** this is the baseline. It ignores the frames before and after, so it can jump to a knee or a head. Motion candidates are saved but not used until experiment E1. In a short clip, a ball that lies still for more than `static_max_share` of the time is dropped as a fixture.
+
+## possession
+
+- **Reads:** `tracklets`, `tracklet_teams`, `ball`. **Settings:** `possession`.
+- **Writes:** `possession_frames`, `possessions`.
+- **Does:** the player whose feet are nearest to the ball has it, if they are within `max_distance` player heights. Short losses don't end a possession, and very short possessions are dropped.
+- **Limits:** a ball flying past a player counts as near them. No ball means no possession.
+
+## events
+
+- **Reads:** `possessions`, `possession_frames`. **Settings:** `events`.
+- **Writes:** `events`.
+- **Does:** turns each pair of consecutive possessions into a candidate. Same team is a pass, different teams a turnover, and an uncertain team a change of possession. Long or unseen gaps lower the confidence.
+- **Limits:** no shots, goals or restarts. A broken track looks like a pass from a player to themselves, until linking exists.
+
+## review
+
+- **Reads:** `events`, `tracklets`, `ball`. **Settings:** `review`.
+- **Writes:** `review_queue`.
+- **Does:** lists low-confidence events, very short tracks, tracks that start where another ended, and long stretches without a ball.
+- **Limits:** ordered by time, not yet by importance.
+
+## report
+
+- **Reads:** the tables of all later stages. **Writes:** `summary.json`.
+
+## attacks
+
+Runs with `scout attacks`, not with `scout run`.
+
+- **Reads:** `ball`. **Settings:** `attacks`.
+- **Writes:** `attacks`, `attack_clips`.
+- **Does:** counts a sighting when the ball is in a goal region, strong enough, and not so big that it must be close to the camera. Sightings close in time are one visit, and visits with too few are dropped. Each visit gets a clip with some time before and after, and overlapping clips become one.
+- **Set per video:** `attacks.goals`, with `scout mark-goals`.
+- **Limits:** a visit is not a shot. The ball being fetched, or a pass near one's own goal, counts too. Sides are the image's left and right, not teams. The camera must not move.
+
+## Outside the pipeline
+
+### Attack clips
+
+`scout attacks <game>` runs `detect`, `ball` and `attacks`, looking at the ball `looks_per_second` times a second and without motion candidates. It has its own detection run, so it neither reuses nor replaces the one from `scout run`. Then it cuts the clips into `attacks/`. Only clips it made itself are ever replaced or removed. `attacks.csv` is rewritten every time, so keep notes elsewhere.
+
+`scout mark-goals <game>` opens a page, on this computer only, to click around each goal. `--at` picks the second to show.
+
+### Draft import
+
+`scout import-draft <clip> file.csv --name <model>` accepts one format:
+
+```
+frame,time_s,x,y,visibility,source
+0,0.0,1618,853,visible,detected
+1,0.033,1617,853,visible,interpolated
+2,0.067,,,hidden,
+```
+
+- Exactly these columns, and one row for every frame of the clip, in order.
+- `time_s` matches frame ÷ fps, within half a frame.
+- `visibility` is `visible`, `hidden` or `out`. A visible ball has a position; the others don't.
+- `source` is `detected`, `interpolated` or `manual`, and empty without a position.
+- Positions are inside the frame.
+
+Anything else is rejected, with the reasons. Nothing is repaired silently.
+
+### Label tool
+
+`scout label <clip>` opens the browser tool on this computer only. It starts from the saved labels, or from a draft if there are none. Every change is saved and logged at once. "Next unreviewed" goes to interpolated positions first.
+
+### Overlay
+
+`scout run <game> --overlay` also draws the results on the video. Use `--start` and `--stop` for a part of it.

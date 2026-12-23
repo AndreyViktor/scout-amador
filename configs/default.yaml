@@ -1,0 +1,111 @@
+# Every engine setting, with its default. This file is the only home of default values.
+# Override per game in data/games/<id>/config.yaml, or per run with --config.
+# Changing a section re-runs the stages that read it and the stages after them (ADR-003).
+
+pitch:
+  # Pitch polygon in source pixels: [[x, y], ...]. People whose feet are outside it are ignored.
+  polygon: null
+  # The ball may be this far outside the polygon, as a share of frame height (it flies).
+  ball_margin: 0.08
+
+detect:
+  # rfdetr-<nano|small|medium|base|large>[@<long side>][:<weights file>]
+  model: rfdetr-small@1280
+  # Share of the frame height to cut from the top before detection. Not validated for high balls yet (E1).
+  crop_top: 0.0
+  # Boxes below these scores are not saved. Kept low on purpose: later stages filter without the video.
+  min_person_score: 0.10
+  min_ball_score: 0.05
+  chunk_seconds: 120
+  # Analyse every n-th frame. Only `scout attacks` goes above 1: tracking and possession need every frame.
+  every: 1
+  device: auto          # auto | mps | cuda | cpu
+  motion:
+    enabled: true
+    # Compare each frame with the ones this many frames before and after. Also the chunk overlap.
+    lag: 2
+    threshold: 14
+    # Blob limits in pixels at 1080p; scaled to the real frame height.
+    min_area: 10
+    max_area: 350
+    max_side: 30
+    min_side: 3
+    # Most blobs saved per frame, strongest first.
+    max_per_frame: 60
+
+players:
+  min_score: 0.30
+  lost_seconds: 2.0
+  track_activation_threshold: 0.40
+  high_conf_det_threshold: 0.50
+  minimum_consecutive_frames: 2
+
+teams:
+  # Vest colours in this game. Set per game.
+  names: [red, blue]
+  # HSV ranges on OpenCV's scale (H 0-180, S and V 0-255): [[h, s, v] low, [h, s, v] high].
+  colors:
+    red: [[[0, 90, 60], [10, 255, 255]], [[170, 90, 60], [180, 255, 255]]]
+    orange: [[[10, 120, 80], [21, 255, 255]]]
+    yellow: [[[22, 90, 80], [39, 255, 255]]]   # wide enough for neon bibs
+    green: [[[40, 80, 50], [85, 255, 255]]]
+    blue: [[[95, 60, 30], [130, 255, 255]]]    # low S/V floor: dark vests in shade
+    white: [[[0, 0, 180], [180, 40, 255]]]
+    black: [[[0, 0, 0], [180, 255, 50]]]
+  # One frame votes for a colour when it covers this share of the torso and beats the next by the ratio.
+  min_share: 0.12
+  min_ratio: 1.5
+  # A tracklet gets a team when it has this many votes, and this share of its frames. Else "uncertain".
+  min_votes: 3
+  min_vote_share: 0.20
+  # Keepers often wear no vest: [{team: red, polygon: [[x, y], ...]}] around the goal each one defends.
+  keeper_zones: []
+  keeper_zone_share: 0.8
+
+ball:
+  # Candidate sources the tracker may use. Motion joins after experiment E1.
+  sources: [detector]
+  min_score: 0.10
+  # Spots that fire in more than this share of all frames are fixtures (lights, signs), not the ball.
+  static_max_share: 0.25
+  static_cell_px: 8
+  max_candidates: 20
+
+possession:
+  # Largest ball-to-feet distance that counts, in player heights.
+  max_distance: 0.6
+  # Distance used when the ball is inside a player's box, such as a keeper holding it.
+  in_box_distance: 0.3
+  gap_tolerance_s: 0.5
+  min_segment_s: 0.15
+  merge_gap_s: 1.0
+
+events:
+  long_gap_s: 3.0
+  medium_max_gap_s: 1.5
+  medium_min_visible: 0.7
+  low_visible: 0.5
+
+review:
+  short_track_s: 1.0
+  switch_max_gap_s: 2.0
+  switch_max_distance: 1.5   # in player heights
+  switch_grace_s: 0.5
+  ball_gap_s: 3.0
+
+attacks:
+  # Image region around each goal, in source pixels: {left: [[x, y], ...], right: [...]}.
+  # Set per video with `scout mark-goals`.
+  goals: {}
+  # The ball may be this far outside the region, as a share of frame height.
+  margin: 0.02
+  looks_per_second: 5
+  min_score: 0.15
+  # A ball larger than this share of frame height is close to the camera, not at the goal.
+  max_ball_size: 0.03
+  # Sightings at one goal at most visit_gap_s apart are one visit. min_sightings depends on looks_per_second.
+  visit_gap_s: 2.0
+  min_sightings: 3
+  # The clip starts and ends this long before and after the visit.
+  before_s: 5.0
+  after_s: 3.0

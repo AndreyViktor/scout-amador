@@ -1,0 +1,88 @@
+"""The default pipeline. A new analysis is a new stage here, not a change to an existing one."""
+
+from scout_amador.core.config import EngineConfig
+from scout_amador.core.errors import ScoutError
+from scout_amador.events.attacks import attack_clips, goal_visits
+from scout_amador.events.possession import possession_by_frame, possession_segments
+from scout_amador.events.rules import candidate_events
+from scout_amador.review.flags import review_queue
+from scout_amador.tracking.ball import filter_candidates, strongest_candidate
+from scout_amador.tracking.players import track_players
+
+from .detect import run_detect
+from .report import run_report
+from .stage import Context, Stage
+from .teams import run_teams
+
+
+def _sections(*names: str):
+    return lambda c: {n: getattr(c, n).model_dump(mode="json") for n in names}
+
+
+def _detect_settings(c: EngineConfig) -> dict:
+    # The device is left out: the same run on a Mac or on CUDA is the same run (ADR-002).
+    return {"detect": c.detect.model_dump(mode="json", exclude={"device"})}
+
+
+def _players(ctx: Context) -> None:
+    c = ctx.config
+    frames, persons = ctx.read("detect", "frames"), ctx.read("detect", "persons")
+    fps = ctx.workspace.info.fps
+    ctx.write("tracklets", track_players(frames, persons, fps, c.players, c.pitch.polygon))
+
+
+def _ball(ctx: Context) -> None:
+    c, info = ctx.config, ctx.workspace.info
+    frames, candidates = ctx.read("detect", "frames"), ctx.read("detect", "ball_candidates")
+    kept = filter_candidates(
+        candidates, len(frames), info.height, c.ball, c.pitch.polygon, c.pitch.ball_margin
+    )
+    ctx.write("ball", strongest_candidate(frames, kept))
+
+
+def _possession(ctx: Context) -> None:
+    c = ctx.config.possession
+    by_frame = possession_by_frame(ctx.read("players", "tracklets"), ctx.read("ball", "ball"), c)
+    teams = ctx.read("teams", "tracklet_teams")
+    team_of = dict(zip(teams["tracklet_id"], teams["team"], strict=True))
+    ctx.write("possession_frames", by_frame)
+    ctx.write("possessions", possession_segments(by_frame, team_of, ctx.workspace.info.fps, c))
+
+
+def _events(ctx: Context) -> None:
+    possessions = ctx.read("possession", "possessions")
+    by_frame = ctx.read("possession", "possession_frames")
+    ctx.write("events", candidate_events(possessions, by_frame, ctx.config.events))
+
+
+def _review(ctx: Context) -> None:
+    events, tracklets = ctx.read("events", "events"), ctx.read("players", "tracklets")
+    ctx.write("review_queue", review_queue(events, tracklets, ctx.read("ball", "ball"), ctx.config.review))
+
+
+def _attacks(ctx: Context) -> None:
+    c, info = ctx.config.attacks, ctx.workspace.info
+    if not c.goals:
+        raise ScoutError(f"no goals marked; use `scout mark-goals {info.id}`")
+    visits = goal_visits(ctx.read("ball", "ball"), info.height, c)
+    attacks, clips = attack_clips(visits, info.frames / info.fps, c)
+    ctx.write("attacks", attacks)
+    ctx.write("attack_clips", clips)
+
+
+DEFAULT_STAGES = (
+    Stage("detect", 2, (), _detect_settings, run_detect, resumable=True, reads_video=True),
+    Stage("players", 1, ("detect",), _sections("players", "pitch"), _players),
+    Stage("teams", 1, ("detect", "players"), _sections("teams"), run_teams),
+    Stage("ball", 2, ("detect",), _sections("ball", "pitch"), _ball),
+    Stage("possession", 1, ("players", "teams", "ball"), _sections("possession"), _possession),
+    Stage("events", 1, ("possession",), _sections("events"), _events),
+    Stage("review", 1, ("events", "players", "ball"), _sections("review"), _review),
+    Stage("report", 2, ("teams", "ball", "possession", "events", "review"), _detect_settings, run_report),
+)
+
+#: What `scout attacks` runs, on fewer frames: only the ball is needed.
+ATTACK_STAGES = (
+    *(s for s in DEFAULT_STAGES if s.name in ("detect", "ball")),
+    Stage("attacks", 1, ("ball",), _sections("attacks"), _attacks),
+)

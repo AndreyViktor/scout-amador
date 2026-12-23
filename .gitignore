@@ -1,0 +1,17 @@
+# Footage never goes into git (ADR-009). Neither do weights.
+/data/
+/models/
+*.pt
+*.pth
+*.onnx
+
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+dist/
+*.egg-info/
+.DS_Store
+.env
+.claude/settings.local.json

@@ -1,0 +1,123 @@
+# Architecture
+
+## Context
+
+```mermaid
+flowchart LR
+  cam[GoPro recording] --> store[(OneDrive)]
+  store -. M1 .-> ws[Game workspace<br/>data/games/id]
+  ws --> engine[scout run]
+  engine --> tables[Tables and review queue]
+  tables --> person[Reviewer]
+  person -->|corrections| ws
+  opus[Opus 5.6 drafts] -->|import-draft| ws
+  tables -. later .-> app[App]
+```
+
+Dotted lines are not built yet.
+
+## Stages
+
+Each box is a stage that reads saved tables and writes its own. Only `detect` reads the full video.
+
+```mermaid
+flowchart TD
+  video[/source video/] --> detect
+  detect --> players
+  detect --> teams
+  players --> teams
+  detect --> ball
+  players --> possession
+  teams --> possession
+  ball --> possession
+  possession --> events
+  events --> review
+  players --> review
+  ball --> review
+  teams & ball & possession & events & review --> report
+  ball -. scout attacks .-> attacks
+```
+
+What each stage reads, writes and does is in [stage-contracts.md](stage-contracts.md). The tables are in [data-model.md](data-model.md).
+
+## How caching works
+
+- **Key.** A stage's run folder is named by a hash of its name and version, the settings it declares, and the keys of the stages it reads. `detect` also includes the video's fingerprint, saved when the game was added, so the video itself isn't needed to check.
+- **Run id.** Each time a stage really runs, its manifest gets a new run id and records the run ids it was built from.
+- **Up to date** means three things: the manifest exists, every output file is there, and the recorded run ids are still the current ones.
+- **So:** changing `teams` re-runs `teams` and what follows it. Deleting an output re-runs its stage and what follows it. Going back to earlier settings is free, because the old folder is still there.
+- **Crashes.** Tables are written through a temporary file, and the manifest comes last. A stage without a manifest isn't done. `detect` keeps its finished chunks; other stages start clean.
+- **Raise a stage's `version`** when its code changes what it produces. Nothing does this for you.
+
+Reasons: [ADR-003](decisions/003-staged-pipeline.md).
+
+## The dependency rule
+
+Modules import `core` and their own libraries, never each other. Only `pipeline/` and `cli/` combine modules, and `pipeline/` never imports `cli/`. [`tests/test_architecture.py`](../tests/test_architecture.py) checks this.
+
+## Modules
+
+| Module | Holds | Still to come |
+|---|---|---|
+| `core/` | Vocabulary, settings, table schemas, polygon tests | |
+| `video/` | Probe, frame reader, H.264 writer, constant-rate conversion, clip cutter | |
+| `detection/` | The detector interface, RF-DETR, model specs, roof crop | Trained weights (M3) |
+| `motion/` | Ball candidates from frame differences | |
+| `tracking/` | Player tracklets, ball candidate filters, ball baseline | Offline ball search and `linking.py` (M2) |
+| `teams/` | Torso histogram, colour vote | |
+| `events/` | Possession, candidate events, attacks | |
+| `review/` | Review queue, corrections log, label tool, goal marking | |
+| `labels/` | Label store, draft importer | `drafting.py`, COCO and WASB export (M1) |
+| `evaluation/` | Ball scoring by zone | Player and event metrics |
+| `render/` | Drawing on frames | |
+| `storage/` | Game workspaces | Storage interface and OneDrive adapter (M1) |
+| `pipeline/` | Stages, runner, benchmark, adding games, overlay | Games split over several files (M1) |
+| `cli/` | The `scout` command | `clip`, `draft` and `export` (M1) |
+
+## Stack
+
+| Part | Choice | Why |
+|---|---|---|
+| Language and packages | Python 3.12, uv | [ADR-002](decisions/002-python-uv.md) |
+| Pipeline | Own runner, saved stages | [ADR-003](decisions/003-staged-pipeline.md) |
+| Tables | Parquet, polars, DuckDB if wanted | [ADR-004](decisions/004-parquet-tables.md) |
+| Detection | RF-DETR Small | [ADR-006](decisions/006-rf-detr.md) |
+| Ball candidates | Detector and motion | [ADR-007](decisions/007-ball-candidates.md) |
+| Ball tracking | Baseline now, offline search next | [ADR-007b](decisions/007b-offline-ball-tracking.md) |
+| Player tracking | ByteTrack from `trackers` | [ADR-008](decisions/008-bytetrack.md) |
+| Footage | Local files now, OneDrive through rclone next | [ADR-009](decisions/009-storage.md) |
+| Compute | Mac, Colab, serverless L4 | [ADR-010](decisions/010-compute.md) |
+| Labels | Own browser tool | [ADR-011](decisions/011-labels.md) |
+| Drafting | Opus 5.6 at low effort | [ADR-015](decisions/015-opus-drafts.md) |
+
+## All decisions
+
+| ADR | Title | Status |
+|---|---|---|
+| [001](decisions/001-new-repo-frozen-lab.md) | New repo; the lab stays frozen | Accepted |
+| [002](decisions/002-python-uv.md) | Python 3.12, uv and a lockfile | Accepted |
+| [003](decisions/003-staged-pipeline.md) | Stages with saved, versioned artifacts | Accepted |
+| [004](decisions/004-parquet-tables.md) | Parquet tables, JSON manifests | Accepted |
+| [005](decisions/005-provenance.md) | Every record says how sure we are | Accepted |
+| [006](decisions/006-rf-detr.md) | RF-DETR for players and first for the ball | Accepted |
+| [007](decisions/007-ball-candidates.md) | A list of ball candidates | Accepted |
+| [007b](decisions/007b-offline-ball-tracking.md) | Offline ball tracking | Accepted, not built |
+| [008](decisions/008-bytetrack.md) | ByteTrack for players | Accepted |
+| [009](decisions/009-storage.md) | Storage interface, OneDrive | Accepted, not built |
+| [010](decisions/010-compute.md) | Mac, Colab, serverless L4 | Accepted |
+| [011](decisions/011-labels.md) | Label tool, draft format, bursts | Accepted, partly built |
+| [012](decisions/012-evaluation.md) | Held-out games and field zones | Accepted |
+| [013](decisions/013-first-deliverable.md) | Ball and possession first; attack clips as the first feature | Accepted |
+| [014](decisions/014-pixel-coordinates.md) | Pixels for now | Accepted |
+| [015](decisions/015-opus-drafts.md) | Opus drafts clips | Accepted, not built |
+| [016](decisions/016-tracklet-linking.md) | Linking tracklets offline | Accepted, not built |
+
+## Where later features plug in
+
+| Feature | What gets added | Needs first |
+|---|---|---|
+| Distance, speed, heatmaps | A `calibration` stage, then a stage that reads its table | Lens correction and homography |
+| Player statistics and profiles | A stage after `events` and linking | Linking, and a line-up per game |
+| Other highlights | A stage that picks time ranges | Reviewed events |
+| Identity across games, balanced teams | A layer above games. Workspaces stay as they are | Player statistics |
+| The app | A reader of the tables, and a writer of corrections | Gate D2 |

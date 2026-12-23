@@ -1,0 +1,222 @@
+"""The scout command."""
+
+import json
+import webbrowser
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+from scout_amador.core.config import EngineConfig, load_config
+from scout_amador.core.errors import ScoutError
+from scout_amador.storage.workspace import Workspace, data_root
+
+app = typer.Typer(no_args_is_help=True, add_completion=False, help=__doc__, pretty_exceptions_enable=False)
+games = typer.Typer(no_args_is_help=True, help="List and add games and clips.")
+app.add_typer(games, name="games")
+
+GameId = Annotated[str, typer.Argument(help="Game or clip id, as in `scout games list`.")]
+ConfigFile = Annotated[Path | None, typer.Option("--config", help="Settings on top of the game's own.")]
+
+
+def _open(game: str, config: Path | None = None) -> tuple[Workspace, EngineConfig]:
+    ws = Workspace.open(data_root(), game)
+    goals = ws.goals_path if ws.goals_path.exists() else None
+    return ws, load_config(ws.config_path, goals, config)
+
+
+def _serve(server: ThreadingHTTPServer, browser: bool) -> None:
+    url = f"http://127.0.0.1:{server.server_address[1]}/"
+    typer.echo(f"open {url}  (Ctrl+C to stop)")
+    if browser:
+        webbrowser.open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        typer.echo("stopped")
+    finally:
+        server.server_close()
+
+
+@games.command("list")
+def games_list() -> None:
+    """Show every game and clip in the data folder."""
+    for game_id in Workspace.ids(data_root()):
+        i = Workspace.open(data_root(), game_id).info
+        typer.echo(f"{i.id:<20} {i.kind:<5} {i.frames / i.fps:8.1f} s  {i.width}x{i.height} @ {i.fps:g} fps")
+
+
+@games.command("add")
+def games_add(
+    game: GameId,
+    video: Path,
+    clip: Annotated[bool, typer.Option("--clip", help="A short sample, not a full game.")] = False,
+    copy: Annotated[bool, typer.Option("--copy", help="Copy the video into the data folder.")] = False,
+) -> None:
+    """Add a constant-frame-rate video."""
+    from scout_amador.pipeline.register import register
+
+    ws = register(data_root(), game, video, "clip" if clip else "game", copy)
+    typer.echo(f"added {ws.dir}")
+
+
+@app.command()
+def run(
+    game: GameId,
+    config: ConfigFile = None,
+    overlay: Annotated[bool, typer.Option("--overlay", help="Also render an annotated video.")] = False,
+    start: Annotated[float, typer.Option(help="Overlay start, in seconds.")] = 0.0,
+    stop: Annotated[float | None, typer.Option(help="Overlay end, in seconds.")] = None,
+) -> None:
+    """Analyse a game. Stages whose results are still valid are skipped."""
+    from scout_amador.pipeline.dag import DEFAULT_STAGES
+    from scout_amador.pipeline.overlay import render_overlay
+    from scout_amador.pipeline.runner import run_pipeline
+
+    ws, settings = _open(game, config)
+    if settings.detect.every != 1:
+        raise ScoutError("tracking and possession need every frame: set detect.every to 1")
+    done = run_pipeline(DEFAULT_STAGES, ws, settings, typer.echo)
+    typer.echo((done["report"].dir / "summary.json").read_text())
+    if overlay:
+        out = ws.dir / "overlay.mp4"
+        render_overlay(ws, settings, out, start, stop)
+        typer.echo(f"wrote {out}")
+
+
+@app.command()
+def label(
+    game: GameId,
+    draft: Annotated[str | None, typer.Option(help="Draft to start from when nothing is labelled.")] = None,
+    port: int = 8765,
+    browser: Annotated[bool, typer.Option(help="Open the page.")] = True,
+) -> None:
+    """Review ball labels in the browser."""
+    from scout_amador.pipeline.label import open_session
+    from scout_amador.review.label_server.server import make_server
+
+    ws, _ = _open(game)
+    _serve(make_server(open_session(ws, draft, typer.echo), port), browser)
+
+
+@app.command("mark-goals")
+def mark_goals(
+    game: GameId,
+    at: Annotated[float, typer.Option(help="Second of the video to show.")] = 0.0,
+    port: int = 8766,
+    browser: Annotated[bool, typer.Option(help="Open the page.")] = True,
+) -> None:
+    """Draw a region around each goal, once per video."""
+    from scout_amador.pipeline.goals import open_goals
+    from scout_amador.review.goal_marker.server import make_server
+
+    ws, settings = _open(game)
+    _serve(make_server(open_goals(ws, settings, at), port), browser)
+
+
+@app.command()
+def attacks(game: GameId, config: ConfigFile = None) -> None:
+    """Cut a clip each time the ball gets near a goal."""
+    from scout_amador.pipeline.attacks import find_attacks, write_clips
+
+    ws, settings = _open(game, config)
+    clips = find_attacks(ws, settings, typer.echo)
+    cut = write_clips(ws, clips, typer.echo)
+    total, length = float((clips["end_s"] - clips["start_s"]).sum()), ws.info.frames / ws.info.fps
+    typer.echo(
+        f"{len(clips)} clips ({cut} new) in {ws.attacks_dir}\n"
+        f"{total / 60:.1f} of {length / 60:.1f} minutes to watch ({total / length:.0%})"
+    )
+
+
+@app.command("import-draft")
+def import_draft(
+    game: GameId, csv_file: Path, name: Annotated[str, typer.Option(help="Such as opus56.")]
+) -> None:
+    """Check a model's ball draft and add it to a clip."""
+    from scout_amador.labels.importer import read_draft
+    from scout_amador.labels.store import LabelStore
+    from scout_amador.pipeline.label import label_meta
+
+    if not name.replace("-", "").replace("_", "").isalnum():
+        raise ScoutError("a draft name may only have letters, digits, - and _")
+    ws, _ = _open(game)
+    path = LabelStore(ws.labels_dir).save_draft(name, read_draft(csv_file, label_meta(ws)))
+    typer.echo(f"imported {path}")
+
+
+@app.command()
+def bench(
+    game: GameId,
+    model: Annotated[list[str], typer.Option(help="Such as rfdetr-small@1280. Repeatable.")],
+    config: ConfigFile = None,
+) -> None:
+    """Score ball detectors on a labelled clip."""
+    from scout_amador.pipeline.bench import run_benchmark
+
+    ws, settings = _open(game, config)
+    for spec in model:
+        r = run_benchmark(ws, spec, settings, typer.echo)
+        b = r["best"]
+        typer.echo(
+            f"  best score {b['score']}: recall {b['recall']:.1%}, precision {b['precision']:.1%} "
+            f"({b['tp']} right, {b['fp']} wrong)\n"
+            f"  reachable {r['reachable']:.1%}, after filters {r['reachable_after_filters']:.1%}, "
+            f"after the cap {r['reachable_after_cap']:.1%}\n"
+            f"  {r['ms_per_frame']:.0f} ms per frame, {r['persons_per_frame']:.1f} people per frame"
+        )
+        for z in r["zones"]:
+            typer.echo(f"    {z['zone']:<20} {z['recall']:.0%} of {z['frames']}")
+
+
+@app.command()
+def inspect(
+    game: GameId,
+    table: Annotated[str | None, typer.Argument(help="Table to show; leave out to list them.")] = None,
+    csv: Annotated[Path | None, typer.Option(help="Save the whole table as CSV.")] = None,
+    rows: int = 20,
+) -> None:
+    """Look at the tables of the last run, and of the last `scout attacks`."""
+    import polars as pl
+
+    from scout_amador.pipeline.attacks import RECORD
+    from scout_amador.pipeline.runner import MANIFEST, latest_runs
+    from scout_amador.pipeline.stage import read_table
+
+    ws, _ = _open(game)
+    where: dict[str, tuple[str, Path]] = {}
+    found = (ws.runs_dir / f"{RECORD}.json").exists()
+    runs = latest_runs(ws, RECORD) if found else {}
+    if not found or (ws.runs_dir / "latest.json").exists():
+        runs |= latest_runs(ws)  # a table in both comes from the full run
+    for stage, folder in runs.items():
+        outputs = json.loads((folder / MANIFEST).read_text())["outputs"]
+        names = {Path(o).parts[0].removesuffix(".parquet") for o in outputs if o.endswith(".parquet")}
+        where |= {n: (stage, folder) for n in names}
+    if table is None:
+        for name, (stage, _) in where.items():
+            typer.echo(f"{name:<20} from {stage}")
+        return
+    if table not in where:
+        raise ScoutError(f"no table {table!r}; known: {', '.join(where)}")
+    df = read_table(where[table][1], table)
+    df = df.select(pl.exclude(pl.Binary))
+    if csv:
+        df.write_csv(csv)
+        typer.echo(f"wrote {len(df)} rows to {csv}")
+    else:
+        with pl.Config(tbl_rows=rows, tbl_cols=-1, tbl_width_chars=160):
+            typer.echo(str(df))
+
+
+def main() -> None:
+    try:
+        app()
+    except ScoutError as e:
+        typer.echo(f"error: {e}", err=True)
+        raise SystemExit(1) from e
+
+
+if __name__ == "__main__":
+    main()

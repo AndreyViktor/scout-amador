@@ -1,0 +1,45 @@
+"""Read a video's properties with ffprobe."""
+
+import json
+import subprocess
+from fractions import Fraction
+from pathlib import Path
+
+from pydantic import BaseModel
+
+from scout_amador.core.errors import ScoutError
+
+
+class VideoInfo(BaseModel):
+    width: int
+    height: int
+    fps: float
+    frames: int
+    constant_rate: bool
+
+    @property
+    def duration_s(self) -> float:
+        return self.frames / self.fps
+
+
+def probe(path: Path) -> VideoInfo:
+    if not path.exists():
+        raise ScoutError(f"no such video: {path}")
+    fields = "width,height,r_frame_rate,avg_frame_rate,nb_frames"
+    cmd = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", f"stream={fields}"]
+    try:
+        done = subprocess.run([*cmd, "-of", "json", str(path)], check=True, capture_output=True, text=True)
+        s = json.loads(done.stdout)["streams"][0]
+        nominal, average = Fraction(s["r_frame_rate"]), Fraction(s["avg_frame_rate"])
+        frames = int(s["nb_frames"])
+    except FileNotFoundError as e:
+        raise ScoutError("ffprobe not found; install ffmpeg") from e
+    except (subprocess.CalledProcessError, KeyError, IndexError, ValueError, ZeroDivisionError) as e:
+        raise ScoutError(f"cannot read video properties of {path}") from e
+    return VideoInfo(
+        width=s["width"],
+        height=s["height"],
+        fps=float(nominal),
+        frames=frames,
+        constant_rate=abs(float(nominal - average)) < 0.01 * float(nominal),
+    )

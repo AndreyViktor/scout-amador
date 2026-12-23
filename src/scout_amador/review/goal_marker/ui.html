@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Mark the goals</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 12px 16px; background: #16181d; color: #e8eaed; font: 15px/1.45 system-ui, sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p { margin: 0 0 10px; max-width: 85ch; color: #b9bec7; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  button { font: inherit; padding: 6px 14px; border: 2px solid #4a505c; border-radius: 6px; background: #262a32; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  button[aria-pressed="true"] { background: #3a404c; }
+  #left[aria-pressed="true"] { border-color: #ffb020; }
+  #right[aria-pressed="true"] { border-color: #35c9ff; }
+  #save { background: #1f7a45; border-color: #1f7a45; }
+  #save:disabled { opacity: .45; cursor: default; }
+  svg { display: block; width: 100%; height: auto; max-height: calc(100vh - 150px); cursor: crosshair; background: #000; }
+</style>
+<h1>Mark the goals: <span id="game"></span></h1>
+<p>Click around each goal, corner by corner. Include the goal itself and the area in front of it, on the ground.
+   A ball inside the region counts as near that goal.</p>
+<div class="bar">
+  <button id="left" aria-pressed="true">Left goal</button>
+  <button id="right" aria-pressed="false">Right goal</button>
+  <button id="undo">Undo last point</button>
+  <button id="clear">Clear this goal</button>
+  <button id="save" disabled>Save</button>
+  <span id="status" role="status"></span>
+</div>
+<svg id="view" preserveAspectRatio="xMidYMid meet"><image id="still" href="/image.jpg"/><g id="shapes"></g></svg>
+<script>
+const $ = id => document.getElementById(id);
+const COLOURS = { left: "#ffb020", right: "#35c9ff" };
+const goals = { left: [], right: [] };
+let current = "left", size = 1920;
+
+function make(tag, attributes) {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attributes)) el.setAttribute(k, v);
+  return el;
+}
+
+function draw() {
+  $("shapes").replaceChildren();
+  for (const [goal, points] of Object.entries(goals)) {
+    const colour = COLOURS[goal];
+    $("shapes").append(make("polygon", {
+      points: points.map(p => p.join(",")).join(" "),
+      fill: colour, "fill-opacity": 0.22, stroke: colour, "stroke-width": size / 700,
+    }));
+    for (const [x, y] of points) $("shapes").append(make("circle", { cx: x, cy: y, r: size / 350, fill: colour }));
+    $(goal).setAttribute("aria-pressed", goal === current);
+  }
+  $("save").disabled = goals.left.length < 3 || goals.right.length < 3;
+}
+
+function edited() { $("status").textContent = "Not saved yet"; draw(); }
+
+$("view").addEventListener("click", e => {
+  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform($("view").getScreenCTM().inverse());
+  const box = $("view").viewBox.baseVal;
+  const clamp = (v, max) => Math.round(Math.min(Math.max(v, 0), max) * 10) / 10;
+  goals[current].push([clamp(p.x, box.width), clamp(p.y, box.height)]);
+  edited();
+});
+$("left").onclick = () => { current = "left"; draw(); };
+$("right").onclick = () => { current = "right"; draw(); };
+$("undo").onclick = () => { goals[current].pop(); edited(); };
+$("clear").onclick = () => { goals[current] = []; edited(); };
+$("save").onclick = async () => {
+  try {
+    const r = await fetch("/api/goals", { method: "POST", body: JSON.stringify(goals) });
+    const answer = await r.json();
+    $("status").textContent = r.ok ? "Saved. You can close this page and stop the command." : answer.error;
+  } catch { $("status").textContent = "Not saved: the command has stopped."; }
+};
+
+fetch("/api/data").then(r => r.json()).then(d => {
+  $("game").textContent = d.game;
+  size = d.width;
+  $("view").setAttribute("viewBox", `0 0 ${d.width} ${d.height}`);
+  $("still").setAttribute("width", d.width);
+  $("still").setAttribute("height", d.height);
+  Object.assign(goals, d.goals);
+  draw();
+});
+</script>
+</html>

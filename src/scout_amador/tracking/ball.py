@@ -1,0 +1,62 @@
+"""From many ball candidates per frame to one ball position, or none.
+
+This is the baseline: the strongest candidate wins, frame by frame. Milestone M2 replaces
+strongest_candidate with a search over the whole game (ADR-007b); filter_candidates stays.
+"""
+
+import polars as pl
+
+from scout_amador.core.config import BallConfig, Polygon
+from scout_amador.core.geometry import inside
+from scout_amador.core.schemas import conform
+from scout_amador.core.types import State
+
+
+def drop_fixtures(candidates: pl.DataFrame, frame_count: int, max_share: float, cell_px: int) -> pl.DataFrame:
+    """Remove spots that fire in more than max_share of all frames, such as ceiling lights."""
+    if candidates.is_empty():
+        return candidates
+    cells = candidates.with_columns(
+        cx=(pl.col("x") / cell_px).floor().cast(pl.Int32), cy=(pl.col("y") / cell_px).floor().cast(pl.Int32)
+    )
+    # Each candidate also counts for the neighbouring cells, so a spot on a cell border isn't split.
+    step = pl.DataFrame({"d": [-1, 0, 1]}, schema={"d": pl.Int32})
+    around = step.rename({"d": "dx"}).join(step.rename({"d": "dy"}), how="cross")
+    fires = (
+        cells.select("frame", "cx", "cy")
+        .unique()
+        .join(around, how="cross")
+        .select("frame", cx=pl.col("cx") + pl.col("dx"), cy=pl.col("cy") + pl.col("dy"))
+        .group_by("cx", "cy")
+        .agg(fired=pl.col("frame").n_unique())
+    )
+    kept = cells.join(fires, on=["cx", "cy"], how="left", maintain_order="left")
+    return kept.filter(pl.col("fired") <= max_share * frame_count).select(candidates.columns)
+
+
+def filter_candidates(
+    candidates: pl.DataFrame, frame_count: int, frame_height: int, c: BallConfig, polygon: Polygon | None,
+    ball_margin: float,
+) -> pl.DataFrame:  # fmt: skip
+    """Drop weak, off-pitch and fixed candidates, then cap the list per frame."""
+    kept = candidates.filter(
+        pl.col("source").is_in([s.value for s in c.sources]), pl.col("score") >= c.min_score
+    )
+    on_pitch = inside(polygon, kept.select("x", "y").to_numpy(), margin=ball_margin * frame_height)
+    kept = kept.filter(pl.Series(on_pitch, dtype=pl.Boolean))
+    kept = drop_fixtures(kept, frame_count, c.static_max_share, c.static_cell_px)
+    ranked = kept.sort(["frame", "score"], descending=[False, True], maintain_order=True)
+    return ranked.group_by("frame", maintain_order=True).head(c.max_candidates).select(candidates.columns)
+
+
+def strongest_candidate(frames: pl.DataFrame, candidates: pl.DataFrame) -> pl.DataFrame:
+    """The ball table: one row per frame, with state "unavailable" where nothing was found."""
+    best = (
+        candidates.sort(["frame", "score"], descending=[False, True], maintain_order=True)
+        .group_by("frame", maintain_order=True)
+        .first()
+        .drop("time_s")
+    )
+    state = pl.when(pl.col("x").is_null()).then(pl.lit(State.UNAVAILABLE.value))
+    out = frames.join(best, on="frame", how="left", maintain_order="left")
+    return conform("ball", out.with_columns(state=state.otherwise(pl.lit(State.DETECTED.value))))

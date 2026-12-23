@@ -1,0 +1,117 @@
+# Data model
+
+The schemas in code are in [`core/schemas.py`](../src/scout_amador/core/schemas.py). Change both together.
+
+## Conventions
+
+- **Coordinates** are pixels of the source video. The origin is the top left, and y grows downwards.
+- **Frames** count from 0. `time_s` is frame ÷ fps, in seconds. Sources must have a constant frame rate, so the two always agree.
+- **Boxes** are `x1, y1` (top left) and `x2, y2` (bottom right).
+- **Scores** go from 0 to 1. They rank candidates of one source and are not probabilities.
+- **Null** means there is no value. It is never written as 0 or an empty string.
+
+## States
+
+| `state` | Meaning |
+|---|---|
+| `detected` | A model saw it directly in that frame |
+| `inferred` | Derived: interpolated, voted or produced by a rule. Hand-placed positions in a model's draft count as inferred too |
+| `reviewed` | A person confirmed or corrected it |
+| `unavailable` | We don't know |
+
+## Workspace
+
+```
+data/games/<id>/
+  game.json            what the source is: files, frames, fps, size, fingerprint
+  config.yaml          settings for this game, on top of configs/default.yaml
+  goals.yaml           goal regions, written by scout mark-goals; they win over config.yaml
+  source.mp4           the video, if it was copied in
+  runs/<stage>/<key>/  the stage's tables and manifest.json
+  runs/latest.json     which run folder of each stage is current
+  runs/latest-attacks.json   the same, for scout attacks
+  attacks/             one clip per attack, attacks.csv, and made.json (the tool's own log)
+  overlay.mp4          annotated video, if asked for
+  corrections.jsonl    append-only log of what people changed
+  frames/<n>.jpg       every frame of a labelled clip
+  labels/              ball.parquet, meta.json, drafts/<name>.parquet
+  benchmark/           results.json, candidates_<model>.parquet
+  reference/           other people's or models' tables, kept to read only
+```
+
+A game and a clip have the same layout. `data/` is never committed. `SCOUT_DATA` points to another folder.
+
+## Tables from the pipeline
+
+**`frames`** (detect, in parts): `frame`, `time_s`. One row per analysed frame.
+
+**`persons`** (detect, in parts): one row per person box, before tracking.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `frame`, `time_s` | int, float | |
+| `det_id` | int | Unique in the game: frame × 1000 + position in the frame |
+| `x1, y1, x2, y2` | float | Box |
+| `score` | float | Detector score |
+| `torso` | binary | Colour histogram of the chest: pairs of uint16 (bin, pixel count). Empty if the player is too small |
+
+**`ball_candidates`** (detect, in parts): `frame`, `time_s`, `x`, `y`, `size`, `score`, `source`. `x, y` is the centre. `size` is the longer side of the box, and null for motion. `source` is `detector` or `motion`. For motion, the score is the mean brightness change of the blob.
+
+**`tracklets`** (players): one row per tracked player per frame. `frame`, `time_s`, `tracklet_id`, `det_id`, box, `foot_x`, `foot_y` (bottom centre of the box), `score`, `state`. One person can have several tracklets.
+
+**`tracklet_teams`** (teams)
+
+| Column | Type | Meaning |
+|---|---|---|
+| `tracklet_id` | int | |
+| `team` | string | A name from `teams.names`, or `uncertain` |
+| `votes`, `frames` | int | Frames that voted for that team, and all frames of the tracklet |
+| `basis` | string | `colour`, `keeper_zone` or `none` |
+| `state` | string | `inferred`, or `unavailable` when uncertain |
+
+**`ball`** (ball): one row per frame. `frame`, `time_s`, `x`, `y`, `size`, `score`, `source`, `state`. All but the first two and the state are null when the state is `unavailable`.
+
+**`possession_frames`** (possession): one row per frame. `frame`, `time_s`, `tracklet_id` (null if nobody has the ball), `ball_visible`.
+
+**`possessions`** (possession): `start_s`, `end_s`, `tracklet_id`, `team`, `frames`, `state`.
+
+**`events`** (events)
+
+| Column | Type | Meaning |
+|---|---|---|
+| `time_s` | float | When the first player last had the ball |
+| `type` | string | `pass_candidate`, `turnover_candidate`, or `possession_change` when a team is uncertain |
+| `from_tracklet`, `from_team`, `to_tracklet`, `to_team` | int, string | |
+| `gap_s` | float | Time between the two possessions |
+| `ball_visible_in_gap` | float | Share of frames in the gap where the ball was seen |
+| `confidence` | string | `medium` or `low`. Rules alone never give `high` |
+| `flags` | string | Any of `team_unknown`, `long_gap`, `ball_not_visible`, joined by `;` |
+| `state` | string | `inferred` |
+
+**`review_queue`** (review): `time_s`, `end_s`, `kind` (`event`, `short_track`, `id_switch`, `ball_gap`), `reason`, `tracklets`.
+
+**`attacks`** (attacks): one row per visit of the ball to a goal region. `start_s`, `end_s` (first and last sighting), `goal` (`left` or `right`), `sightings`, `best_score`, `clip`, `state`.
+
+**`attack_clips`** (attacks): one row per clip. `clip`, `start_s`, `end_s`, `goals` (`left`, `right`, or both joined by `-`), `attacks` (visits in it).
+
+**`summary.json`** (report): headline numbers of the run.
+
+## Labels
+
+**`labels/ball.parquet`** and **`labels/drafts/*.parquet`** (`ball_labels`): one row per frame.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `frame`, `time_s`, `x`, `y` | | Position of the ball's centre |
+| `visibility` | string | `visible`, `hidden` (in play but can't be seen), `out` (out of frame), `unknown` (not judged) |
+| `status` | string | `draft`, `confirmed` or `corrected` |
+| `source` | string | Where the position came from, such as `manual` or `astra63:interpolated` |
+| `state` | string | As above, derived from the other columns |
+
+**`labels/meta.json`**: frames, fps, size, `hit_px` (the distance that counts as a hit) and `zones` (named time ranges scored apart).
+
+**`corrections.jsonl`**: one line per changed frame, with `at` (UTC), `kind`, `frame`, `before` and `after`.
+
+## Manifest
+
+Every run folder has a `manifest.json`: `run_id`, `key`, `stage`, `stage_version`, `engine_version`, `game`, `source` (files and fingerprints), `settings`, `inputs` (run ids of the stages before it), `started_at`, `seconds`, `notes` and `outputs` (files and sizes). For `detect`, `notes` holds the model, the SHA-256 of its weights, the library versions and the device.

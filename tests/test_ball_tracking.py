@@ -1,0 +1,54 @@
+import polars as pl
+
+from scout_amador.core.config import load_config
+from scout_amador.core.schemas import table
+from scout_amador.tracking.ball import filter_candidates, strongest_candidate
+
+
+def candidates(*rows):
+    names = ("frame", "x", "y", "score", "source")
+    return table("ball_candidates", [{"time_s": r[0] / 10, **dict(zip(names, r, strict=True))} for r in rows])
+
+
+def run(df: pl.DataFrame, frames: int = 20, polygon=None, **ball) -> pl.DataFrame:
+    return filter_candidates(df, frames, 1000, load_config({"ball": ball}).ball, polygon, 0.08)
+
+
+def test_ceiling_light_is_dropped_even_when_it_scores_higher_than_the_ball():
+    # On tabela the prototype took a fixture for the ball.
+    light = [(f, 500.0 + f % 2, 40.0, 0.9, "detector") for f in range(20)]
+    ball = [(f, 100.0 + 30 * f, 600.0, 0.3, "detector") for f in range(20)]
+    kept = run(candidates(*light, *ball))
+    assert len(kept) == 20
+    assert kept["y"].unique().to_list() == [600.0]
+
+
+def test_only_chosen_sources_and_scores_are_used():
+    df = candidates(
+        (0, 10, 500, 0.5, "motion"), (0, 200, 500, 0.05, "detector"), (0, 400, 500, 0.2, "detector")
+    )
+    assert run(df)["x"].to_list() == [400]
+    assert run(df, sources=["detector", "motion"])["x"].to_list() == [10, 400]
+
+
+def test_off_pitch_candidates_are_dropped_but_a_high_ball_is_kept():
+    pitch = [(0, 400), (1000, 400), (1000, 900), (0, 900)]
+    df = candidates((0, 500, 330, 0.5, "detector"), (1, 500, 300, 0.5, "detector"))
+    assert run(df, polygon=pitch)["frame"].to_list() == [0]
+
+
+def test_the_cap_keeps_the_strongest():
+    df = candidates(*[(0, 50.0 * i, 500, 0.1 + i / 20, "detector") for i in range(5)])
+    assert run(df, max_candidates=2)["x"].to_list() == [200, 150]
+
+
+def test_no_candidates_at_all():
+    assert run(candidates()).is_empty()
+
+
+def test_frames_without_a_ball_say_so():
+    frames = table("frames", [{"frame": f, "time_s": f / 10} for f in range(3)])
+    df = candidates((1, 10, 20, 0.2, "detector"), (1, 30, 40, 0.6, "detector"))
+    ball = strongest_candidate(frames, df)
+    assert ball["x"].to_list() == [None, 30, None]
+    assert ball["state"].to_list() == ["unavailable", "detected", "unavailable"]

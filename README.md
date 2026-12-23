@@ -1,0 +1,70 @@
+# Scout Amador
+
+Turns a recording of an amateur football match, filmed with one fixed camera, into data you can check: players and teams, the ball, possession, candidate passes and turnovers, and a list of moments worth a second look.
+
+It is an early engine with a command line and no app. **The ball is the weak point:** the stock detector misses most of it, so possession and events are far from complete. Next steps are in the [roadmap](docs/roadmap.md).
+
+## Setup
+
+You need a Mac with Apple silicon, or Linux with an NVIDIA GPU, plus [uv](https://docs.astral.sh/uv/) and ffmpeg.
+
+```bash
+brew install uv ffmpeg
+make setup
+make check
+```
+
+The first detection downloads the RF-DETR weights.
+
+## First run
+
+```bash
+uv run scout games add friday ~/Videos/friday.mp4 --clip   # --copy also copies the file
+uv run scout run friday --overlay
+uv run scout inspect friday                                # list the tables
+uv run scout inspect friday events
+```
+
+The video needs a constant frame rate. Set the vest colours of each game in `data/games/<id>/config.yaml`:
+
+```yaml
+teams:
+  names: [blue, yellow]
+```
+
+Then run it again: only the stages that depend on the colours are redone.
+
+Start with short clips. On an M1 a full game takes hours: [measured speed](docs/evidence/2026-12-mac-speed.md).
+
+## Attack clips
+
+A short clip each time the ball gets near a goal, to watch instead of the whole game:
+
+```bash
+uv run scout games add friday-game ~/Videos/friday-game.mp4
+uv run scout mark-goals friday-game     # click around each goal, once per video
+uv run scout attacks friday-game        # clips and a list in data/games/friday-game/attacks/
+```
+
+A full game takes over an hour on an M1: [first results](docs/evidence/2026-12-attack-clips.md). You can stop it and start it again; it continues where it was. The camera must stay in one place.
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `scout games add`, `scout games list` | Add a video; list what is there |
+| `scout run <game>` | Analyse it, skipping what is already done |
+| `scout mark-goals <game>` | Mark the two goals in the browser |
+| `scout attacks <game>` | Cut a clip each time the ball gets near a goal |
+| `scout inspect <game> [table]` | Show a table, or save it with `--csv` |
+| `scout label <clip>` | Review ball labels in the browser |
+| `scout import-draft <clip> <csv> --name <model>` | Check and add a model's ball draft |
+| `scout bench <clip> --model rfdetr-small@1280` | Score a ball detector on a labelled clip |
+
+## More
+
+- [CLAUDE.md](CLAUDE.md): map of the docs, and the rules for working here
+- [docs/architecture.md](docs/architecture.md): how it fits together
+- [docs/stage-contracts.md](docs/stage-contracts.md): what each step does, and its limits
+
+**Footage shows real people.** Keep it out of git and out of other services. See [privacy](docs/risks-and-hypotheses.md#privacy).
