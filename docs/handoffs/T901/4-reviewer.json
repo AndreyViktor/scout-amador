@@ -1,0 +1,66 @@
+{
+  "version": "0.3.0",
+  "task": "T901",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "The command removes only what it lists, only with --remove, and never a folder a record names. In a scratch copy I broke the code in 28 ways, one at a time: 24 make a test fail, among them reading only latest.json, a fixed list of two records, following links, skipping a broken record and removing without the flag. The other 4 change only printed text (R1). I repeated the clip01 listing (same 22 folders, no path, size or time changed) and the removal on a temporary copy (8 folders stay, inspect lists its 10 tables). The full suite in the sandbox gives the evidence's counts, and only the known files fail. The RED failed because the command was missing, which is the absent behaviour. No excess code found: it reuses latest_runs and MANIFEST. R1 and R2 don't block.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_clean.py: test_lists_the_old_run_folders_and_removes_nothing, and the first half of test_remove_takes_exactly_the_listed_folders, which compares the exact list and the content of every file. Removing without the flag fails both. The clip01 listing in docs/evidence/T901.md, which I repeated."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_clean.py: test_remove_takes_exactly_the_listed_folders compares the game's whole folder before and after, and calls it again with nothing left. Leaving one folder out, or removing its parent, fails it. Links and a folder that can't be removed have their own tests."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "tests/test_clean.py: test_the_runs_of_every_record_are_still_up_to_date_after_removing, test_one_record_alone_is_enough with each record alone, test_without_a_record_nothing_is_removed, and test_a_broken_record_stops_it_before_removing with six kinds of bad content. Dropping any of these guards fails a test."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "tests/test_clean.py: test_an_unfinished_folder_is_kept_and_named: the folder keeps its files after --remove and its line says why. Treating it as old, or leaving it out of the output, fails the test."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "note",
+      "category": "missing_coverage",
+      "origin": "implementation",
+      "criterion": "C1",
+      "file": "tests/test_clean.py",
+      "problem": "No test checks the date, the seconds or the size in the list, nor the line that says nothing was removed. With 0 seconds, 0 bytes, a fixed date, or without that line, every test still passes. The code is right today: the clip01 listing shows real values.",
+      "correction": "Compare one whole line of the list, and the last line, with a manifest whose values are known, the next time this test changes.",
+      "cause": {
+        "description": "The tests read only the first word of each line and leave the last line out.",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R2",
+      "severity": "note",
+      "category": "implementation_defect",
+      "origin": "planning",
+      "criterion": null,
+      "file": "src/scout_amador/cli/main.py",
+      "problem": "After a run that fails at a later stage, its new finished folder is listed as old, and --remove would take it. I reproduced it with a small DAG. For detect on a full game that is over an hour of work. The plan accepted this and stage-contracts.md warns about it, but neither the command's help nor its output does.",
+      "correction": "Repeat the warning in the last line of the list or in the help of --remove, when someone next changes the command.",
+      "cause": {
+        "description": "A record is written only when the whole run ends, so nothing on disk marks the folder as part of a newer run.",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_clean.py",
+      "approved": true,
+      "reason": "The developer's range only adds imports, helpers and cases for C1 to C4. The tester's RED test is unchanged, and no assertion was weakened or removed."
+    }
+  ]
+}
