@@ -1,0 +1,192 @@
+{
+  "version": "0.4.0",
+  "task": "T108",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "`scout clip <game> --at S --seconds L` adds a clip to data/ that the label tool opens, and the clip's first frame is the first frame of the game at or after S.",
+      "verification": "tests/test_clip.py: the command through CliRunner on the `video` fixture, whose frames show their own number, then open_session on the new clip. payload()['n'] is the clip's number of frames, every frames/<n>.jpg exists, and 0.jpg shows the frame asked for. Try a time that falls on a frame and one between two frames. This is the suggested RED: today the command doesn't exist and the exit code is 2."
+    },
+    {
+      "id": "C2",
+      "criterion": "The clip has a constant 30 fps, round(L x 30) frames and no sound, and keeps the speed of the game. From a 29.97 fps game, a 15 s clip has 450 consecutive source frames, none repeated or missing.",
+      "verification": "tests/test_clip.py: probe gives fps 30, constant_rate and the exact count. From the 10 fps fixture each source frame shows three times in a row. From a synthetic 30000/1001 fps video of more than 450 numbered frames, a 15 s clip shows first, first+1, and so on. has_sound is false for a clip of a source with sound."
+    },
+    {
+      "id": "C3",
+      "criterion": "The clip's game.json says which game it was cut from and the time in that game of its first frame, which is the frame's own time and not the time typed. A game.json without that field still opens.",
+      "verification": "tests/test_clip.py: with a time between two frames, info.kind is clip, info.cut_from.game is the game's id, and round(start_s x game fps) is the number the first picture shows. A game.json written as text in today's layout, without the field, loads with cut_from None."
+    },
+    {
+      "id": "C4",
+      "criterion": "In a game in several files, the time counts over all of them, and a clip can start in one file and end in the next.",
+      "verification": "tests/test_clip.py: the fixture split at frame 13 without re-encoding and added as one game. A clip across the join, and one wholly in the second file, show the expected source frames."
+    },
+    {
+      "id": "C5",
+      "criterion": "A bad request is refused with a ScoutError that says what is wrong, and leaves no new clip: an unknown game, a time below 0 or not a number, a length without a single frame, a clip that would end after the game, and a source with fewer frames than recorded. Asking for a clip that already exists is refused too, and that clip stays as it was.",
+      "verification": "tests/test_clip.py, by parameter: each case raises, and Workspace.ids is the same before and after. For the existing clip, the bytes of its game.json and source.mp4 don't change. The end of the game is checked on both sides: a clip that ends exactly there works, and one a frame longer is refused."
+    },
+    {
+      "id": "C6",
+      "criterion": "It works on a real GoPro recording: every frame of a 1 s clip, of a 15 s clip and of a clip across the join is the expected source frame.",
+      "verification": "docs/evidence/T108.md: a run with SCOUT_DATA in a temporary folder on GOPR0927.MP4 and GO010927.MP4 of 2026-11-11, added as one game. Each clip frame is compared with the five source frames around the expected one, as in docs/evidence/T102.md, and open_session opens each clip. The table gives the matches per clip, with the script."
+    }
+  ],
+  "steps": [
+    "video/encode.py: add a cut for label clips next to `cut`, for example cut_steady(video, out, first, count). It reuses _files, _parts, _run, _EVEN and the 1 ms early seek of _join. Source frames are first to first + ceil(count x fps / 30 - 0.001). One part: setpts=PTS-STARTPTS, then fps=30. Several parts: concat, setpts=N/fps/TB, then fps=30. Then -an, -frames:v count, and the libx264 settings of to_constant_rate. Tried by the planner on synthetic files at 10, 25, 29.97, 30 and 59.94 fps: right first frame and right count each time.",
+    "In that function, count the frames of the result. If they aren't exactly `count`, use _check_lengths to name a file that lost frames, and raise a ScoutError in any other case too.",
+    "Share the rule that turns a time into a frame, ceil(t x fps - 0.001), between `cut` and the new code instead of writing it twice.",
+    "storage/workspace.py: a small model with `game` and `start_s`, and an optional GameInfo.cut_from that is None by default.",
+    "pipeline/register.py: `register` takes an optional cut_from and passes it to GameInfo. Nothing else changes in it.",
+    "pipeline/clip.py: a function that takes the open game, the time and the length. It checks them, names the clip, refuses an existing one before cutting, cuts to source.mp4 in a tempfile.TemporaryDirectory, and calls register(root, id, file, 'clip', copy=True, cut_from=...). register writes game.json last, so an interrupted run leaves nothing that looks like a clip.",
+    "cli/main.py: `scout clip GAME --at S --seconds L`, both options required, with the import inside the command like the others. It prints the clip's id, its frames, the start time of the first frame, and that `scout label <id>` opens it.",
+    "Run C6 on the real recording, write docs/evidence/T108.md, and update the docs in `files`."
+  ],
+  "files": [
+    {
+      "path": "tests/test_clip.py",
+      "symbols": [],
+      "reason": "RED of C1, and the tests of C2 to C5",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/video/encode.py",
+      "symbols": [
+        "cut",
+        "to_constant_rate",
+        "_parts",
+        "_join",
+        "_check_lengths"
+      ],
+      "reason": "The cut at a constant 30 fps, from one file or several"
+    },
+    {
+      "path": "src/scout_amador/storage/workspace.py",
+      "symbols": [
+        "GameInfo"
+      ],
+      "reason": "cut_from: the game and the start time"
+    },
+    {
+      "path": "src/scout_amador/pipeline/register.py",
+      "symbols": [
+        "register"
+      ],
+      "reason": "Passes cut_from on to game.json"
+    },
+    {
+      "path": "src/scout_amador/pipeline/clip.py",
+      "symbols": [],
+      "reason": "Checks the request, cuts, and adds the clip",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [],
+      "reason": "The `clip` command"
+    },
+    {
+      "path": "README.md",
+      "symbols": [],
+      "reason": "Commands table"
+    },
+    {
+      "path": "docs/data-model.md",
+      "symbols": [],
+      "reason": "Workspace layout: cut_from in game.json"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "A short section before the label tool: the options, the id, which frame comes first, 30 fps, no sound, what is refused"
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "Modules table: `clip` is no longer to come in cli/, and pipeline/ has one more job"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "`clip` leaves the known gaps and joins what is done for M1"
+    },
+    {
+      "path": "docs/evidence/T108.md",
+      "symbols": [],
+      "reason": "The run of C6, what checks each criterion, and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T108 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/video/encode.py: `cut` and `_join` already seek to an exact frame and join files. T102 proved that on the same GoPro recording",
+    "src/scout_amador/pipeline/register.py: `register` with copy=True saves source.mp4 with a relative path, and checks the frame rate and size",
+    "src/scout_amador/pipeline/label.py: open_session extracts the frames and gives the label tool its data without opening a port",
+    "tests/test_several_files.py: the fixture `cut` splits the video with ffmpeg's segment format, and `shown` reads a frame's number back after H.264. The new file needs its own copies, or they move to tests/conftest.py with a reason in test_changes",
+    "tests/test_several_files.py: CliRunner with SCOUT_DATA in tmp_path. A ScoutError arrives as result.exception",
+    "docs/evidence/T102.md: the script that compares clips with a real recording"
+  ],
+  "constraints": [
+    "No session writes in data/. The real run uses SCOUT_DATA in a temporary folder and adds the recordings without --copy. The clips and frames it makes are footage: remove them afterwards, and commit none",
+    "The Mac's encoder is blocked in the sandbox. This cut uses libx264 on every system, as to_constant_rate does, so its tests need no libx264 fixture",
+    "Modules import `core` only: the code that combines video and storage goes in pipeline/",
+    "New code is imported inside the test function, as AGENTS.md asks",
+    "In docs, measured numbers go only in docs/evidence/"
+  ],
+  "dependencies": [
+    "T102 (DONE): cutting and extracting frames from a game in several files",
+    "ffmpeg with libx264, already installed. No new package"
+  ],
+  "decisions": [
+    "The clip's id is <game>-<number of its first frame, 6 digits>, for example friday-game-022500. The same request always gives the same id, which T109 needs, and two starts never share one. There is no option to choose the name: nothing requires it",
+    "`--at` is in seconds of the game, as in `scout mark-goals`. `--seconds` has no default, because T109 needs two lengths and defaults live only in configs/default.yaml",
+    "30 fps is a fixed rule from ADR-009, not a setting, so it is a constant in the code",
+    "ffmpeg's fps filter sets the rate, so the clip keeps the speed of the game. Playing 29.97 fps footage at 30 would keep every frame in a clip of any length, but would make the times wrong",
+    "No sound: labelling doesn't use it, and to_constant_rate already drops it",
+    "A clip that would end after the game is refused, not shortened, so a clip always has the length asked for",
+    "No ADR: ADR-009 already decided the 30 fps, the quality, and that a clip records its game and start time"
+  ],
+  "test_strategy": [
+    "Read the clip's pictures and compare the numbers they show with the source frames. Durations or counts alone would miss a shift of one frame",
+    "The 29.97 fps case needs more than 450 numbered frames, and the brightness of the fixture only counts to 25. Draw the number as black and white blocks, one per bit, in a small image",
+    "Use the command for C1 and for one refusal, and the function in pipeline/clip.py for the other cases",
+    "For a source shorter than recorded, raise `frames` in the game's game.json, and ask for a clip that needs the missing frames"
+  ],
+  "edge_cases": [
+    "A time that comes from a frame number, n / fps, gives frame n and not n + 1",
+    "The first frame of the game, and a clip that ends on its last one",
+    "nan and inf for either option: typer accepts them as numbers",
+    "A length that rounds to 0 frames",
+    "A game with an odd width or height: yuv420p needs even ones, so _EVEN cuts one pixel, and the clip's game.json has its own size",
+    "A folder without game.json left by an interrupted run: asking again works"
+  ],
+  "invariants": [
+    "`cut`, and with it `scout attacks`, gives the same clips as before, with sound",
+    "to_constant_rate keeps its signature: scripts/import_lab.py uses it",
+    "Every game.json that exists today still opens, and no stage's cache key changes",
+    "The source game's folder is only read"
+  ],
+  "out_of_scope": [
+    "Choosing the moments, and cutting many clips at once (T109, T110)",
+    "The registry and refusing holdout games (T107)",
+    "Cutting through rclone (T104, T105)",
+    "Copying the game's vest colours or goals to the clip",
+    "Showing the origin of a clip in `scout games list` or in the label tool",
+    "Correcting files with an uneven frame rate"
+  ],
+  "risks": [
+    "At 29.97 fps a clip longer than about 16 s repeats one source frame: in the planner's test the first repeat was at clip frame 501. The clips T109 plans are at most 15 s. Say so in the evidence and in stage-contracts.md",
+    "In a slightly uneven file, a frame is found by the file's own times and not by its number, as T102 documents. The first frame can then differ from the number in the id. The recordings checked are even: 100 of 102 files in data/incoming are at exactly 30000/1001, one is at 30, and GO010915.MP4 of 2026-09-02 can't be read (no moov atom)"
+  ]
+}
