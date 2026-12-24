@@ -88,7 +88,7 @@ E3 to E6 are in [the table of experiments](roadmap.md#ball-experiments).
 | T308 | DEFERRED | T307 | E5: train D-FINE-S | Evidence has it, by game and zone |
 | T309 | DEFERRED | T307 | E6: merge the candidates of E3 and E4 | Evidence has it, by game and zone |
 | T310 | TODO | T307 | Make the winner the default model, with an ADR | clip01 runs from start to finish with it |
-| T311 | TODO | – | Score possession, by team and by player, and set the format of its labels | A small example gets the score worked out by hand |
+| T311 | IN_PROGRESS | – | Score possession, by team and by player, and set the format of its labels | A small example gets the score worked out by hand |
 | T312 | BLOCKED | T114, T311 | [AGUARDA_HUMANO] Label possession on the holdout clips | Every holdout clip has its labels |
 | T313 | TODO | T310, T312 | The final score on the holdout games, once: the ball by zone, and possession | Evidence has it, next to DP-03 |
 

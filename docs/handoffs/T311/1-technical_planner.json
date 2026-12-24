@@ -1,0 +1,212 @@
+{
+  "version": "0.3.0",
+  "task": "T311",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "Possession is scored by team: over all teams and for each one, the labelled seconds, the seconds the engine gave, the seconds where both agree, and recall and precision. The example in `test_strategy` gets the numbers worked out there by hand.",
+      "verification": "tests/test_possession_score.py, suggested RED: score_possession on the example, against the hand-worked numbers for all, red and blue. It fails today because the function doesn't exist."
+    },
+    {
+      "id": "C2",
+      "criterion": "Possession is scored by player in the same way, with a list that says which player each tracklet of the run is. The team and the player are scored apart: a right player whose team is uncertain counts by player and not by team.",
+      "verification": "tests/test_possession_score.py: the same example with its list of players, against the hand-worked numbers for all, ana, bia and caio. Without the list there is no score by player, and the score by team stays the same."
+    },
+    {
+      "id": "C3",
+      "criterion": "What isn't known is never counted as right or wrong: time labelled `unsure` is out of both scores, a label without a player is out of the score by player only, and a ratio with nothing under it is null, not 0. Time with no label means that nobody has the ball, so a possession the engine gives there is wrong.",
+      "verification": "tests/test_possession_score.py: one small case for each, changing one thing at a time. The hand example also has an unsure stretch and a possession where nobody has the ball."
+    },
+    {
+      "id": "C4",
+      "criterion": "The labels have a set format, described in docs/data-model.md with an example: a CSV with the columns start_s, end_s, team and player. So does the list of players: a CSV with the columns tracklet and player.",
+      "verification": "tests/test_possession_score.py: a file with columns in another order, an extra column, a blank line, capitals and spaces gives the expected rows. The reviewer checks that data-model.md says the same as the code."
+    },
+    {
+      "id": "C5",
+      "criterion": "A bad file is refused with a ScoutError that names the file and, when a line is at fault, the line. Nothing is scored. The same for a list of players that lacks a tracklet that has a possession, or names one that the run doesn't have.",
+      "verification": "tests/test_possession_score.py: parametrized bad lines on a known line number (see edge_cases), files that can't be used, and the two checks against the run. tests/test_attack_score.py stays as it is and passes, which shows that the shared reader kept its messages."
+    },
+    {
+      "id": "C6",
+      "criterion": "`scout score-possession <game> <labels.csv> [--players <players.csv>]` scores the last `scout run` and prints both scores. It runs no stage and writes nothing.",
+      "verification": "tests/test_possession_score.py: CliRunner on a workspace with a hand-made last run (latest.json, a manifest and tables), checking the printed figures and that no file changed. The developer also runs it on clip01, as in the last step, and puts the output in docs/evidence/T311.md."
+    }
+  ],
+  "steps": [
+    "Move the CSV reading of read_known in evaluation/attacks.py (_cells, the header check, the line numbers, the errors) to a shared reader in a new evaluation/listing.py. read_known keeps its signature and messages. The two new files a person writes need the same care, and T001's review already found the traps with quotes.",
+    "Create evaluation/possession.py, importing core only, with `read_possession(path, teams, length_s) -> list[dict]` (start_s, end_s, team, player, with None for no player) and `read_players(path) -> dict[int, str]`.",
+    "There too, `score_possession(possessions, labels, frames, fps, players=None) -> dict`. It returns `teams`, and `players`, which is None without a list. Each is {labelled_s, reported_s, right_s, recall, precision, each: [{name, and the same five}]}. `each` has every name in the labels or given by the engine in judged time, sorted by name.",
+    "How to score: for each frame, take who has the ball in the labels and in the engine's table, or nobody. Drop the frames that aren't judged, and count labelled, reported and right. Seconds are frames ÷ fps. Teams and players differ only in the name each frame gets, so one helper does both. Use np.searchsorted on the frame times, as BallVisibility in events/possession.py does.",
+    "Create pipeline/possession_score.py: `score_game(ws, labels_path, players_path=None) -> dict`. It gets the folders from latest_runs, `possessions` and `tracklet_teams` through read_table, and the team names from settings.teams.names in the teams stage's manifest. It checks the list of players against the tables, then calls score_possession.",
+    "Add the `score-possession` command to cli/main.py. It prints the total by team, a line per team, and the same by player. Without --players, one line says that players weren't scored and how to do it. A null ratio is printed as a dash.",
+    "Smoke run on clip01, whose last run has 3 possessions: `.venv/bin/scout score-possession clip01 \"$TMPDIR/labels.csv\"`, with labels copied from its own `possessions` table and each end moved one frame later. Everything must be right, 100%. This checks the plumbing on real tables and says nothing about quality, and the evidence must say so.",
+    "Write docs/evidence/T311.md with the example worked out by hand, the smoke run and the limits. Link it in the T311 row as [Evidências](evidence/T311.md), and update the docs in `files`."
+  ],
+  "files": [
+    {
+      "path": "tests/test_possession_score.py",
+      "symbols": [],
+      "reason": "RED of C1, then C2 to C6",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/evaluation/possession.py",
+      "symbols": [
+        "read_possession",
+        "read_players",
+        "score_possession"
+      ],
+      "reason": "Reads the labels and the list of players, and scores",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/evaluation/listing.py",
+      "symbols": [
+        "read_rows"
+      ],
+      "reason": "The CSV reader shared by the three lists that a person writes",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/evaluation/attacks.py",
+      "symbols": [
+        "read_known",
+        "_cells"
+      ],
+      "reason": "Uses the shared reader. Same behaviour and messages"
+    },
+    {
+      "path": "src/scout_amador/pipeline/possession_score.py",
+      "symbols": [
+        "score_game"
+      ],
+      "reason": "Combines the last run with the evaluation module",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "score_attacks"
+      ],
+      "reason": "The score-possession command goes next to this one"
+    },
+    {
+      "path": "docs/data-model.md",
+      "symbols": [],
+      "reason": "Under Labels: the format of both files, with an example, and the suggested places labels/possession.csv and labels/players.csv in the clip's folder, also in the workspace layout"
+    },
+    {
+      "path": "docs/evaluation.md",
+      "symbols": [],
+      "reason": "A Possession section with the definitions and limits. 'Players, events and review: not measured yet' stays true for the rest"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "Outside the pipeline: what the command reads, and that it writes nothing"
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "Rows of evaluation/ and pipeline/ in the modules table"
+    },
+    {
+      "path": "README.md",
+      "symbols": [],
+      "reason": "The command in the commands table"
+    },
+    {
+      "path": "docs/evidence/T311.md",
+      "symbols": [],
+      "reason": "The example worked out by hand, the smoke run and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "What is done. No game has possession labels yet: that is T312"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T311 row. In T312, a link to the format. In T313, that the score by player needs the user's list of players for that run. States and dependencies stay"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/evaluation/attacks.py: read_known and _known, where a ValueError about one row becomes a ScoutError with the file and the line",
+    "src/scout_amador/events/possession.py: BallVisibility finds the frames of a time range with searchsorted",
+    "src/scout_amador/pipeline/score.py: score_attacks combines a workspace with an evaluation module and leaves the printing to the CLI",
+    "src/scout_amador/cli/main.py: inspect reads the last run and its manifests through latest_runs, MANIFEST and read_table. Heavy imports go inside each command",
+    "tests/test_attack_score.py: the game fixture, CliRunner with SCOUT_DATA, and parametrized bad lines",
+    "tests/test_events.py: core.schemas.table builds a small `possessions` table in a test"
+  ],
+  "constraints": [
+    "evaluation/ imports core only: tests/test_architecture.py checks it",
+    "In `possessions`, end_s is the time of the last frame held, so that frame is included. In the labels, end_s is excluded, so that one row can start where the last one ends. The engine's range is searchsorted left to right, and the labels' is left to left",
+    "Compute the frame times with NumPy, np.arange(frames) / fps. That equals the saved time_s exactly. A division inside polars doesn't: it differs in the last digit on clip01 and go010934, and an edge frame would be lost",
+    "Read data/ but never write there. No player's name from a game goes into tests, docs or evidence: the examples use invented names",
+    "Import modules that don't exist yet inside the test functions, as AGENTS.md asks",
+    "No new package, no new setting, and no change to the possession stage or its version",
+    "The score covers the whole clip, not each zone. The docs must not call it a score by zone"
+  ],
+  "dependencies": [],
+  "decisions": [
+    "The labels hold time, team and the player's name, never a tracklet number. Numbers belong to one run: T312 labels the clips before T313 runs the new default model on them, and new detections give new numbers",
+    "So the score by player needs a second, small file that says who each tracklet of that run is. It is what T213 asks the user for. Matching numbers to names by overlap was rejected: in a 15 s clip most players have the ball once, so nearly any holder would be matched to the right name and wrong ones would look right",
+    "Times are in seconds, as in start_s and end_s everywhere else and in the overlay's `t=`. Possessions last about a second, so m:ss is too coarse",
+    "What is scored is `possessions`, not `possession_frames`: it is what events and statistics use, after short losses are bridged and short touches dropped",
+    "Recall is right ÷ labelled and precision is right ÷ reported, as for the ball. For teams, a possession with an uncertain team isn't reported: it lowers recall, not precision",
+    "The whole clip has to be labelled. Time without a row says that nobody has the ball, and `unsure` is for what the person can't judge",
+    "A list of players must name every tracklet that has a possession, or it is refused. Left out silently, a wrong holder would raise the precision. For someone who isn't in the labels, such as a referee, any other name will do, and it counts as wrong",
+    "No tolerance at the edges of a stretch. It would be one more setting with no data behind it. The docs state the limit",
+    "The files are paths given to the command, as in score-attacks. The docs suggest a place",
+    "A command and not only a function: with it the user can check the labels while writing them in T312, and T313 can run it",
+    "No ADR: the format goes in data-model.md and the definitions in evaluation.md, as in T001"
+  ],
+  "test_strategy": [
+    "Hand example, labels: 12 s at 10 fps, so 120 frames. Teams red and blue. Rows: 1.0-3.0 red ana; 3.0-4.0 red bia; 5.0-10.0 blue caio; 11.0-12.0 unsure. Nobody has the ball in the rest.",
+    "Hand example, engine (start_s, end_s with its last frame, tracklet, team): 0.5-2.4 #1 red; 2.5-3.9 #2 red; 5.0-5.4 #3 uncertain; 5.5-5.9 #4 red; 6.0-6.9 #5 blue; 11.2-11.6 #6 blue. Players: 1 ana, 2 bia, 3 caio, 4 ana, 5 caio, 6 caio.",
+    "By team, in seconds (labelled, reported, right): all 8.0, 5.0, 4.0, so recall 50% and precision 80%. Red 3.0, 4.0, 3.0: 100% and 75%. Blue 5.0, 1.0, 1.0: 20% and 100%. #1 is wrong for 0.5 s where nobody has the ball, #4 has the wrong team for 0.5 s, #3 isn't reported and #6 isn't judged.",
+    "By player (labelled, reported, right): all 8.0, 5.5, 4.0, so 50% and 72.7%. ana 2.0, 2.5, 1.5: 75% and 60%. bia 1.0, 1.5, 1.0: 100% and 66.7%. caio 5.0, 1.5, 1.5: 30% and 100%. #2 is wrong for 0.5 s because ana still has the ball, and #3 is right although its team is uncertain.",
+    "The planner checked these figures with a separate throwaway script. The tests hold them as numbers written by hand, never computed by the code under test.",
+    "Suggested RED: the example by team. Then unit tests of the readers with files in tmp_path, and one end-to-end test of the command on a workspace with latest.json, a teams manifest and the tables written by hand. It needs no video, encoder or port.",
+    "CliRunner calls app and not main, so a ScoutError shows up in result.exception, not in the output"
+  ],
+  "edge_cases": [
+    "Bad lines in the labels: a time that isn't a number, nan, inf or negative; an end not after its start; an end after the end of the clip; a team that is empty or isn't one of the run's or `unsure`; a row that starts before the one above it ends; too few columns; a quote that doesn't close on its line",
+    "Bad lines in the list of players: a number that isn't whole, such as #12 or 1.5; an empty name; the same tracklet twice. One player with several tracklets is fine",
+    "A file that is missing, isn't UTF-8, lacks a column or has no rows is refused. A clip where nobody ever has the ball can't be written in this format, and that is accepted",
+    "An `unsure` row that names a player is still out of both scores",
+    "Rows that touch (1.0-3.0 and 3.0-4.0) are fine, and frame 3.0 belongs to the second",
+    "A run without possessions: recall 0, precision null, no error. A clip that is all `unsure`: both null",
+    "Names differ only in capitals or spaces around them: the same player. The two files are typed by hand",
+    "No last run: latest_runs already says to use `scout run`. A last run from before a setting changed is scored as it is"
+  ],
+  "invariants": [
+    "An uncertain team never counts as right, and is never shown as a team",
+    "Right is never more than labelled or reported, and the lines of `each` add up to the total",
+    "scout score-attacks behaves as before, with the same messages",
+    "No cache key changes, and no file in data/ is written"
+  ],
+  "out_of_scope": [
+    "Labelling the holdout clips (T312) and the final score (T313)",
+    "A page to label possession, or to say who is who",
+    "Linked players in place of tracklets: T212 changes `possessions`, and then the list of players follows its numbers",
+    "Scoring passes, turnovers and linking",
+    "Possession by zone, and saving the score to a file"
+  ],
+  "risks": [
+    "T313 can't score by player with only the labels of T312: the user also has to say who each tracklet with a possession is, in that run. T313 is TODO with no human step today. The developer writes the need in its row, and the user decides whether to add a BLOCKED task. The score by team needs nothing more",
+    "A list of players written for an earlier run can go unnoticed if its numbers also exist in the new run. The two checks catch only part of it, so the docs must say that the list is for one run",
+    "People place the edges of a possession a little differently, and with stretches of about a second that costs points even when the engine is right. The docs must say so, next to the definitions",
+    "In the sandbox 4 tests fail and 12 can't start before this task, in test_attacks.py, test_labels.py and test_clip_review.py. They need a local port or the video encoder. Leave them alone",
+    "The prompt cites docs/ENGINEERING-STANDARDS.md of the project, which doesn't exist here. CLAUDE.md and AGENTS.md hold the local rules"
+  ]
+}
