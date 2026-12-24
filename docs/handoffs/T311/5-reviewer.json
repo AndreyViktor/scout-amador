@@ -1,0 +1,76 @@
+{
+  "version": "0.3.0",
+  "task": "T311",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "The score is right and its tests protect it. I wrote a separate frame-by-frame count and compared it with score_possession on 1,200 random cases at 10, 30 and 29.97 fps: totals agree by team and by player, and the lines add up to them. In a scratch copy I broke the code in 24 ways, one at a time: 23 make a test fail, and R1 is the other. I repeated the clip01 run with the evidence's script: same output, and no file of the clip changed name, size or time. The full suite in the sandbox gives the evidence's counts, and only the known files fail. The RED failed because the module was missing, which is the absent behaviour. The shared CSV reader has a use in both scores and isn't excess. R1 and R2 don't block.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_possession_score.py: the RED test holds the hand-worked numbers for all, red and blue, which I worked out again from the example. test_the_frame_where_two_rows_touch_belongs_to_the_second fixes the edges. Moving any edge rule by one frame fails a test."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_possession_score.py: test_possession_is_scored_by_player_on_the_hand_example, also without the list, and test_a_right_player_with_an_uncertain_team_counts_by_player_only."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "tests/test_possession_score.py: one case each for unsure time, a label without a player, a possession where nobody has the ball, and a run without possessions. Judging the unsure time, judging a label without a player, or giving 0 for an empty ratio fails a test."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "docs/data-model.md, under Labels, read against read_possession and read_players: columns, excluded end, unsure, empty player, capitals and spaces all match. tests/test_possession_score.py: the two reader tests, with columns in another order, an extra column, a blank line and a BOM."
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "tests/test_possession_score.py: 14 bad labels and 7 bad players, each refused at line 4 after a blank line, the unusable files, and both checks against the run. tests/test_attack_score.py has no change and passes with the shared reader."
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "tests/test_possession_score.py: test_the_command_prints_both_scores_and_writes_nothing compares every printed line and every file. docs/evidence/T311.md has the clip01 run, which I repeated. A missing file ends with an error and exit code 1."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "note",
+      "category": "missing_coverage",
+      "origin": "implementation",
+      "criterion": "C6",
+      "file": "tests/test_possession_score.py",
+      "problem": "No test shows that the team names come from the last run. The game fixture uses red and blue, which are also the defaults, so score_game with those two names written in the code still passes every test. The code is right today: it reads the teams stage's manifest.",
+      "correction": "Use other names in the fixture's manifest, labels and possessions, such as green and white, the next time this test changes.",
+      "cause": {
+        "description": "The fixture's team names are the same as in configs/default.yaml.",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R2",
+      "severity": "note",
+      "category": "implementation_defect",
+      "origin": "implementation",
+      "criterion": "C5",
+      "file": "src/scout_amador/evaluation/possession.py",
+      "problem": "The refusal of a late end shows the video's length rounded to 3 decimals, which can be rounded up. For 320 frames at 30 fps, an end of 10.667 is refused with 'the end 10.667 is after the end of the video, 10.667 s long'. Refusing is safe, and 10.66 works, but the message doesn't help. It can come up in T312, where whole clips are labelled.",
+      "correction": "Show the length rounded down, so that the time shown is always accepted.",
+      "cause": {
+        "description": "length_s is formatted with .3f, which rounds to the nearest, and compared unrounded.",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_possession_score.py",
+      "approved": true,
+      "reason": "Developer, 69f148d..859dc50: only adds lines. The tester's test, its example and its numbers are unchanged, and the new cases cover C2 to C6."
+    }
+  ]
+}
