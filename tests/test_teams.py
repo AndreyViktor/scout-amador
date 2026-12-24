@@ -49,6 +49,26 @@ def test_histogram_packing_round_trip():
     assert back.tolist() == [12, 65535]
 
 
+def test_mean_colour_counts_every_seen_frame_the_same():
+    from scout_amador.teams.color import BINS, mean_colour
+
+    small, large = np.zeros(BINS, int), np.zeros(BINS, int)
+    small[3] = 10
+    large[[3, 700]] = [300, 900]
+    colour = mean_colour([pack(small), b"", None, pack(large)])
+    assert colour.shape == (BINS,)
+    assert colour[3] == pytest.approx((1 + 0.25) / 2)
+    assert colour[700] == pytest.approx(0.75 / 2)
+    assert colour.sum() == pytest.approx(1)
+
+
+def test_mean_colour_of_a_player_never_seen_well_is_unknown():
+    from scout_amador.teams.color import mean_colour
+
+    assert mean_colour([b"", None]) is None
+    assert mean_colour([]) is None
+
+
 def test_too_few_votes_leave_the_team_open():
     v = voter("red", "blue")
     assert v.decide({"red": 3}, 10) == "red"

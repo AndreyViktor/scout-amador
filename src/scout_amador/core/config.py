@@ -97,6 +97,15 @@ class BallPathConfig(Section):
     sighting_bonus: float = Field(ge=0, allow_inf_nan=False)
 
 
+class LinkingConfig(Section):
+    max_gap_s: float = Field(ge=0, allow_inf_nan=False)
+    reach: float = Field(gt=0, allow_inf_nan=False)
+    reach_per_s: float = Field(ge=0, allow_inf_nan=False)
+    max_colour_distance: float = Share
+    gap_cost_per_s: float = Field(ge=0, allow_inf_nan=False)
+    tie_margin: float = Field(ge=0, allow_inf_nan=False)
+
+
 class PossessionConfig(Section):
     max_distance: float = Field(gt=0)
     in_box_distance: float = Field(ge=0)
@@ -154,6 +163,7 @@ class EngineConfig(Section):
     teams: TeamsConfig
     ball: BallConfig
     ball_path: BallPathConfig
+    linking: LinkingConfig
     possession: PossessionConfig
     events: EventsConfig
     review: ReviewConfig

@@ -12,7 +12,9 @@ ByteTrack gives several tracklets per person. Possession by player needs to know
 ## Decision
 An offline stage joins tracklets by position, time gap, team and torso colour, looking at the whole game. When it isn't sure, it leaves the tracklet unlinked and puts it in the review queue.
 
-**Not built yet** (M2). Both Opus runs at low effort wrote offline linking of their own, and those scripts are the starting point. They are in the lab, under `output/opus_5_6/*/scripts/link.py`.
+**Partly built.** The rule exists as a function, `link_tracklets` in `tracking/linking.py` ([check](../evidence/T210.md)). It joins two tracklets only when each is clearly the other's best partner. On a tie, a missing colour, or a chain that would mix two teams, it joins nothing and returns the pair as a doubt. No stage uses it until T211, which adds the table and sends the doubts to the review queue.
+
+The starting point was the last part of two scripts that Opus wrote at low effort. They are in the lab, under `output/opus_5_6/*/scripts/link.py`.
 
 ## Consequences
 

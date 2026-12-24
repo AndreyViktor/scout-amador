@@ -16,6 +16,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, lint, format, test. No session writes in `data/`.
 
-**State:** RED written for C1's first reason to join, in `tests/test_linking.py`. It fails at the import of `tracking/linking.py`. Next is the rule.
+**State:** the rule, its settings, tests and docs are written, and it was tried on both clips: [evidence](evidence/T210.md). Next is the review.
 
 **Blockers:** none.

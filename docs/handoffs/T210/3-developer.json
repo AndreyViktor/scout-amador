@@ -1,0 +1,88 @@
+{
+  "version": "0.3.0",
+  "task": "T210",
+  "role": "developer",
+  "summary": "link_tracklets says which tracklets are one player, from time gap, distance, team and torso colour. It joins only a pair that is clearly the best on both sides, and returns ties, missing colours and team clashes as doubts. mean_colour gives a tracklet's colour. The settings are in the new section linking. No stage uses it yet. A rough try on tabela and longer_video is in the evidence, against unreviewed drafts.",
+  "evidence": [
+    "docs/evidence/T210.md"
+  ],
+  "decisions": [
+    "The rule and defaults are the plan's, with no tuning. The evidence shows other settings",
+    "An exact tie joins nothing even with tie_margin 0",
+    "Doubt reasons are a StrEnum in tracking/linking.py: nothing outside the module needs them until T211",
+    "ADR-016 is marked partly built: the function exists, the stage doesn't"
+  ],
+  "deviations": [],
+  "components": [
+    {
+      "path": "src/scout_amador/tracking/linking.py",
+      "symbols": [
+        "link_tracklets",
+        "Linking",
+        "Doubt",
+        "DoubtReason"
+      ]
+    },
+    {
+      "path": "src/scout_amador/teams/color.py",
+      "symbols": [
+        "mean_colour"
+      ]
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "LinkingConfig",
+        "EngineConfig"
+      ]
+    },
+    {
+      "path": "configs/default.yaml",
+      "symbols": [
+        "linking"
+      ]
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_linking.py",
+      "symbols": [
+        "test_the_reach_grows_with_the_gap",
+        "test_an_uncertain_team_does_not_forbid_a_join",
+        "test_a_gap_of_exactly_the_limit_is_joined",
+        "test_several_pieces_become_one_player_in_any_row_order",
+        "test_a_plain_refusal_joins_nothing_and_is_no_doubt",
+        "test_a_missing_colour_is_a_doubt",
+        "test_a_tracklet_missing_from_the_colours_has_no_colour",
+        "test_a_rival_without_colour_still_makes_a_tie",
+        "test_a_chain_never_mixes_two_teams",
+        "test_red_uncertain_black_joins_none_of_the_three",
+        "test_a_tie_joins_nothing",
+        "test_an_exact_tie_joins_nothing_even_without_a_margin",
+        "test_a_clear_winner_is_joined_and_leaves_no_doubt",
+        "test_no_tracklets_and_a_single_one"
+      ]
+    },
+    {
+      "path": "tests/test_teams.py",
+      "symbols": [
+        "test_mean_colour_counts_every_seen_frame_the_same",
+        "test_mean_colour_of_a_player_never_seen_well_is_unknown"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_linking.py",
+      "reason": "New cases for C1 to C4, with their helpers and the pytest import. The RED test and its assertion are unchanged"
+    },
+    {
+      "path": "tests/test_config.py",
+      "reason": "One more bad value, linking.tie_margin -0.1, in the list of test_wrong_settings_are_refused. The others are unchanged"
+    },
+    {
+      "path": "tests/test_teams.py",
+      "reason": "Two new tests for mean_colour. The existing ones are unchanged"
+    }
+  ]
+}

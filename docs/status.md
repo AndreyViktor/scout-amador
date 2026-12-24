@@ -34,11 +34,12 @@
 
 - `scout bench` scores the tracker too, with the share of frames where it says "unavailable". Today's baseline has [a score on clip01](evidence/T202.md).
 - The offline path search exists as a function, `best_path`. On clip01 it beats the baseline, except in the air: [check](evidence/T203.md). The `ball` stage doesn't use it yet.
+- The rule that links broken tracks exists as a function, `link_tracklets`: [a rough check](evidence/T210.md). No stage uses it yet.
 
 ## Next step
 
 - **The user:** T004, deciding from [T003's numbers](evidence/T003.md): good enough, change the rule, or start on the ball tracker.
-- **Claude:** T204, putting the path search in the `ball` stage, the next step of the ball tracker. It doesn't depend on T004. [Flexus](flexus.md) does the coding tasks.
+- **Claude:** T204, putting the path search in the `ball` stage, the next step of the ball tracker. It doesn't depend on T004. For linking, T211 comes next: the stage and its table. [Flexus](flexus.md) does the coding tasks.
 - **The user, for M1:** T112, allowing a few test drafts on the Claude subscription. [The command](evidence/T111.md#for-t112) needs another `--name`.
 
 ## Pending decisions
@@ -58,7 +59,7 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 | Nothing has run on Linux or CUDA. The lockfile covers it, untested | T118 |
 | The `ball` stage still picks the strongest candidate in each frame, without looking around it | T204 |
 | Motion candidates are saved but not used | T205 |
-| Broken tracks aren't linked, so a player can seem to pass to themselves | T210 to T212 |
+| Broken tracks aren't linked, so a player can seem to pass to themselves. The rule exists, but no stage uses it | T211, T212 |
 | No training notebook yet | T301, T305 |
 | Corrections cover ball and clip labels only | T404, T405 |
 | Old run folders are never cleaned up | T901 |

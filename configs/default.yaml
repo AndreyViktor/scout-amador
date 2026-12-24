@@ -87,6 +87,21 @@ ball_path:
   # Price of a link at max_speed. Slower links cost less, in proportion.
   move_cost: 0.3
 
+# Joining the tracklets of one player (ADR-016). No stage reads it yet, so changing it redoes nothing. T211's will.
+# reach and reach_per_s are the lab's, in seconds. The others were set after a rough try on two clips.
+linking:
+  # A tracklet may continue one that ended at most this long before.
+  max_gap_s: 2.0
+  # Farthest apart the feet may be, in player heights: reach, plus reach_per_s for each second of the gap.
+  reach: 0.8
+  reach_per_s: 2.7
+  # Largest difference between the torso colours: 0 is the same, 1 is nothing in common.
+  max_colour_distance: 0.4
+  # A pair costs its distance as a share of the reach, plus the colour difference, plus this per second of gap.
+  gap_cost_per_s: 0.3
+  # Join only when the cost is at least this far below that of any other partner. Else nothing is joined.
+  tie_margin: 0.2
+
 possession:
   # Largest ball-to-feet distance that counts, in player heights.
   max_distance: 0.6

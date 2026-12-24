@@ -1,5 +1,7 @@
 """Team by vest colour, in two halves: a torso histogram (needs pixels) and a vote (doesn't)."""
 
+from collections.abc import Iterable
+
 import cv2
 import numpy as np
 
@@ -42,6 +44,21 @@ def pack(counts: np.ndarray) -> bytes:
 def unpack(data: bytes) -> tuple[np.ndarray, np.ndarray]:
     pairs = np.frombuffer(data, "<u2").reshape(-1, 2).astype(np.int64)
     return pairs[:, 0], pairs[:, 1]
+
+
+def mean_colour(torsos: Iterable[bytes | None]) -> np.ndarray | None:
+    """The mean of a tracklet's packed histograms, each frame counting the same. It adds up to 1.
+
+    None if every frame is empty.
+    """
+    total, frames = np.zeros(BINS), 0
+    for torso in torsos:
+        if not torso:
+            continue
+        bins, counts = unpack(torso)
+        total[bins] += counts / counts.sum()
+        frames += 1
+    return total / frames if frames else None
 
 
 def _mask(ranges: list[tuple[Hsv, Hsv]]) -> np.ndarray:

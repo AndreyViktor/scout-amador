@@ -15,6 +15,7 @@ Don't edit an old result. Add a new file, or a dated section, when something is 
 | [T003.md](T003.md) | Attack clips on a full game: goals and shots found and missed |
 | [T202.md](T202.md) | The ball tracker's baseline on clip01, by zone |
 | [T203.md](T203.md) | The offline path search on clip01, by zone and by setting |
+| [T210.md](T210.md) | The linking rule on tabela and longer_video, against unreviewed drafts |
 | Other `Txxx.md` | One for each task done with [Flexus](../flexus.md): what was checked, and the limits |
 
 The clips:

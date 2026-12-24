@@ -64,8 +64,8 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | `video/` | Probe, frame reader, H.264 writer, constant-rate conversion, clip cutter | |
 | `detection/` | The detector interface, RF-DETR, model specs, roof crop | Trained weights (M3) |
 | `motion/` | Ball candidates from frame differences | |
-| `tracking/` | Player tracklets, ball candidate filters, ball baseline, offline ball search (no stage uses it yet) | `linking.py` (M2) |
-| `teams/` | Torso histogram, colour vote | |
+| `tracking/` | Player tracklets, ball candidate filters, ball baseline, offline ball search and the linking rule (no stage uses these two yet) | |
+| `teams/` | Torso histogram, colour vote, mean colour of a tracklet | |
 | `events/` | Possession, candidate events, attacks | |
 | `review/` | Review queue, corrections log, label tool, goal marking, clip review | |
 | `labels/` | Label store, draft importer, drafting with Claude, export to COCO and to WASB | |
@@ -111,7 +111,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | [013](decisions/013-first-deliverable.md) | Ball and possession first; attack clips as the first feature | Accepted |
 | [014](decisions/014-pixel-coordinates.md) | Pixels for now | Accepted |
 | [015](decisions/015-opus-drafts.md) | Opus drafts clips | Accepted |
-| [016](decisions/016-tracklet-linking.md) | Linking tracklets offline | Accepted, not built |
+| [016](decisions/016-tracklet-linking.md) | Linking tracklets offline | Accepted, partly built |
 | [017](decisions/017-flexus.md) | Flexus does the coding tasks | Accepted |
 | [018](decisions/018-ball-box.md) | One fixed square box around each ball label | Accepted |
 
