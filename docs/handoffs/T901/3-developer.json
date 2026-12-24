@@ -1,0 +1,39 @@
+{
+  "version": "0.3.0",
+  "task": "T901",
+  "role": "developer",
+  "summary": "`scout clean <game>` lists the finished run folders that no record names, and removes them only with --remove. Unfinished folders are kept and named. A missing or broken record, or a broken manifest, stops it before anything is removed.",
+  "evidence": ["docs/evidence/T901.md"],
+  "decisions": [
+    "A record that names no folder ({}) is refused like a broken one, because it would make every run count as old",
+    "A folder that can't be removed gives a ScoutError with its path; the folders before it are already gone",
+    "The DAG helpers copied from tests/test_runner.py stay in tests/test_clean.py, so no other existing test file changes",
+    "The size shown is the sum of the manifest's outputs, as planned, so no folder is measured"
+  ],
+  "deviations": [],
+  "components": [
+    {"path": "src/scout_amador/pipeline/clean.py", "symbols": ["OldRun", "old_runs", "remove_runs"]},
+    {"path": "src/scout_amador/cli/main.py", "symbols": ["clean"]}
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_clean.py",
+      "symbols": [
+        "test_remove_takes_exactly_the_listed_folders",
+        "test_the_runs_of_every_record_are_still_up_to_date_after_removing",
+        "test_one_record_alone_is_enough",
+        "test_a_record_of_a_missing_folder_does_not_stop_it",
+        "test_without_a_record_nothing_is_removed",
+        "test_a_game_never_run_is_refused",
+        "test_a_broken_record_stops_it_before_removing",
+        "test_a_broken_manifest_stops_it_before_removing",
+        "test_an_unfinished_folder_is_kept_and_named",
+        "test_links_are_neither_followed_nor_removed",
+        "test_a_folder_that_cannot_be_removed_is_reported"
+      ]
+    }
+  ],
+  "test_changes": [
+    {"path": "tests/test_clean.py", "reason": "adds the cases for C2 to C4 and their helpers and imports; the tester's RED test is unchanged"}
+  ]
+}

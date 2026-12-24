@@ -40,6 +40,10 @@
 
 - `scout score-possession` scores who had the ball, by team and by player, against labels a person writes: [check](evidence/T311.md). No game has possession labels yet: that is T312.
 
+## Done for upkeep
+
+- `scout clean` lists the run folders that no current run uses, and removes them only with `--remove`: [check](evidence/T901.md). It hasn't removed anything in `data/` yet.
+
 ## Next step
 
 - **The user:** T004, deciding from [T003's numbers](evidence/T003.md): good enough, change the rule, or start on the ball tracker.
@@ -66,7 +70,6 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 | Broken tracks aren't linked, so a player can seem to pass to themselves. The rule exists, but no stage uses it | T211, T212 |
 | No training notebook yet | T301, T305 |
 | Corrections cover ball and clip labels only | T404, T405 |
-| Old run folders are never cleaned up | T901 |
 | Only the servers behind the web pages have tests. The pages themselves are checked by hand | None yet |
 
 ## Known problems

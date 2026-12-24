@@ -83,6 +83,19 @@ Runs with `scout attacks`, not with `scout run`.
 
 `scout score-possession <game> <labels.csv> [--players <players.csv>]` says how much of the time the last `scout run` was right about who had the ball: [definitions](evaluation.md#possession). It reads `possessions`, `tracklet_teams`, the team names that run used, and [the two files](data-model.md#labels). It runs no stage and writes nothing. If settings changed since the last run, it still scores that run. A file with a mistake is refused, and then nothing is scored.
 
+### Cleaning
+
+`scout clean <game>` lists the game's old run folders: when each was made, how long its stage took, and its size. It removes nothing. `--remove` removes the folders it lists, without asking again.
+
+- **Old:** a finished folder, with a manifest, that no record of current runs names. A record is any `runs/*.json`: `latest.json`, `latest-attacks.json`, and any other a pipeline left there.
+- **Kept, and named in the output:** unfinished folders, without a manifest. The stage may be running, and `detect` can resume from its finished chunks.
+- **Never touched:** current runs, links, and everything outside `runs/<stage>/<key>/`.
+- **Refused:** a game without a record, or with a record or an old folder's manifest that can't be read. Then nothing is removed.
+
+**Don't use `--remove` while the game is being analysed, or after a run that failed.** A record is written only when the whole run ends, so until then the new `detect` folder counts as old. Finish the run first.
+
+Going back to the settings of a removed folder means running its stage again. For `detect`, that needs the footage.
+
 ### Drafting
 
 `scout draft <clip>...` lets Claude draft the ball labels of one or more clips, on the user's subscription ([ADR-015](decisions/015-opus-drafts.md)). Full games are refused. **Settings:** `draft`, which no stage reads. They come from the defaults and `--config`, not from a game's own `config.yaml`. `--name` changes the name the drafts are saved under.

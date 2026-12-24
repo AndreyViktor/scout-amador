@@ -351,6 +351,33 @@ def inspect(
             typer.echo(str(df))
 
 
+@app.command()
+def clean(
+    game: GameId,
+    remove: Annotated[bool, typer.Option("--remove", help="Remove them. Without it, only list.")] = False,
+) -> None:
+    """List the old run folders, which no current run uses, and remove them only with --remove."""
+    from scout_amador.pipeline.clean import old_runs, remove_runs
+
+    ws, _ = _open(game)
+    old, unfinished = old_runs(ws)
+    for r in old:
+        typer.echo(
+            f"{r.dir.relative_to(ws.runs_dir)!s:<30} {r.made.astimezone():%Y-%m-%d %H:%M}  "
+            f"took {r.seconds:.1f} s  {r.bytes / 1e6:.1f} MB"
+        )
+    for folder in unfinished:
+        typer.echo(f"{folder.relative_to(ws.runs_dir)!s:<30} kept: unfinished, may be running or resumed")
+    total = f"{len(old)} old run folders, {sum(r.bytes for r in old) / 1e6:.1f} MB"
+    if not old:
+        typer.echo("no old run folders to remove")
+    elif remove:
+        remove_runs(old)
+        typer.echo(f"removed {total}")
+    else:
+        typer.echo(f"{total}. Nothing was removed; use --remove to remove them")
+
+
 def main() -> None:
     try:
         app()

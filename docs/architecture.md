@@ -46,7 +46,7 @@ What each stage reads, writes and does is in [stage-contracts.md](stage-contract
 - **Key.** A stage's run folder is named by a hash of its name and version, the settings it declares, and the keys of the stages it reads. `detect` also includes the fingerprints of the video's files, in order, saved when the game was added, so the files themselves aren't needed to check.
 - **Run id.** Each time a stage really runs, its manifest gets a new run id and records the run ids it was built from.
 - **Up to date** means three things: the manifest exists, every output file is there, and the recorded run ids are still the current ones.
-- **So:** changing `teams` re-runs `teams` and what follows it. Deleting an output re-runs its stage and what follows it. Going back to earlier settings is free, because the old folder is still there.
+- **So:** changing `teams` re-runs `teams` and what follows it. Deleting an output re-runs its stage and what follows it. Going back to earlier settings is free while the old folder is still there, which is until someone runs [`scout clean --remove`](stage-contracts.md#cleaning).
 - **Crashes.** Tables are written through a temporary file, and the manifest comes last. A stage without a manifest isn't done. `detect` keeps its finished chunks; other stages start clean.
 - **Raise a stage's `version`** when its code changes what it produces. Nothing does this for you.
 
@@ -72,7 +72,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | `evaluation/` | Ball scoring by zone, attack clips against a list, possession by team and by player | Linking and event metrics |
 | `render/` | Drawing on frames | |
 | `storage/` | Game workspaces | Storage interface and OneDrive adapter (M1) |
-| `pipeline/` | Stages, runner, benchmark, adding games, overlay, attack clips and their score, possession score, drafting clips, exporting labels | |
+| `pipeline/` | Stages, runner, benchmark, adding games, overlay, attack clips and their score, possession score, drafting clips, exporting labels, cleaning old runs | |
 | `cli/` | The `scout` command | `clip` (M1) |
 
 ## Stack

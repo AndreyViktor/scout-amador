@@ -15,6 +15,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, task-evidence, progress, lint, format, test. No session writes in `data/`.
 
-**State:** RED written for C1 in `tests/test_clean.py`. It fails with `No such command 'clean'` (exit code 2). Next is the developer: `old_runs`, the `clean` command, then tests for C2 to C4, which don't exist yet.
+**State:** built, with tests for C1 to C4 and [the evidence](evidence/T901.md). Next is the review.
 
 **Blockers:** none.
