@@ -107,7 +107,8 @@ def test_an_interrupted_run_resumes_at_the_first_missing_chunk(game, monkeypatch
 def test_later_stages_do_not_need_the_video(game, video):
     run(game)
     video.unlink()
-    assert run(game, teams={"min_votes": 9}) == ["teams", "possession", "events", "review", "report"]
+    redone = ["teams", "linking", "possession", "events", "review", "report"]
+    assert run(game, teams={"min_votes": 9}) == redone
 
 
 def test_crop_top_gives_full_frame_boxes():

@@ -1,0 +1,98 @@
+{
+  "version": "0.3.0",
+  "task": "T211",
+  "role": "developer",
+  "summary": "scout run has a linking stage that saves tracklet_players and link_doubts. The review queue takes its id_switch items from those doubts, and the overlay shows the player's number beside the tracklet's. Both clips ran at every frame. By the unreviewed drafts, a few joins on tabela are of different people, and the queue doesn't warn about them: the numbers are in the evidence.",
+  "evidence": [
+    "docs/evidence/T211.md"
+  ],
+  "decisions": [
+    "The rule and its defaults are unchanged. The joins that look wrong are recorded for T213 and T214, not tuned away",
+    "track_problems is now short_tracks, because the short tracks are all that is left of it",
+    "The text of each doubt reason is in review/flags.py, keyed by the reason's name in the table. A test goes through DoubtReason, so a new reason without a text fails",
+    "An id_switch item runs from the end of the first tracklet to the start of the second, as the plan says. Before, both of its times were the start of the second"
+  ],
+  "deviations": [],
+  "components": [
+    {
+      "path": "src/scout_amador/pipeline/linking.py",
+      "symbols": [
+        "run_linking"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/dag.py",
+      "symbols": [
+        "DEFAULT_STAGES",
+        "_review"
+      ]
+    },
+    {
+      "path": "src/scout_amador/core/schemas.py",
+      "symbols": [
+        "SCHEMAS"
+      ]
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "ReviewConfig"
+      ]
+    },
+    {
+      "path": "src/scout_amador/review/flags.py",
+      "symbols": [
+        "LINK_DOUBTS",
+        "short_tracks",
+        "unsure_links",
+        "review_queue"
+      ]
+    },
+    {
+      "path": "src/scout_amador/render/overlay.py",
+      "symbols": [
+        "draw"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/overlay.py",
+      "symbols": [
+        "render_overlay"
+      ]
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_linking_stage.py",
+      "symbols": [
+        "test_a_join_leaves_nothing_to_review",
+        "test_both_sides_of_a_tie_go_to_the_review_queue_with_their_times",
+        "test_a_game_with_nobody_in_it_still_runs",
+        "test_the_overlay_gets_the_player_of_each_tracklet",
+        "test_a_linking_setting_redoes_linking_and_the_review_only"
+      ]
+    },
+    {
+      "path": "tests/test_review.py",
+      "symbols": [
+        "test_each_doubt_of_linking_is_listed_once_with_its_own_reason",
+        "test_tracks_that_linking_did_not_doubt_are_not_listed",
+        "test_the_overlay_shows_the_player_beside_the_tracklet"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_linking_stage.py",
+      "reason": "adds five tests for C1 to C4 and two imports. The tester's two tests are untouched"
+    },
+    {
+      "path": "tests/test_review.py",
+      "reason": "removes test_a_track_that_restarts_nearby_is_a_likely_id_switch and test_a_track_that_starts_late_can_still_be_an_id_switch, which check the old guess that linking replaces. The queue helper passes link_doubts. Adds three tests for C2 and C3"
+    },
+    {
+      "path": "tests/test_detect.py",
+      "reason": "the list of redone stages in test_later_stages_do_not_need_the_video gains linking, which reads the teams"
+    }
+  ]
+}

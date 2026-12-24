@@ -17,6 +17,7 @@ Don't edit an old result. Add a new file, or a dated section, when something is 
 | [T203.md](T203.md) | The offline path search on clip01, by zone and by setting |
 | [T204.md](T204.md) | The path search in the `ball` stage: attack clips before and after, clip01, and its speed |
 | [T210.md](T210.md) | The linking rule on tabela and longer_video, against unreviewed drafts |
+| [T211.md](T211.md) | The linking stage on tabela and longer_video, at every frame |
 | Other `Txxx.md` | One for each task done with [Flexus](../flexus.md): what was checked, and the limits |
 
 The clips:

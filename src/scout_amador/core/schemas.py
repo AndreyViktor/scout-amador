@@ -36,6 +36,14 @@ SCHEMAS: dict[str, dict[str, pl.DataType | type[pl.DataType]]] = {
         "basis": pl.String,
         "state": pl.String,
     },
+    "tracklet_players": {"tracklet_id": pl.Int64, "player_id": pl.Int64, "state": pl.String},
+    "link_doubts": {
+        "start_s": pl.Float64,
+        "end_s": pl.Float64,
+        "from_tracklet": pl.Int64,
+        "to_tracklet": pl.Int64,
+        "reason": pl.String,
+    },
     "ball": {
         **_FRAME,
         "x": pl.Float32,

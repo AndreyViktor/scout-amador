@@ -4,7 +4,7 @@ Two tracklets may be joined when the second starts soon after the first ends, ne
 passed, with no clash of teams and a similar torso colour. A tracklet is joined only to a partner that is
 clearly better than any other. When it isn't clear, nothing is joined, and the pair comes back as a doubt.
 
-No stage uses it yet: T211 adds one.
+The `linking` stage saves the result.
 """
 
 import math

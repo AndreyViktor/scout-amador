@@ -35,7 +35,8 @@
 - `scout bench` scores the tracker too, with the share of frames where it says "unavailable". Today's baseline has [a score on clip01](evidence/T202.md).
 - The offline path search exists as a function, `best_path`. On clip01 it beats the baseline, except in the air: [check](evidence/T203.md).
 - The `ball` stage uses it, and so do `scout bench` and `scout attacks`. Short gaps are filled and marked `inferred`, and a filled position gives nobody possession. **The attack clips didn't get better:** the game of 2026-11-11 has as many goals and shots with a clip as before, and at a few looks per second the search chooses almost the same balls as the baseline: [check](evidence/T204.md).
-- The rule that links broken tracks exists as a function, `link_tracklets`: [a rough check](evidence/T210.md). No stage uses it yet.
+- The rule that links broken tracks exists as a function, `link_tracklets`: [a rough check](evidence/T210.md).
+- The `linking` stage uses it in every `scout run`, and saves which player each tracklet belongs to. The joins it wasn't sure about are the `id_switch` items of the review queue. The overlay shows the player's number beside the tracklet's, such as `#29 P10`: [check](evidence/T211.md). Possession and events still go by tracklet.
 
 ## Done for the final score (M3)
 
@@ -51,8 +52,9 @@
 
 ## Next step
 
-- **Claude:** T205, motion as a second source of ball candidates, the next step of [improving the ball tracker](decisions/019-ball-tracker-next.md). The path search can only choose among the candidates it gets, so better clips have to come from better candidates. For linking, T211 comes next: the stage and its table. [Flexus](flexus.md) does the coding tasks.
+- **Claude:** T205, motion as a second source of ball candidates, the next step of [improving the ball tracker](decisions/019-ball-tracker-next.md). The path search can only choose among the candidates it gets, so better clips have to come from better candidates. For linking, T212 comes next: possession and events by player. [Flexus](flexus.md) does the coding tasks.
 - **The user, for M1:** T118, renting an L4 for [the speed test](evidence/T117.md#for-t118). And T112, allowing a few test drafts on the Claude subscription. [The command](evidence/T111.md#for-t112) needs another `--name`.
+- **The user, for M2:** T213, saying who is who on tabela and longer_video. `uv run scout run tabela --overlay`, and the same for `longer_video`, writes `overlay.mp4` in the game's folder. The list goes by the tracklet's number, the one after `#`, and is good only for that run.
 
 ## Pending decisions
 
@@ -71,7 +73,8 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 | Nothing has run on Linux or CUDA. The lockfile covers it, untested | T118 |
 | At a few looks per second the path search fills no gaps, and mostly picks the strongest candidate: [why](evidence/T204.md#what-the-divided-price-does) | None yet |
 | Motion candidates are saved but not used | T205 |
-| Broken tracks aren't linked, so a player can seem to pass to themselves. The rule exists, but no stage uses it | T211, T212 |
+| Possession and events don't use the linked players yet, so a player with a broken track can seem to pass to themselves | T212 |
+| How often linking is right isn't known: it was only compared with unreviewed drafts | T213, T214 |
 | No training notebook yet | T301, T305 |
 | Corrections cover ball and clip labels only | T404, T405 |
 | Only the servers behind the web pages have tests. The pages themselves are checked by hand | None yet |

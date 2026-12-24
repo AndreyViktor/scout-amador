@@ -11,7 +11,7 @@
 | **Candidate** | A possible ball position. Several per frame; at most one is the ball |
 | **Fixture** | Something fixed that looks like a ball, such as a ceiling light |
 | **Tracklet** | A stretch of frames where the tracker followed one person without a break. One person usually has several |
-| **Track, player** | All tracklets of one person, once linking joins them (M2) |
+| **Track, player** | **Track** is another word for a tracklet. A **player** is the tracklets that linking joined, and has the number of the first one. One person can still be several players, when linking wasn't sure |
 | **ID switch** | One person's track continues under another number, or two people's tracks swap |
 | **Possession** | A stretch of time where one player is nearest to the ball and close enough to play it |
 | **Attack** | A visit of the ball to the region around a goal. It may or may not hold a shot |

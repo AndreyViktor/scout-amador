@@ -27,19 +27,37 @@ def ball(seen: set[int], n: int = 60):
     return table("ball", [{"frame": f, "time_s": f / 10, "x": 5 if f in seen else None} for f in range(n)])
 
 
-def queue(rows, config, seen=frozenset(range(60))):
-    return review_queue(table("events"), table("tracklets", rows), ball(seen), config.review).to_dicts()
+def queue(rows, config, seen=frozenset(range(60)), doubts=()):
+    tables = table("events"), table("tracklets", rows), table("link_doubts", list(doubts)), ball(seen)
+    return review_queue(*tables, config.review).to_dicts()
 
 
-def test_a_track_that_restarts_nearby_is_a_likely_id_switch(config):
-    items = queue(track(1, 0, 20) + track(2, 25, 50, x=120) + track(3, 25, 50, x=900), config)
-    assert [(i["kind"], i["tracklets"]) for i in items] == [("id_switch", "1->2")]
+def doubt(before, after, reason, start_s=2.0, end_s=2.5):
+    return {
+        "start_s": start_s,
+        "end_s": end_s,
+        "from_tracklet": before,
+        "to_tracklet": after,
+        "reason": reason,
+    }
 
 
-def test_a_track_that_starts_late_can_still_be_an_id_switch(config):
-    # Nobody is tracked for the first second; the grace period counts from the start of the video.
-    items = queue(track(1, 10, 11) + track(2, 13, 50), config)
-    assert [i["kind"] for i in items] == ["short_track", "id_switch"]
+def test_each_doubt_of_linking_is_listed_once_with_its_own_reason(config):
+    from scout_amador.tracking.linking import DoubtReason
+
+    doubts = [doubt(0, i, reason.value) for i, reason in enumerate(DoubtReason, 1)]
+    items = queue([], config, doubts=doubts)
+    assert [(i["kind"], i["tracklets"], i["time_s"], i["end_s"]) for i in items] == [
+        ("id_switch", f"0->{i}", 2.0, 2.5) for i in range(1, len(doubts) + 1)
+    ]
+    whys = [i["reason"].split(", but ")[1] for i in items]
+    assert len(set(whys)) == len(DoubtReason)
+    assert all(f"#0 ended and #{i} started" in item["reason"] for i, item in enumerate(items, 1))
+
+
+def test_tracks_that_linking_did_not_doubt_are_not_listed(config):
+    # The second starts right where the first ended: whether that is a doubt is for linking to say.
+    assert queue(track(1, 0, 20) + track(2, 25, 50, x=120), config) == []
 
 
 def test_short_tracks_are_flagged(config):
@@ -73,3 +91,12 @@ def test_the_overlay_says_when_a_position_was_filled_in(monkeypatch, score, text
     overlay.draw(image, 0.0, [], [], {"x": 50.0, "y": 60.0, "score": score}, None)
     assert written[0] == f"ball {texts[0]}" and texts[1] in written[1]
     assert image[60, 40].any()  # the circle around the ball
+
+
+@pytest.mark.parametrize(("possessor", "label"), [(None, "#29 P0"), (29, "#29 P0 *")])
+def test_the_overlay_shows_the_player_beside_the_tracklet(monkeypatch, possessor, label):
+    written = []
+    monkeypatch.setattr(overlay.cv2, "putText", lambda image, text, *a: written.append(text))
+    player = {"x1": 50, "y1": 40, "x2": 70, "y2": 90, "tracklet_id": 29, "player_id": 0, "team": "red"}
+    overlay.draw(np.zeros((100, 200, 3), np.uint8), 0.0, [player], [], None, possessor)
+    assert set(written[:-1]) == {label}

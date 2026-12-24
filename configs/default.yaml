@@ -88,7 +88,7 @@ ball_path:
   # Price of a link at max_speed. Slower links cost less, in proportion.
   move_cost: 0.3
 
-# Joining the tracklets of one player (ADR-016). No stage reads it yet, so changing it redoes nothing. T211's will.
+# Joining the tracklets of one player (ADR-016), in the `linking` stage.
 # reach and reach_per_s are the lab's, in seconds. The others were set after a rough try on two clips.
 linking:
   # A tracklet may continue one that ended at most this long before.
@@ -120,9 +120,6 @@ events:
 
 review:
   short_track_s: 1.0
-  switch_max_gap_s: 2.0
-  switch_max_distance: 1.5   # in player heights
-  switch_grace_s: 0.5
   ball_gap_s: 3.0
 
 attacks:

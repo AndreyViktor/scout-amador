@@ -26,7 +26,10 @@ def render_overlay(
 ) -> None:
     info, runs = ws.info, latest_runs(ws)
     teams = read_table(runs["teams"], "tracklet_teams").select("tracklet_id", "team")
-    tracklets = read_table(runs["players"], "tracklets").join(teams, on="tracklet_id", how="left")
+    linked = read_table(runs["linking"], "tracklet_players").select("tracklet_id", "player_id")
+    tracklets = read_table(runs["players"], "tracklets")
+    for table in (teams, linked):
+        tracklets = tracklets.join(table, on="tracklet_id", how="left")
     start = max(0, round(start_s * info.fps))
     stop = info.frames if stop_s is None else min(info.frames, round(stop_s * info.fps))
     span = pl.col("frame").is_between(start, stop - 1)

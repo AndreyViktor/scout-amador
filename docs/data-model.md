@@ -77,6 +77,22 @@ A game and a clip have the same layout. `data/` is never committed. Here it is a
 | `basis` | string | `colour`, `keeper_zone` or `none` |
 | `state` | string | `inferred`, or `unavailable` when uncertain |
 
+**`tracklet_players`** (linking): one row for every tracklet.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `tracklet_id` | int | |
+| `player_id` | int | The player's number: the `tracklet_id` of their first tracklet |
+| `state` | string | `inferred` if the tracklet was joined to another. `unavailable` if it was joined to none: we don't know whether another tracklet is the same person, so don't read it as a whole player |
+
+**`link_doubts`** (linking): one row for every pair of tracklets that may be one player and wasn't joined.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `start_s`, `end_s` | float | When the first tracklet ends, and when the second starts |
+| `from_tracklet`, `to_tracklet` | int | The first and the second |
+| `reason` | string | `tie` (another partner fits about as well), `no_colour` (one has no torso colour) or `teams` (part of a chain that would mix two teams) |
+
 **`ball`** (ball): one row per frame. `frame`, `time_s`, `x`, `y`, `size`, `score`, `source`, `state`. The state is `detected`, `inferred` or `unavailable`. An `inferred` row is a short gap that was filled: it has `x` and `y`, but no `size`, `score` or `source`. An `unavailable` row has none of them.
 
 **`possession_frames`** (possession): one row per frame. `frame`, `time_s`, `tracklet_id` (null if nobody has the ball), `ball_visible` (true only where the ball was `detected`).
@@ -96,7 +112,7 @@ A game and a clip have the same layout. `data/` is never committed. Here it is a
 | `flags` | string | Any of `team_unknown`, `long_gap`, `ball_not_visible`, joined by `;` |
 | `state` | string | `inferred` |
 
-**`review_queue`** (review): `time_s`, `end_s`, `kind` (`event`, `short_track`, `id_switch`, `ball_gap`), `reason`, `tracklets`.
+**`review_queue`** (review): `time_s`, `end_s`, `kind` (`event`, `short_track`, `id_switch`, `ball_gap`), `reason`, `tracklets`. Every `id_switch` is a row of `link_doubts`, with the same times.
 
 **`attacks`** (attacks): one row per visit of the ball to a goal region. `start_s`, `end_s` (first and last sighting), `goal` (`left` or `right`), `sightings`, `best_score`, `clip`, `state`.
 

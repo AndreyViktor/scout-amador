@@ -2,6 +2,7 @@ import numpy as np
 import polars as pl
 
 from scout_amador.core.config import load_config
+from scout_amador.core.schemas import SCHEMAS
 from scout_amador.core.types import State
 from scout_amador.detection.base import Detections
 from scout_amador.pipeline import detect
@@ -9,6 +10,7 @@ from scout_amador.pipeline.dag import DEFAULT_STAGES
 from scout_amador.pipeline.register import register
 from scout_amador.pipeline.runner import latest_runs, run_pipeline
 from scout_amador.pipeline.stage import read_table
+from scout_amador.storage.workspace import Workspace
 
 
 class Scene:
@@ -69,3 +71,70 @@ def test_two_people_at_the_same_distance_keep_their_own_numbers(video, tmp_path,
     assert len(later) == 2
     expected = {t: (t, State.UNAVAILABLE.value) for t in [before, *later]}
     assert numbers(runs) == expected
+
+
+def id_switches(runs):
+    queue = read_table(runs["review"], "review_queue").filter(kind="id_switch")
+    return sorted(queue.select("tracklets", "time_s", "end_s").iter_rows())
+
+
+def test_a_join_leaves_nothing_to_review(video, tmp_path, monkeypatch):
+    runs = run_scene(video, tmp_path, monkeypatch, early=[100.0], late=[140.0])
+    assert read_table(runs["linking"], "link_doubts").is_empty()
+    assert id_switches(runs) == []
+
+
+def test_both_sides_of_a_tie_go_to_the_review_queue_with_their_times(video, tmp_path, monkeypatch):
+    runs = run_scene(video, tmp_path, monkeypatch, early=[100.0], late=[50.0, 150.0])
+    [before] = tracklets_in(runs, pl.col("frame") < 10)
+    later = tracklets_in(runs, pl.col("frame") > 13)
+    tracklets = read_table(runs["players"], "tracklets")
+    end = tracklets.filter(tracklet_id=before)["time_s"].max()
+    expected = [(f"{before}->{t}", end, tracklets.filter(tracklet_id=t)["time_s"].min()) for t in later]
+    assert len(expected) == 2 and all(end < start for _, _, start in expected)
+    assert id_switches(runs) == sorted(expected)
+
+
+def test_a_game_with_nobody_in_it_still_runs(video, tmp_path, monkeypatch):
+    runs = run_scene(video, tmp_path, monkeypatch, early=[], late=[])
+    for name in ("tracklet_players", "link_doubts"):
+        saved = read_table(runs["linking"], name)
+        assert saved.is_empty() and saved.columns == list(SCHEMAS[name])
+    assert "report" in runs
+
+
+def test_the_overlay_gets_the_player_of_each_tracklet(video, tmp_path, monkeypatch):
+    from scout_amador.pipeline import overlay
+
+    class NoVideo:
+        def __init__(self, *a):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+
+        def write(self, image):
+            pass
+
+    runs = run_scene(video, tmp_path, monkeypatch, early=[100.0], late=[140.0])
+    drawn = set()
+
+    def keep(image, time_s, players, *rest):
+        drawn.update((p["tracklet_id"], p["player_id"]) for p in players)
+
+    monkeypatch.setattr(overlay, "H264Writer", NoVideo)
+    monkeypatch.setattr(overlay, "draw", keep)
+    game = Workspace.open(tmp_path / "data", "scene")
+    overlay.render_overlay(game, load_config(), tmp_path / "out.mp4")
+    [before], [after] = (tracklets_in(runs, f) for f in (pl.col("frame") < 10, pl.col("frame") > 13))
+    assert drawn == {(before, before), (after, before)}
+
+
+def test_a_linking_setting_redoes_linking_and_the_review_only(video, tmp_path, monkeypatch):
+    run_scene(video, tmp_path, monkeypatch, early=[100.0], late=[140.0])
+    game = Workspace.open(tmp_path / "data", "scene")
+    done = run_pipeline(DEFAULT_STAGES, game, load_config({"linking": {"tie_margin": 0.3}}))
+    assert [n for n, r in done.items() if not r.cached] == ["linking", "review", "report"]

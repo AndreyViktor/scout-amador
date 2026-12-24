@@ -15,6 +15,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, task-evidence, progress, lint, format, test. No session writes in `data/`.
 
-**State:** RED written. Two tests in `tests/test_linking_stage.py` cover C1 (the join, and the tie that stays `unavailable`). Both fail because the run has no `linking` stage. Next is the developer's `linking` stage; C2 to C4 still need their tests.
+**State:** implemented, with tests for C1 to C4 and [the evidence](evidence/T211.md) for C5. Next is the review.
 
 **Blockers:** none.

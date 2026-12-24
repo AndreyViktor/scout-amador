@@ -27,6 +27,9 @@ flowchart TD
   detect --> players
   detect --> teams
   players --> teams
+  detect --> linking
+  players --> linking
+  teams --> linking
   detect --> ball
   players --> possession
   teams --> possession
@@ -34,6 +37,7 @@ flowchart TD
   possession --> events
   events --> review
   players --> review
+  linking --> review
   ball --> review
   teams & ball & possession & events & review --> report
   ball -. scout attacks .-> attacks
@@ -64,7 +68,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | `video/` | Probe, frame reader, H.264 writer, constant-rate conversion, clip cutter | |
 | `detection/` | The detector interface, RF-DETR, model specs, roof crop, and batches, half precision and TensorRT for the speed test | Trained weights (M3) |
 | `motion/` | Ball candidates from frame differences | |
-| `tracking/` | Player tracklets, ball candidate filters, offline ball search and the linking rule (no stage uses the last one yet) | |
+| `tracking/` | Player tracklets, ball candidate filters, offline ball search and the linking rule | |
 | `teams/` | Torso histogram, colour vote, mean colour of a tracklet | |
 | `events/` | Possession, candidate events, attacks | |
 | `review/` | Review queue, corrections log, label tool, goal marking, clip review | |
@@ -111,7 +115,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | [013](decisions/013-first-deliverable.md) | Ball and possession first; attack clips as the first feature | Accepted |
 | [014](decisions/014-pixel-coordinates.md) | Pixels for now | Accepted |
 | [015](decisions/015-opus-drafts.md) | Opus drafts clips | Accepted |
-| [016](decisions/016-tracklet-linking.md) | Linking tracklets offline | Accepted, partly built |
+| [016](decisions/016-tracklet-linking.md) | Linking tracklets offline | Accepted |
 | [017](decisions/017-flexus.md) | Flexus does the coding tasks | Accepted |
 | [018](decisions/018-ball-box.md) | One fixed square box around each ball label | Accepted |
 | [019](decisions/019-ball-tracker-next.md) | Improve the ball tracker before the attack clips' rule | Accepted |

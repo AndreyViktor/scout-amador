@@ -28,14 +28,14 @@ def draw(
     possessor: int | None,
     polygon: list[tuple[float, float]] | None = None,
 ) -> None:
-    """Draw on the image in place. Players need x1..y2, tracklet_id and team."""
+    """Draw on the image in place. Players need x1..y2, tracklet_id, player_id and team."""
     if polygon is not None:
         cv2.polylines(image, [np.array(polygon, np.int32).reshape(-1, 1, 2)], True, BALL_COLOUR, 1)
     for p in players:
         tid, colour = p["tracklet_id"], COLOURS.get(p["team"], UNKNOWN_COLOUR)
         x1, y1, x2, y2 = (int(p[k]) for k in ("x1", "y1", "x2", "y2"))
         cv2.rectangle(image, (x1, y1), (x2, y2), colour, 3 if tid == possessor else 2)
-        label = f"#{tid}" + (" *" if tid == possessor else "")
+        label = f"#{tid} P{p['player_id']}" + (" *" if tid == possessor else "")
         at = (x1, max(y1 - 6, 12))
         cv2.putText(image, label, at, _FONT, 0.55, (0, 0, 0), 4)
         cv2.putText(image, label, at, _FONT, 0.55, colour, 2)

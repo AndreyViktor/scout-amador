@@ -25,6 +25,13 @@ What each stage reads, writes and does. Columns are in [data-model.md](data-mode
 - **Set per game:** `teams.names`, and `keeper_zones` if the keepers wear no bib.
 - **Limits:** fixed colour ranges. `black` also matches dark kit under other bibs, and shade. A game with a team in dark shirts needs a look at the result.
 
+## linking
+
+- **Reads:** `tracklets`, `persons`, `tracklet_teams`. **Settings:** `linking`.
+- **Writes:** `tracklet_players`, `link_doubts`.
+- **Does:** finds the tracklets that are the same player, over the whole recording ([ADR-016](decisions/016-tracklet-linking.md)). Two are joined when the second starts soon after the first ends and near it, their teams don't clash, their torso colours are similar, and no other partner fits about as well. A player's number is that of their first tracklet. When it isn't sure, it joins nothing and saves the pair as a doubt.
+- **Limits:** a tracklet joined to none is `unavailable`: it may still be a piece of another player. A player who comes back after more than `max_gap_s` gets a new number. A pair that the rule refuses outright leaves no doubt. A tracklet that holds two people stays that way.
+
 ## ball
 
 - **Reads:** `frames`, `ball_candidates`. **Settings:** `ball`, `ball_path`, `pitch`.
@@ -44,13 +51,13 @@ What each stage reads, writes and does. Columns are in [data-model.md](data-mode
 - **Reads:** `possessions`, `possession_frames`. **Settings:** `events`.
 - **Writes:** `events`.
 - **Does:** turns each pair of consecutive possessions into a candidate. Same team is a pass, different teams a turnover, and an uncertain team a change of possession. Long or unseen gaps lower the confidence.
-- **Limits:** no shots, goals or restarts. A broken track looks like a pass from a player to themselves, until linking exists.
+- **Limits:** no shots, goals or restarts. A broken track looks like a pass from a player to themselves: possession and events don't use the linked players until T212.
 
 ## review
 
-- **Reads:** `events`, `tracklets`, `ball`. **Settings:** `review`.
+- **Reads:** `events`, `tracklets`, `link_doubts`, `ball`. **Settings:** `review`.
 - **Writes:** `review_queue`.
-- **Does:** lists low-confidence events, very short tracks, tracks that start where another ended, and long stretches without a ball.
+- **Does:** lists low-confidence events, very short tracks, pairs of tracks that linking wasn't sure about, and long stretches without a ball.
 - **Limits:** ordered by time, not yet by importance.
 
 ## report
@@ -175,4 +182,4 @@ The folder holds footage, so [the privacy rules](risks-and-hypotheses.md#privacy
 
 ### Overlay
 
-`scout run <game> --overlay` also draws the results on the video. Use `--start` and `--stop` for a part of it.
+`scout run <game> --overlay` also draws the results on the video. Use `--start` and `--stop` for a part of it. Each box has the tracklet's number and then its player's, such as `#29 P10`. Two boxes with the same `P` were joined by `linking`. The line at the top names who has the ball by tracklet.

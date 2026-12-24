@@ -10,6 +10,7 @@ from scout_amador.tracking.ball import track_ball
 from scout_amador.tracking.players import track_players
 
 from .detect import run_detect
+from .linking import run_linking
 from .report import run_report
 from .stage import Context, Stage
 from .teams import run_teams
@@ -56,7 +57,8 @@ def _events(ctx: Context) -> None:
 
 def _review(ctx: Context) -> None:
     events, tracklets = ctx.read("events", "events"), ctx.read("players", "tracklets")
-    ctx.write("review_queue", review_queue(events, tracklets, ctx.read("ball", "ball"), ctx.config.review))
+    doubts, ball = ctx.read("linking", "link_doubts"), ctx.read("ball", "ball")
+    ctx.write("review_queue", review_queue(events, tracklets, doubts, ball, ctx.config.review))
 
 
 def _attacks(ctx: Context) -> None:
@@ -73,10 +75,11 @@ DEFAULT_STAGES = (
     Stage("detect", 2, (), _detect_settings, run_detect, resumable=True, reads_video=True),
     Stage("players", 1, ("detect",), _sections("players", "pitch"), _players),
     Stage("teams", 1, ("detect", "players"), _sections("teams"), run_teams),
+    Stage("linking", 1, ("detect", "players", "teams"), _sections("linking"), run_linking),
     Stage("ball", 3, ("detect",), _sections("ball", "ball_path", "pitch"), _ball),
     Stage("possession", 2, ("players", "teams", "ball"), _sections("possession"), _possession),
     Stage("events", 1, ("possession",), _sections("events"), _events),
-    Stage("review", 1, ("events", "players", "ball"), _sections("review"), _review),
+    Stage("review", 2, ("events", "players", "linking", "ball"), _sections("review"), _review),
     Stage("report", 2, ("teams", "ball", "possession", "events", "review"), _detect_settings, run_report),
 )
 

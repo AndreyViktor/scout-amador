@@ -123,9 +123,6 @@ class EventsConfig(Section):
 
 class ReviewConfig(Section):
     short_track_s: float
-    switch_max_gap_s: float
-    switch_max_distance: float
-    switch_grace_s: float
     ball_gap_s: float
 
 
