@@ -1,0 +1,29 @@
+{
+  "version": "0.3.0",
+  "task": "T117",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "tests/test_speed.py::test_speed_writes_one_row_per_measurement",
+    "cause": "ImportError: cannot import name 'speed' from 'scout_amador.pipeline'"
+  },
+  "tests": [
+    {
+      "path": "tests/test_speed.py",
+      "symbols": ["test_speed_writes_one_row_per_measurement", "FakeDetector"],
+      "criteria": ["C1", "C3"]
+    }
+  ],
+  "fixtures": [
+    {"path": "tests/conftest.py", "symbols": ["video"]}
+  ],
+  "limitations": [
+    "The RED fails on the import of pipeline/speed, not on the missing command or table; the ImportError is the absence of the planned module",
+    "The fake detector returns no detections, so the test says nothing about detections in half precision or batches (C2)",
+    "The engine row is checked only for its presence: its precision, batch and times are not fixed",
+    "The times are not checked: nothing says that ms_per_frame or wait_ms are right (C4)",
+    "The length of the run (seconds, defaults, wrong settings in tests/test_config.py) is not tested here (C5)",
+    "The refusal is checked only through the fake's own message, 'NVIDIA GPU'; the adapter's real check and its reason are not tested (C3)",
+    "The real model, on a GPU or the CPU, is not run (C2, C6); the Mac's run is the developer's evidence"
+  ]
+}

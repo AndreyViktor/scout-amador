@@ -15,6 +15,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, task-evidence, progress, lint, format, test. No session writes in `data/`.
 
-**State:** planned. Next is the failing test.
+**State:** the RED is written in `tests/test_speed.py`. It fails with an ImportError, because `pipeline/speed.py` doesn't exist yet. Next is the developer's implementation, starting with the settings and the table.
 
 **Blockers:** none. The sandbox has no GPU, so the real run there is on the CPU. TensorRT is first tried in T118.
