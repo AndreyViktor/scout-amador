@@ -1,0 +1,33 @@
+{
+  "version": "0.3.0",
+  "task": "T210",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_two_pieces_of_one_red_player_are_joined",
+    "cause": "ModuleNotFoundError: No module named 'scout_amador.tracking.linking'"
+  },
+  "tests": [
+    {
+      "path": "tests/test_linking.py",
+      "symbols": ["test_two_pieces_of_one_red_player_are_joined"],
+      "criteria": ["C1"]
+    }
+  ],
+  "fixtures": [
+    {
+      "path": "tests/test_linking.py",
+      "symbols": ["track", "teams"]
+    }
+  ],
+  "limitations": [
+    "The RED covers only the first reason to join in C1: two tracklets of one red team, tracklet 1 ending 0.5 s before tracklet 2 starts, feet 10 px apart on 100 px boxes, the same flat colour. It asserts that link_tracklets gives both the same player",
+    "The RED fails at the import of tracking/linking.py, so it does not yet run link_tracklets, the linking section of load_config() or the LinkingConfig fields",
+    "C1's other reasons to join have no test yet: a farther pair after a longer gap, one or both teams uncertain with everything else fitting, and several broken pieces that become one player. The developer adds them to tests/test_linking.py, each changing one thing",
+    "C2 (each reason not to join, changed one at a time from the joined pair; red, uncertain, black), C3 (ties and the clear winner), C4 (the doubts) and C5 (linking settings refused in tests/test_config.py, mean_colour in tests/test_teams.py) have no tests yet",
+    "The shuffled-input invariant of C1 and the no-shared-time invariant are not tested by this RED",
+    "The colours are flat arrays of BINS values that add up to 1. That is all the rule needs from them; it does not prove the colour distance on real histograms",
+    "The full suite in the sandbox gives 297 passed, 5 failed and 12 errors. The new RED is one of the 5 failed. The other 4 failed are in tests/test_attacks.py (3, video encoder) and tests/test_labels.py (1), and the 12 errors are in tests/test_clip_review.py (local port, PermissionError). They failed before this RED too and are not changed by it. ruff check and ruff format --check pass on tests/test_linking.py"
+  ],
+  "test_changes": []
+}
