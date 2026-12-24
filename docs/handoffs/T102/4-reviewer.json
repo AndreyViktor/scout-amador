@@ -1,0 +1,76 @@
+{
+  "version": "0.3.0",
+  "task": "T102",
+  "role": "reviewer",
+  "verdict": "changes_requested",
+  "summary": "Games in several files work, but one thing that worked in one-file games broke (R1): the new frame count check stops `scout attacks` on videos that `games add` accepts and that got all their clips before. Checked here: the C6 script again in a new folder, and also on GOPR0930 and GO010930, with every frame of the nine clips right and the sound within 1 ms on both. Four real attacks of 2026-11-11-part1, cut again, have the same length and first frame as the clips made before the task. Sound that starts late in a file, and files with other sample rates or without sound, keep their time. I broke a copy in 20 ways: 18 were caught; the others are setpts, which the evidence admits, and R2. The user's own complete recordings all have exact frame rates, so R1 doesn't touch them. In the sandbox the suite has the 4 failures and 12 errors known from before.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_several_files.py::test_a_clip_across_the_join_has_the_frames_of_the_game, test_a_cut_of_short_files_has_exactly_the_frames_asked_for, test_a_time_between_frames_starts_on_the_next_one and test_every_frame_can_start_and_end_a_cut_at_camera_rates. They fail when the offset, the rounding, the seek or the end is changed, or when only the first file is passed."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_several_files.py::test_the_sound_of_a_cut_follows_the_game_across_the_join, test_sound_that_ends_before_the_pictures_does_not_move_the_next_file, test_a_file_without_sound_is_silent_and_moves_nothing and test_a_cut_of_files_without_sound_has_no_sound. They fail without the padding, without the exact length, with the parts in the wrong order or with the sound dropped."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "tests/test_several_files.py::test_label_frames_are_numbered_over_the_whole_clip compares names and bytes with the whole video. It fails when the numbering restarts or only the first file is read."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "tests/test_several_files.py::test_a_cut_from_a_file_shorter_than_recorded_leaves_no_clip and test_label_frames_from_a_file_shorter_than_recorded_are_an_error. They fail without the count checks, when the temporary file stays, or when an old image hides a missing one. The fix of R1 must keep them passing."
+    },
+    {
+      "criterion": "C5",
+      "status": "not_proven",
+      "evidence": "The existing tests pass unchanged in the Runner's gate, and clips already made aren't cut again. But a one-file game with a slightly uneven frame rate, which `games add` accepts, got all its clips at e08098c and now stops with an error (R1). No test uses such a video."
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "docs/evidence/T102.md, run again in this review in a new folder with the same result in all nine clips, and once more on GOPR0930.MP4 and GO010930.MP4 of 2026-11-25. Both used libx264, as the evidence says."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "medium",
+      "category": "regression",
+      "origin": "planning",
+      "criterion": "C5",
+      "file": "src/scout_amador/video/encode.py",
+      "problem": "cut() raises when the clip's frame count isn't exactly (end - start) * fps. `games add` accepts a frame rate up to 1% off, so an unchanged file can fail. Tried on one-file games of 5 minutes at e08098c and now, through register and write_clips. One frame dropped: the clip over the gap has 299 frames instead of 300. Real rate 29.985 (ffprobe: nominal 30000/1001, average 20000/667): 22 of 22 clips fail; before, all 22 were cut. write_clips stops at the first bad clip, so the later ones and attacks.csv are never written, and running again stops at the same place, after the whole detection. The message asks 'did a file change?', which is false here.",
+      "correction": "A game that `games add` accepts gets all its clips and attacks.csv, as before, when its files still have the recorded number of frames. A file with fewer frames than recorded stays a ScoutError that leaves no clip (C4). For example, compare each source file's own count with the recorded one, not only the clip's length. Add a test with a one-file game that has a dropped frame, cut through write_clips, and correct docs/evidence/T102.md where it covers C5.",
+      "cause": {
+        "description": "The check takes any difference in the clip's length as a file that lost frames, but the parts are chosen by timestamp, and in a slightly uneven video the same time holds one frame more or less",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R2",
+      "severity": "note",
+      "category": "missing_coverage",
+      "origin": "implementation",
+      "criterion": "C3",
+      "file": "tests/test_several_files.py",
+      "problem": "Removing `-frames:v` from extract_frames breaks no test. It matters only for a file with more frames than recorded: the last file would leave an extra image, and open_session would extract again every time.",
+      "correction": "Optional: call extract_frames with a recorded count below the real one and check that no extra image is left.",
+      "cause": {
+        "description": "The tests cover a file shorter than recorded, not a longer one",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_several_files.py",
+      "approved": true,
+      "reason": "Both ranges compared. b712104..c4b800c: the tester replaces the test of the refusal, which this task removes, with the RED of C1, and adds the libx264 fixture. c4b800c..3b1c0f4: the developer only adds tests and helpers and changes the module's docstring. No assertion is weaker, and test_label_frames_are_numbered_over_the_whole_clip now covers open_session."
+    }
+  ]
+}

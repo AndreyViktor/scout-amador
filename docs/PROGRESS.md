@@ -16,6 +16,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** lint, format, test, and the clips from the real recording.
 
-**State:** all four steps are done, and the task waits for review. What was checked, and the limits, are in [the evidence](evidence/T102.md).
+**State:** all four steps are done, and [the review](handoffs/T102/4-reviewer.json) asks for one fix: a one-file game with a slightly uneven frame rate, which `scout games add` accepts, must get its clips as before (R1). What was checked, and the limits, are in [the evidence](evidence/T102.md).
 
 **Blockers:** none.
