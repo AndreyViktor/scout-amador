@@ -1,0 +1,40 @@
+{
+  "version": "0.3.0",
+  "task": "T116",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_export_wasb_writes_a_folder_wasb_reader_opens",
+    "cause": "AssertionError: Usage: root export [OPTIONS] {clip} Try 'root export --help' for help. ... No such option: --format"
+  },
+  "tests": [
+    {
+      "path": "tests/test_export.py",
+      "symbols": ["test_export_wasb_writes_a_folder_wasb_reader_opens"],
+      "criteria": ["C1"]
+    }
+  ],
+  "fixtures": [
+    {
+      "path": "tests/test_export.py",
+      "symbols": ["_clip", "_export"]
+    },
+    {
+      "path": "tests/wasb_reader.py",
+      "symbols": ["open_export"]
+    }
+  ],
+  "limitations": [
+    "Only C1 has a test. C2 to C6 have none yet: clip01 with footage, stretches split by a gap, hidden and out counts, the COCO output unchanged by --format, and the refusal, replacement and interruption cases for wasb.",
+    "WASB's reader runs with stand-ins for pandas.read_csv and omegaconf, which aren't installed. The real pandas was not run.",
+    "tests/wasb/ holds WASB's files unchanged (SHA-256 checked against the planner's values). They are copied, not installed, so a later change to WASB needs a new copy.",
+    "The RED runs with the synthetic clip of 12 frames, which needs no ffmpeg and no local port. Clip01 is not tested here.",
+    "In the sandbox, the full run also fails in tests/test_attacks.py (video encoder), tests/test_labels.py and tests/test_clip_review.py (local port, PermissionError). The T115 handoff and the planner's risks record these as sandbox failures. This session did not run the suite at the initial commit to compare."
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_export.py",
+      "reason": "adds the C1 test for the WASB folder after the COCO test. No existing test in the file was changed or removed."
+    }
+  ]
+}

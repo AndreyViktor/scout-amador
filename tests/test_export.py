@@ -79,6 +79,27 @@ def test_export_writes_a_coco_folder_where_a_reader_finds_each_ball(tmp_path: Pa
     assert found == set(POS)
 
 
+def test_export_wasb_writes_a_folder_wasb_reader_opens(tmp_path: Path, monkeypatch):
+    from wasb_reader import open_export
+
+    ws = _clip(tmp_path)
+    result = _export(tmp_path, monkeypatch, "--format", "wasb")
+    assert result.exit_code == 0, " ".join(result.output.split())
+
+    tennis = open_export(ws.export_dir / "wasb", "clip1")
+    assert len(tennis.train) == FRAMES - 2  # every window of 3 consecutive frames
+    for window in tennis.train:
+        assert len(window["frames"]) == len(window["annos"]) == 3
+        for path, anno in zip(window["frames"], window["annos"], strict=True):
+            path = Path(path)
+            n = int(path.parent.name) + int(path.stem)  # the folder's first frame + the file's number
+            center = anno["center"]
+            assert center.is_visible
+            assert (center.x, center.y) == pytest.approx(POS[n], abs=0.01)
+            image = cv2.imread(str(path))
+            assert image[round(center.y), round(center.x)].mean() > 200  # the ball is in the image
+
+
 def _row(n: int, **change) -> dict:
     x, y = POS[n]
     row = {"frame": n, "time_s": n / 10, "x": x, "y": y}
