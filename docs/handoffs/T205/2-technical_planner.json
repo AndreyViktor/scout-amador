@@ -1,0 +1,259 @@
+{
+  "version": "0.3.0",
+  "task": "T205",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "The ball filters never compare the scores of two sources. `ball.min_score` applies to the detector only, and fixtures and `ball.max_candidates` are worked out for each source apart. So adding motion never removes a candidate of the detector.",
+      "verification": "Suggested RED, tests/test_ball_tracking.py, with the file's `run` helper and sources [detector, motion]: with max_candidates 2, three blobs brighter than two weak detector candidates leave both of those in, and only the two brightest blobs. A blob below min_score stays, a detector candidate below it goes. Blobs firing on a spot in many frames don't drop a detector candidate that passes there in a few. The first fails today, because the cap is shared."
+    },
+    {
+      "id": "C2",
+      "criterion": "On the path, a motion blob earns the fixed `ball_path.motion_worth`, whatever its score. It can carry the ball between sightings of the detector, and loses to one in the same frame. A position that comes from a blob is `inferred`, with source `motion` and no score or size, so it gives nobody possession.",
+      "verification": "tests/test_ball_path.py: a hole longer than max_gap_s between detector sightings, crossed by blobs, is joined, with the state, source and nulls above; the path is the same when the blobs' scores are multiplied by 10; a few blobs alone aren't worth start_cost, so the ball is unavailable. tests/test_config.py: a negative motion_worth is refused."
+    },
+    {
+      "id": "C3",
+      "criterion": "`scout bench` shows what motion adds, by zone: the reachable share and the tracker's recall, precision and unavailable, for the detector alone and for both together.",
+      "verification": "tests/test_bench.py: a moving dot drawn in frames where FakeDetector finds nothing raises the reachable share of its zone in `sources[\"detector+motion\"]` and not in `sources[\"detector\"]`. The output has both names and every zone. With detect.motion.enabled false only `detector` is there."
+    },
+    {
+      "id": "C4",
+      "criterion": "`scout bench` shows what each cap costs: `detect.motion.max_per_frame`, which limits the blobs saved, and `ball.max_candidates`, which limits what the search gets.",
+      "verification": "tests/test_bench.py: with a cap of 1 and two moving dots, the brighter one off the ball, `found` counts the ball and the step after the cap doesn't. Once for each cap, with --config. The four steps never go up from one to the next."
+    },
+    {
+      "id": "C5",
+      "criterion": "Evidence has clip01: by zone, what motion adds and what both caps cost, whether better or worse.",
+      "verification": "docs/evidence/T205.md: the tables under `steps`, made with the functions that `scout bench` calls, and one run of the command itself on a temporary copy of clip01. The detector-alone rows must equal docs/evidence/T203.md."
+    },
+    {
+      "id": "C6",
+      "criterion": "With the default settings nothing changes: `ball.sources` stays [detector], and the `ball` table and the benchmark's existing figures are the same. Saved runs stay right.",
+      "verification": "The existing tests of the filters, the path and the benchmark pass with their expected values. tests/test_ball_tracking.py::test_a_ball_path_setting_redoes_the_ball_and_what_follows_but_not_detection expects version 4. docs/evidence/T205.md: track_ball before and after on the saved detection of clip01 and one full game gives equal tables."
+    }
+  ],
+  "steps": [
+    "core/config.py, BallPathConfig: motion_worth, ge=0 and finite, like sighting_bonus. configs/default.yaml: motion_worth 0.05, with a comment that says a blob's score isn't used and that T206 sets the value on the tune clips. Correct the comments on ball.min_score and ball.max_candidates: detector only, and per source.",
+    "tracking/ball.py, filter_candidates: min_score for every source but motion; drop_fixtures, unchanged, called once per source; the cap grouped by frame and source. Keep the result in frame order, and keep today's order inside a frame, which test_only_chosen_sources_and_scores_are_used checks.",
+    "tracking/ball_path.py: in _search, `worth` is motion_worth where the source is motion, and score plus bonus elsewhere, a null source included (some tests have none). In best_path, a row whose source is motion becomes `inferred` with a null score.",
+    "pipeline/dag.py: the `ball` stage becomes version 4. It already declares ball_path, so the new setting is in the cache key.",
+    "pipeline/bench.py: a function that finds the blobs in the extracted JPEGs with to_gray and motion_candidates, as the detect stage does: a deque of 2 * lag + 1 gray images, and no blobs in the first and last lag frames. Ask for them without the limit, and apply max_per_frame afterwards: they come strongest first.",
+    "pipeline/bench.py: a second function that takes the table of all candidates, the labels, the clip's metadata and the config, and returns the `sources` part of the result (shape under `decisions`). It needs no detector, so the evidence can call it with the saved candidates. run_benchmark calls both.",
+    "evaluation/ball.py: the reachable share by zone, beside `reachable`, with _visible and _by_frame.",
+    "cli/main.py, bench: print the two sources one under the other: the four reachable steps and the tracker's line, then one line per zone. The lines printed today stay.",
+    "Evidence 1, by zone, on clip01 with candidates_rfdetr-small_1280.parquet, saved on the Mac's GPU, and the blobs from its frames: reachable at the four steps and the tracker, detector alone against both.",
+    "Evidence 2, the caps: reachable by zone and the tracker for several values of ball.max_candidates, up to max_per_frame, and with no limit on the blobs saved. Add the time of track_ball for 90 minutes, made by repeating clip01 as docs/evidence/T204.md does: the search gets much slower with a high cap.",
+    "Evidence 3, how sturdy it is: the tracker for several values of motion_worth, 0 included, and with the raw scores mixed as before this task. That one shows why they aren't compared. Say that nothing was chosen from it beyond the default's order of magnitude.",
+    "Evidence 4: the blobs from the JPEGs against those that clip01's saved detect run took from the video. Then `scout bench clip01 --model rfdetr-small@1280` on a copy in $TMPDIR with SCOUT_DATA pointing at it. It runs on the CPU, so it fails the parity check, as docs/evidence/T202.md explains: it only shows that the command works.",
+    "Docs in `files`. Say plainly in status.md whether motion helps the tracker."
+  ],
+  "files": [
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "BallPathConfig"
+      ],
+      "reason": "The new setting"
+    },
+    {
+      "path": "configs/default.yaml",
+      "symbols": [],
+      "reason": "Its default, and three comments. No existing value changes"
+    },
+    {
+      "path": "src/scout_amador/tracking/ball.py",
+      "symbols": [
+        "filter_candidates"
+      ],
+      "reason": "C1"
+    },
+    {
+      "path": "src/scout_amador/tracking/ball_path.py",
+      "symbols": [
+        "best_path",
+        "_search"
+      ],
+      "reason": "C2"
+    },
+    {
+      "path": "src/scout_amador/pipeline/dag.py",
+      "symbols": [
+        "DEFAULT_STAGES"
+      ],
+      "reason": "Version of `ball`"
+    },
+    {
+      "path": "src/scout_amador/pipeline/bench.py",
+      "symbols": [
+        "run_benchmark"
+      ],
+      "reason": "C3 and C4"
+    },
+    {
+      "path": "src/scout_amador/evaluation/ball.py",
+      "symbols": [
+        "reachable"
+      ],
+      "reason": "Reachable by zone"
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "bench"
+      ],
+      "reason": "Prints both sources"
+    },
+    {
+      "path": "tests/test_ball_tracking.py",
+      "symbols": [
+        "run"
+      ],
+      "reason": "RED of C1, and the version in C6"
+    },
+    {
+      "path": "tests/test_ball_path.py",
+      "symbols": [
+        "candidates",
+        "looks"
+      ],
+      "reason": "C2"
+    },
+    {
+      "path": "tests/test_config.py",
+      "symbols": [
+        "test_wrong_settings_are_refused"
+      ],
+      "reason": "A negative motion_worth"
+    },
+    {
+      "path": "tests/test_bench.py",
+      "symbols": [
+        "_clip",
+        "_bench",
+        "FakeDetector"
+      ],
+      "reason": "C3 and C4"
+    },
+    {
+      "path": "tests/test_evaluation.py",
+      "symbols": [],
+      "reason": "Reachable by zone, with an empty table and a zone without labels"
+    },
+    {
+      "path": "docs/evidence/T205.md",
+      "symbols": [],
+      "reason": "C5, C6, what checks each criterion, and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/evidence/README.md",
+      "symbols": [],
+      "reason": "The row for T205.md"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "The ball section: sources filtered apart, what a blob is worth, and the sentence that motion isn't used until E1"
+    },
+    {
+      "path": "docs/data-model.md",
+      "symbols": [],
+      "reason": "`ball`: an `inferred` row can also come from a blob, with source `motion`"
+    },
+    {
+      "path": "docs/evaluation.md",
+      "symbols": [],
+      "reason": "What `scout bench` says about the two sources and the four steps. It no longer has the detector's candidates only"
+    },
+    {
+      "path": "docs/decisions/007-ball-candidates.md",
+      "symbols": [],
+      "reason": "How the tracker allows for scores that can't be compared, and why a blob is `inferred`"
+    },
+    {
+      "path": "docs/decisions/007b-offline-ball-tracking.md",
+      "symbols": [],
+      "reason": "motion_worth, and where E1 stands"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "What is done, the next step, and the gap about motion"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T205 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/pipeline/detect.py: detect_chunk builds motion rows: source `motion`, null size",
+    "tests/test_detect.py and tests/test_several_files.py: the motion limits that let a small drawn dot through (min_area 1, min_side 1, max_area 9999, max_side 99). The default limits reject it on a small frame, because the blur widens it",
+    "tests/test_ball_path.py: test_the_search_gives_the_same_path_as_plain_loops, whose plain rule can take motion_worth too",
+    "docs/evidence/T203.md: the script for clip01 at the end, and the tables by zone and by setting",
+    "docs/evidence/T204.md: the 90 minutes made of repeated candidates, and the comparison before and after"
+  ],
+  "constraints": [
+    "No existing default changes, ball.sources and max_candidates included. T206 changes them, if E1 wins on the tune clips",
+    "best_path stays vectorised, and tracking/ imports only core (tests/test_architecture.py)",
+    "`tracker`, `reachable_after_filters`, `reachable_after_cap` and the other keys of results.json keep their meaning: the parity check and older results use them. `tracker` gets the saved blobs too, so it follows the clip's own ball.sources as the stage does",
+    "candidates_<model>.parquet keeps the detector's candidates only",
+    "Measured numbers go in docs/evidence/ only",
+    "Never write in data/, not even through `scout bench`: use a copy",
+    "Import new code inside the test functions, as AGENTS.md asks"
+  ],
+  "dependencies": [
+    "T204's `ball` stage and T202's tracker score, already on main. No new package"
+  ],
+  "decisions": [
+    "A blob earns a fixed worth and not a scaled score. Its score says how much the brightness changed, not how much it looks like a ball. In a trial on clip01, raw and scaled scores and ranks were worse or jumped about with the factor, because feet and shadows are often brighter than the ball. A small fixed worth was steadier",
+    "The default 0.05 is well below the weakest detector sighting that passes min_score (0.10 plus the bonus of 0.1). It still has to outweigh what the moves from blob to blob cost (move_cost), or the search leaves the hole open: near 0 the blobs changed nothing in the trial. A long run of blobs alone can pay for a start",
+    "A position from a blob is `inferred`: something moved there, and that it is the ball is a rule's guess. That is the meaning in core/types.py and ADR-005. With a null score, possession, attack clips, the label tool and the overlay already treat it as a guess, and need no change. The source tells it from a filled gap",
+    "One max_candidates, applied to each source, and not one setting per source. On clip01 the detector never fills it, so T206 can raise it for motion alone in practice",
+    "results.json gets one new key: `sources` = {\"detector\": R, \"detector+motion\": R}. R has `found`, `saved`, `after_filters`, `after_cap` and `tracker`. The first four are {\"reachable\": share, \"zones\": [{\"zone\", \"frames\", \"reachable\"}]}, and `tracker` is what score_tracker returns",
+    "`found` is every detector candidate from MIN_SCORE up and every blob. `saved` applies max_per_frame, `after_filters` the clip's own ball settings without the cap, and `after_cap` adds it. So the steps are in the order of the engine, and use what the tracker gets",
+    "The benchmark reads motion from the extracted frames, as it does for the detector. It isn't saved: it takes seconds to find again",
+    "No new ADR: ADR-007 already says that the tracker has to allow for scores that can't be compared. It gets the detail"
+  ],
+  "test_strategy": [
+    "RED: the shared cap in tests/test_ball_tracking.py. It needs no code that doesn't exist, and fails on the values",
+    "A trial of C1 and C2 on a copy broke no existing test. Only the version number in tests/test_ball_tracking.py has to change, and that needs a line in test_changes",
+    "In the clip of tests/test_bench.py the ball moves too fast for the search to link it, and there are only 10 frames, the first and last two without motion. Use it for the reachable steps, and test the path in tests/test_ball_path.py",
+    "clip01's numbers depend on the user's data, so they are evidence and not tests"
+  ],
+  "edge_cases": [
+    "A blob and a detector candidate on the same spot in one frame: the detector's wins",
+    "Only motion chosen in ball.sources",
+    "A clip shorter than 2 * lag + 1 frames: no blobs, and the benchmark still ends",
+    "No candidates from one source, or from either",
+    "motion_worth 0: a blob never pays for a start",
+    "A clip without zones: overall figures only"
+  ],
+  "invariants": [
+    "With sources [detector] the `ball` table is the same as before",
+    "Every detector candidate that passes the filters alone also passes them with motion",
+    "The `ball` table has one row per frame, with the same columns and types",
+    "`detect` keeps its version, settings and cache. `scout attacks` stays without motion",
+    "The four steps of the benchmark never go up"
+  ],
+  "out_of_scope": [
+    "Changing the defaults, and the roof crop: T206",
+    "Better blobs: other limits, other lags, or leaving out those on players. If the evidence shows that the search can't tell the ball from feet, say so there",
+    "Tuning motion_worth: T206, on the tune clips",
+    "WASB as a source: T207 to T209"
+  ],
+  "risks": [
+    "Motion may not make the tracker better. In the trial it put the ball among the candidates far more often, most of all in the air, but the path found only a little more overall and almost nothing more in the air. It reported many more wrong balls and said `unavailable` far less. That is a valid result for this task: report it, and don't tune until it looks good",
+    "clip01 favours motion. Both drafts behind its labels found the long ball by comparing frames (docs/evidence/2026-12-ball-experiments.md), and the clip is 8 seconds long. The evidence has to say so",
+    "With motion on, long stretches without a ball become guesses, and the review queue's `ball_gap` items disappear with them. Harmless while the default is the detector only, but T206 has to weigh it: mention it in the evidence's limits",
+    "In the sandbox 4 tests fail and 12 can't start at the initial commit: test_attacks.py (3), test_labels.py (1) and test_clip_review.py (12). They need the video encoder or a local port. Leave them alone",
+    "The prompt cites docs/ENGINEERING-STANDARDS.md of the project, which doesn't exist here. CLAUDE.md and AGENTS.md hold the local rules"
+  ]
+}
