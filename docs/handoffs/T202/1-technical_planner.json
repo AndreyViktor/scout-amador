@@ -1,0 +1,178 @@
+{
+  "version": "0.3.0",
+  "task": "T202",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "Any `ball` table can be scored against reviewed labels: right, wrong, recall and precision by the definitions in docs/evaluation.md, plus the share of frames where the state is \"unavailable\". Each zone gets its own recall, precision and unavailable share.",
+      "verification": "tests/test_evaluation.py: a small ball table and labels worked out by hand, with a hit, a miss by distance, a ball reported on a hidden frame, an unavailable frame that is visible and one that is hidden, and two zones with different results. A second test has a table where every frame is unavailable: recall and precision 0, unavailable 1."
+    },
+    {
+      "id": "C2",
+      "criterion": "`scout bench <clip> --model <spec>` scores today's baseline on that model's candidates, with the clip's own `ball` and `pitch` settings. It prints recall, precision and unavailable, overall and by zone, and saves them in benchmark/results.json under `tracker`.",
+      "verification": "tests/test_bench.py: the command through CliRunner on a synthetic clip with a fake detector. The printed and saved figures equal the ones worked out by hand. One frame has only a candidate below ball.min_score, and must count as unavailable; a run with a lower ball.min_score in --config reports it. This is the suggested RED: today there is no `tracker` in the result."
+    },
+    {
+      "id": "C3",
+      "criterion": "The benchmark tracks with the same code as the `ball` stage, so the two can't drift apart. What the detector's score, the candidates file and the `ball` stage gave before stays the same.",
+      "verification": "tests/test_bench.py: a spot that fires in too many frames, with a higher score than the ball, doesn't become the tracker's ball, while score_top still counts it. The existing tests of test_evaluation.py, test_ball_tracking.py, test_detect.py and test_attacks.py pass with their assertions unchanged. The review checks that dag._ball and run_benchmark call the same function."
+    },
+    {
+      "id": "C4",
+      "criterion": "Today's baseline has a score on clip01, by zone.",
+      "verification": "docs/evidence/T202.md has the table from a real `scout bench clip01 --model rfdetr-small@1280` on a temporary copy of the clip. In the same run, the detector's part is within one frame of the lab result, as the parity check in docs/evaluation.md asks. If it isn't, the run doesn't count."
+    }
+  ],
+  "steps": [
+    "evaluation/ball.py: add score_tracker(ball, labels, hit_px, fps, zones) next to score_top. Reuse _visible, and take the count of right and wrong out of score_top into one small helper that both use, so there is one hit rule.",
+    "tracking/ball.py: add track_ball(frames, candidates, frame_height, c, polygon, ball_margin), which is filter_candidates with len(frames) and then strongest_candidate, as dag._ball does now. dag._ball calls it. Update the module's docstring: T204 will change track_ball.",
+    "pipeline/bench.py: build the `frames` table from the frame files (number and number / meta.fps), call track_ball with config.ball and config.pitch, and put score_tracker's result in result[\"tracker\"]. Keep the rest of the result as it is.",
+    "cli/main.py, bench: after the detector's lines, one line for the tracker and one per zone.",
+    "Copy clip01's game.json, config.yaml, labels/ and frames/ to a temporary folder as games/clip01, point SCOUT_DATA at it, and run the real command. Write docs/evidence/T202.md.",
+    "Update the docs in `files`."
+  ],
+  "files": [
+    {
+      "path": "tests/test_bench.py",
+      "symbols": [],
+      "reason": "RED of C2, and C3. The benchmark has no test of its own today",
+      "new": true
+    },
+    {
+      "path": "tests/test_evaluation.py",
+      "symbols": [
+        "labels"
+      ],
+      "reason": "C1. Its helpers for labels and zones can be reused"
+    },
+    {
+      "path": "src/scout_amador/evaluation/ball.py",
+      "symbols": [
+        "score_top",
+        "score_tracker",
+        "_visible"
+      ],
+      "reason": "The tracker's score"
+    },
+    {
+      "path": "src/scout_amador/tracking/ball.py",
+      "symbols": [
+        "track_ball",
+        "filter_candidates",
+        "strongest_candidate"
+      ],
+      "reason": "One function for the stage and the benchmark"
+    },
+    {
+      "path": "src/scout_amador/pipeline/dag.py",
+      "symbols": [
+        "_ball"
+      ],
+      "reason": "Calls track_ball. No new version: the output is the same"
+    },
+    {
+      "path": "src/scout_amador/pipeline/bench.py",
+      "symbols": [
+        "run_benchmark"
+      ],
+      "reason": "Tracks and scores"
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "bench"
+      ],
+      "reason": "Prints the tracker's score"
+    },
+    {
+      "path": "docs/evaluation.md",
+      "symbols": [],
+      "reason": "Define Unavailable in the Ball table, and which settings the tracker runs with. The paragraph after the table already promises this score"
+    },
+    {
+      "path": "README.md",
+      "symbols": [],
+      "reason": "The row of `scout bench` in the commands table"
+    },
+    {
+      "path": "docs/evidence/T202.md",
+      "symbols": [],
+      "reason": "What proves each criterion, clip01's table and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/evidence/README.md",
+      "symbols": [],
+      "reason": "A row for T202, because it holds a measurement"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "The benchmark scores a tracker, and the next step is T203"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T202 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/evaluation/ball.py: score_top uses max(len, 1) as the divisor, so an empty count gives 0 and not an error",
+    "src/scout_amador/pipeline/dag.py: _ball passes len(frames), info.height, c.ball, c.pitch.polygon and c.pitch.ball_margin",
+    "tests/test_export.py: _clip builds a labelled clip with ready JPEGs, and runs the command with CliRunner and SCOUT_DATA in tmp_path",
+    "tests/test_detect.py: FakeDetector reads the frame number from the brightness of a corner, and monkeypatch replaces make_detector in the pipeline module that uses it"
+  ],
+  "constraints": [
+    "evaluation/ and tracking/ import core only (tests/test_architecture.py)",
+    "Never write in data/. `scout bench` writes to the clip's benchmark/ folder, so run it only with SCOUT_DATA at a temporary copy",
+    "Measured numbers go only in docs/evidence/, never in tests, handoffs or other docs",
+    "In the sandbox there is no MPS, so `auto` picks the CPU. The stock weights are already in ~/.cache/roboflow/models. The planner loaded rfdetr-small@1280 there and ran it on four frames of clip01 without the network. The whole clip should take a few minutes: run it in the background or with a long timeout",
+    "Import score_tracker and track_ball inside the test functions"
+  ],
+  "dependencies": [],
+  "decisions": [
+    "The tracker's score is always part of `scout bench`. No new option or command: there is one tracker, and tracking costs almost nothing next to detection. T203 can call score_tracker on saved candidates by itself",
+    "The tracker runs with the clip's own ball settings, so its score is what `scout run` would give. The reachable figures keep MIN_SCORE, as in the lab",
+    "Unavailable is the share of all frames in the ball table, or of all frames in the zone, whatever the label says. Recall still counts only visible ones. On a hidden frame, \"unavailable\" is the right answer, so the share isn't an error rate, and the docs should say so",
+    "\"Unavailable\" is read from `state`, not from an empty x. Every other state is a reported ball, `inferred` too, so T204's filled positions will count",
+    "Zones have precision too, unlike score_top's: K04 in docs/prd.md asks for precision and recall by zone, with gaps shown. A zone's `frames` stays the number of visible frames, as in score_top",
+    "No ADR: ADR-012 and docs/evaluation.md already decided how a tracker is scored"
+  ],
+  "test_strategy": [
+    "Suggested RED: C2. Patch make_detector in scout_amador.pipeline.bench and read `tracker` from benchmark/results.json. It fails with a KeyError",
+    "C1 needs no files. Build the table with table(\"ball\", rows)",
+    "clip01's figures are not pinned in a test: they depend on files in data/ and belong in evidence",
+    "Cross-check for C4: ball.min_score is one of score_top's thresholds, so the tracker's right and wrong should be close to that threshold's row. Only the fixture filter and the cap can make them differ. The planner tried this on the saved Small candidates, and it holds"
+  ],
+  "edge_cases": [
+    "A synthetic ball that stands still is dropped as a fixture once it fires in more than ball.static_max_share of the frames, and neighbouring cells of static_cell_px count too. Move it at least 20 px per frame",
+    "The benchmark calls the detector once more on the first frame, to warm up. A fake that counts calls would be off by one",
+    "No candidates at all: every frame is unavailable, and nothing divides by zero",
+    "A zone without any frame, or without a visible one",
+    "Labels still in draft or unknown: treat them as score_top does, so that both scores stay comparable"
+  ],
+  "invariants": [
+    "The keys already in results.json keep their names and values, and results of other models in it are kept",
+    "The `ball` stage's table and version don't change, so no cached run is redone",
+    "One hit rule: the distance in labels/meta.json, edge included"
+  ],
+  "out_of_scope": [
+    "The path search and its \"unknown\" (T203), and using it in the stage (T204)",
+    "Choosing between trackers in the command, and scoring saved candidates without the detector",
+    "Motion candidates in the benchmark (T205)",
+    "How score_top treats frames that aren't reviewed"
+  ],
+  "risks": [
+    "The CPU can give slightly different detections than the M1's GPU behind the lab parity. If the detector's part is off by more than one frame, don't write the score as the baseline's. Score the saved candidates_rfdetr-small_1280.parquet through track_ball and score_tracker, and say so in the evidence",
+    "For T203: the saved candidates_rfdetr-medium_1280.parquet has no `size` column, so it doesn't fit today's schema and strongest_candidate refuses it. The Small file is fine. Running the benchmark for Medium again on the user's data fixes it",
+    "data/'s own results.json gets a `tracker` entry only when somebody runs `scout bench` outside Flexus",
+    "In the sandbox, tests that need the video encoder or a local port fail (tests/test_attacks.py, tests/test_labels.py, tests/test_clip_review.py), the same ones as at the initial commit. Leave them alone",
+    "docs/ENGINEERING-STANDARDS.md, named in the prompt, doesn't exist in this project. CLAUDE.md and AGENTS.md hold the local rules"
+  ]
+}
