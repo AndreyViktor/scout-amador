@@ -1,0 +1,43 @@
+{
+  "version": "0.3.0",
+  "task": "T211",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_a_player_who_leaves_and_comes_back_nearby_keeps_the_first_number",
+    "cause": "AssertionError: assert 'linking' in {'detect': PosixPath("
+  },
+  "tests": [
+    {
+      "path": "tests/test_linking_stage.py",
+      "symbols": ["test_a_player_who_leaves_and_comes_back_nearby_keeps_the_first_number"],
+      "criteria": ["C1"]
+    },
+    {
+      "path": "tests/test_linking_stage.py",
+      "symbols": ["test_two_people_at_the_same_distance_keep_their_own_numbers"],
+      "criteria": ["C1"]
+    }
+  ],
+  "fixtures": [
+    {
+      "path": "tests/conftest.py",
+      "symbols": ["video"]
+    },
+    {
+      "path": "tests/test_linking_stage.py",
+      "symbols": ["Scene", "run_scene", "tracklets_in", "numbers"]
+    }
+  ],
+  "limitations": [
+    "The join test covers one case of C1: a person out of sight for 4 frames (0.4 s), 40 px to the side on 80 px boxes, with a torso colour that is the same for everyone. It runs DEFAULT_STAGES and asserts that both saved tracklets have the first one's number and are `inferred`",
+    "The tie test covers the `unavailable` half of C1: one tracklet ends and two start in the same frame, 50 px either side. The three keep their own numbers and are `unavailable`. It does not prove that the tie reaches the review queue, which is C2",
+    "Both tests stop at the first assertion, because the run has no `linking` stage. They don't exercise tracklet_players' schema, the stage's settings or its version: those come when the developer writes the stage",
+    "Not covered yet: the doubts in the review queue (C2), the overlay (C3), the redo of linking and review (C4) and the two clips (C5). C2 to C4 have no tests, and the developer adds them with the stage",
+    "The join test asserts the exact set of rows in tracklet_players, so an extra short tracklet from ByteTrack in this scene would fail it. A temporary script, not committed, confirmed that the scene gives tracklets 0 and 1 (tie: 0, 1 and 2), that the torso colour is never missing, and that link_tracklets joins the pair and leaves the tie with two `tie` doubts",
+    "The scene is a synthetic image with no real people. Every torso is black, so colour distance is always zero. Colour refusals and team clashes are tested only in tests/test_linking.py",
+    "Sandbox suite: 439 passed, 6 failed, 12 errors. The 2 new RED tests are among the 6. The other 4 failures (3 in tests/test_attacks.py for the video encoder, 1 in tests/test_labels.py for a local port) and the 12 errors in tests/test_clip_review.py (PermissionError on a local port) were there before this change and are not touched",
+    "ruff check and ruff format --check pass on tests/test_linking_stage.py"
+  ],
+  "test_changes": []
+}
