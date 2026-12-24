@@ -4,7 +4,7 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 ## T115: `scout export` writes COCO for box detectors
 
-**Goal:** `scout export <clip>` turns a clip's reviewed ball labels into a folder that box detectors can train on: the images and one COCO file. The full plan is in [the handoff](handoffs/T115/1-technical_planner.json).
+**Goal:** `scout export <clip>` turns a clip's reviewed ball labels into a folder that box detectors can train on: the images and one COCO file. The full plan is in [the handoff](handoffs/T115/2-technical_planner.json).
 
 **Which box:** a square of one fixed size, centred on the label. The size is a setting, in pixels at 1080p, scaled to the frame height. A label holds no size, and one taken from a detector would be a guess that exists only for the balls it already finds.
 
