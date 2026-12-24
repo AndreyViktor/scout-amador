@@ -1,0 +1,222 @@
+{
+  "version": "0.3.0",
+  "task": "T117",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "`scout speed <game>` runs from start to finish on a machine without an NVIDIA GPU, and writes and prints one table: benchmark/speed.csv in the game's folder. It has one row for reading the video, one for the engine's own loop, one for each batch size in full and in half precision, and one for TensorRT.",
+      "verification": "tests/test_speed.py, suggested RED: CliRunner on a small made-up video with a fake detector. The rows of speed.csv are exactly the expected set, and the output shows them. It fails today because neither pipeline/speed.py nor the command exists."
+    },
+    {
+      "id": "C2",
+      "criterion": "Batching and half precision run the engine's own model at the engine's own input size. A batch gives one result per image, in order. What the device can't do is a row with an empty time and the reason in `note`, and the other measurements go on.",
+      "verification": "tests/test_speed.py: the RF-DETR adapter with a fake rfdetr class gets the whole list, the engine's `shape` and the 0.01 floor, and runs under autocast only when half is asked for. Half on the CPU, and running out of memory, give a row with a note and no time. A test with the real model on this machine's GPU, skipped where there is no GPU or no weights."
+    },
+    {
+      "id": "C3",
+      "criterion": "TensorRT is measured in half precision at the largest batch size when there is an NVIDIA GPU and its packages are installed. Otherwise its row says which of the two is missing.",
+      "verification": "tests/test_speed.py: with fake export and predictor, the engine is asked for with format tensorrt, fp16, the batch size and the engine's input size, and is then the one that is timed. Without CUDA, and without the package, the row has the reason. The real thing is T118."
+    },
+    {
+      "id": "C4",
+      "criterion": "The table says whether the GPU waits for frames: the engine row has the time per frame of the real detect loop and `wait_ms`, the part spent outside the detector. The decode row has the time for reading alone. The command prints the share in one sentence.",
+      "verification": "tests/test_speed.py: with a detector and a frame reader that each sleep a known time, wait_ms is at least the reader's sleep, and ms_per_frame - wait_ms is at least the detector's. Swapping the two makes it fail."
+    },
+    {
+      "id": "C5",
+      "criterion": "The length of the test is a setting: each measurement stops soon after `speed.seconds`, and by default they add up to about 5 minutes on an L4, set-up included as far as we can know now. Wrong settings are refused.",
+      "verification": "tests/test_speed.py: a short `seconds` ends each measurement after the batch that crosses it, with at least one batch. tests/test_config.py: an empty list of batches, a batch of 0 and seconds of 0 are refused. The sum for the defaults is in the evidence, with TensorRT's build time named as unknown."
+    },
+    {
+      "id": "C6",
+      "criterion": "It runs on the Mac with the real model and real footage, with what the Mac supports.",
+      "verification": "docs/evidence/T117.md has the table of a real run of the command on a temporary copy of tabela, with the device in it. In the sandbox that device is the CPU: see risks for the GPU."
+    }
+  ],
+  "steps": [
+    "Settings: a `speed` section in configs/default.yaml and SpeedConfig in core/config.py, with `seconds` (20, per measurement) and `batches` ([1, 4, 8]). No stage reads it. The model, device and crop_top come from the game's `detect` section, as in `scout bench`.",
+    "Schema `speed` in core/schemas.py: device, measure (decode, engine or detector), runtime (pytorch or tensorrt), precision (full or half), batch, frames, ms_per_frame, wait_ms, setup_s, note. Empty where it doesn't apply.",
+    "detection/base.py: an exception `Unsupported`, a ScoutError that says why this machine can't do something. CropTop passes on the two new methods below, cropping each image as __call__ does.",
+    "detection/rfdetr.py, on RfdetrDetector: `batch(images, half=False)` calls the same predict with a list, inside torch.autocast(device, dtype=torch.float16) when half. `tensorrt(batch, height, width)` exports the loaded model to a temporary folder and returns a callable that takes a list of images. __call__ stays as it is. Also a function for the device's name, such as the GPU's model on CUDA.",
+    "tensorrt(): first raise Unsupported without CUDA, or when the packages aren't installed, with the command that installs them. Then self._model.export(output_dir=tmp, format='tensorrt', fp16=True, shape=input_shape(...), batch_size=batch, verbose=False), and rfdetr.RFDETRInference(path).predict(images, threshold=FLOOR, include_source_image=False). The engine only takes full batches.",
+    "pipeline/speed.py, `run_speed(ws, config, say)`. Order: decode, engine, full for each batch, half for each batch, TensorRT last, because its build is the part we know least about. Load the model once. Warm up each variant with one untimed call, and put loading, warm-up and building in setup_s.",
+    "Detector rows: keep the first max(batches) frames in memory as RGB, repeated if the video is shorter, and call the variant until `seconds` have passed. ms_per_frame is the total time over the frames done, not a median.",
+    "Engine row: after a warm-up, time one frame to choose how many frames fit in `seconds`, up to the length of the video. Then run the real detect_chunk over them with a small wrapper that adds up the time inside the detector. wait_ms is the rest, per frame. The decode row reads the same frames with read_frames.",
+    "Write speed.csv again after each row, so that a crash on a rented GPU keeps what was measured. It replaces the table of the last run.",
+    "Command `speed` in cli/main.py, next to `bench`: `scout speed <game> [--config]`. Print the table as Markdown (polars Config, ASCII_MARKDOWN), ready to paste into the evidence, then one sentence with the share of time the GPU waits.",
+    "Real run: copy data/games/tabela (game.json, config.yaml if any, source.mp4) to a folder in $TMPDIR, point SCOUT_DATA at it, and run `.venv/bin/scout speed tabela`. Then docs/evidence/T117.md and the docs in `files`."
+  ],
+  "files": [
+    {
+      "path": "tests/test_speed.py",
+      "symbols": [],
+      "reason": "RED of C1, then C2 to C5",
+      "new": true
+    },
+    {
+      "path": "tests/test_config.py",
+      "symbols": [
+        "test_wrong_settings_are_refused"
+      ],
+      "reason": "Wrong `speed` settings, as new cases of the existing list"
+    },
+    {
+      "path": "src/scout_amador/pipeline/speed.py",
+      "symbols": [
+        "run_speed"
+      ],
+      "reason": "The measurements and the table",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "bench"
+      ],
+      "reason": "The speed command goes next to this one"
+    },
+    {
+      "path": "src/scout_amador/detection/base.py",
+      "symbols": [
+        "CropTop",
+        "Unsupported"
+      ],
+      "reason": "The new exception, and batches through the roof crop"
+    },
+    {
+      "path": "src/scout_amador/detection/rfdetr.py",
+      "symbols": [
+        "RfdetrDetector",
+        "input_shape",
+        "pick_device"
+      ],
+      "reason": "Batches, half precision and the TensorRT engine"
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "SpeedConfig",
+        "EngineConfig"
+      ],
+      "reason": "The speed section"
+    },
+    {
+      "path": "src/scout_amador/core/schemas.py",
+      "symbols": [
+        "SCHEMAS"
+      ],
+      "reason": "The speed table"
+    },
+    {
+      "path": "configs/default.yaml",
+      "symbols": [],
+      "reason": "Defaults of the speed section"
+    },
+    {
+      "path": "README.md",
+      "symbols": [],
+      "reason": "The command in the commands table"
+    },
+    {
+      "path": "docs/data-model.md",
+      "symbols": [],
+      "reason": "benchmark/speed.csv in the workspace, and the table's columns"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "Outside the pipeline: what the command measures, what it skips, and how to install TensorRT's packages on the rented machine"
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "The detection/ and pipeline/ rows of the modules table"
+    },
+    {
+      "path": "docs/evidence/T117.md",
+      "symbols": [],
+      "reason": "The real run, what checks each criterion, the limits, and what T118 has to run",
+      "new": true
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "What is done, and that T118 is now the user's"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T117 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/pipeline/bench.py: run_benchmark takes the workspace, settings and `say`, warms up before timing, and writes to ws.benchmark_dir",
+    "src/scout_amador/pipeline/detect.py: detect_chunk is the engine's real loop and takes any detector. Time it, don't copy it",
+    "src/scout_amador/cli/main.py: `inspect` prints a table with pl.Config, and commands import their pipeline module inside the function",
+    "tests/test_detect.py: the `game` fixture registers the `video` of conftest.py and replaces make_detector with a fake",
+    "configs/default.yaml: the comments on `scoring`, `draft` and `export` say which command reads a section that no stage reads"
+  ],
+  "constraints": [
+    "No new package: pyproject.toml and uv.lock stay as they are. TensorRT's packages are Linux only and go on the rented machine by hand",
+    "detection/ imports only core, and pipeline/ never imports cli/ (tests/test_architecture.py). registry.py loads torch only inside make_detector: keep `scout --help` free of torch",
+    "The output of the detect stage must not change: RfdetrDetector.__call__ and describe() stay the same, so no stage version goes up and the parity check isn't needed",
+    "Never write in data/. The real run uses a copy in $TMPDIR, and TensorRT's files go to a temporary folder",
+    "Measured numbers go in docs/evidence/ only",
+    "Import new code inside the test functions, as AGENTS.md asks"
+  ],
+  "dependencies": [
+    "rfdetr 1.13.2, torch 2.15.0 and opencv, already installed. For TensorRT on the rented L4 only: the extra rfdetr[tensorrt] at the same version, which also brings onnx and polygraphy"
+  ],
+  "decisions": [
+    "Half precision is autocast on the loaded model, not rfdetr's inference(dtype=...). That one only takes the model's square size: it refuses the engine's 704x1280, checked here. Autocast ran here on the CPU with nearly the same scores, and the installed torch has autocast kernels for the Mac's GPU for the operations the model uses",
+    "Half precision is skipped on the CPU: it works, but it is many times slower than full, so it would say nothing and take long",
+    "One TensorRT row, at the largest batch and in half precision. Each batch size needs its own build of unknown length, and the test has to stay near 5 minutes. `batches` in --config chooses another size",
+    "A new command and not an option of `bench`: bench needs labels and scores quality, this one needs only a video",
+    "wait_ms covers everything outside the detector: decoding, motion, colours. ADR-010 needs to know if hardware decoding would help, and the decode row says how much of the wait that is",
+    "Time limit per measurement instead of a number of frames, so the same command takes a similar time on a slow Mac and on an L4",
+    "Only `Unsupported` becomes a note. Any other error stops the command, with the rows so far already saved",
+    "No ADR: ADR-010 already says what is tested on the L4"
+  ],
+  "test_strategy": [
+    "Suggested RED: `scout speed dot` through CliRunner, with speed.make_detector replaced by a fake that has __call__, batch and tensorrt, and `speed: {seconds: 0.01, batches: [1, 2]}` in a --config file. The fake refuses TensorRT with a reason. Check the set of (measure, runtime, precision, batch), that the refused row has no time, and that its reason is there",
+    "Bounds, not exact times: a sleep is never shorter than asked, so `at least` is safe on a slow machine. Slow down the engine's reader by replacing detect.read_frames, which windows() uses",
+    "Adapter without weights: replace rfdetr.RFDETRSmall with a fake class that has model_config.pretrain_weights, predict and export. Inside predict, torch.is_autocast_enabled(device type) shows whether half was used",
+    "Real model on a GPU: skip unless CUDA or MPS is available and the weights file is already in STOCK_CACHE, so no test downloads anything. Run a batch of two different images in half precision and in full, and check two results of finite numbers each. The sandbox has no GPU, so there it is skipped; Flexus runs the tests outside",
+    "The table is saved after each row: a fake that raises RuntimeError in its TensorRT build leaves the earlier rows in speed.csv, and the error comes out"
+  ],
+  "edge_cases": [
+    "A video with fewer frames than the largest batch, or shorter than `seconds`: images repeat, the engine row stops at the end of the video, and `frames` says how many were done",
+    "Out of memory at a large batch, likely on a Mac with 16 GB: torch.OutOfMemoryError, or on the Mac's GPU possibly a RuntimeError with 'out of memory' in it. Turn only those into Unsupported",
+    "detect.crop_top above 0: batches and the TensorRT input size use the cropped height",
+    "detect.motion off, or detect.every above 1, in the game's settings: the engine row follows them. Count the frames that detect_chunk returns, not the range",
+    "Repeated or unsorted `batches`: TensorRT takes the largest, and each size is measured once",
+    "The source video isn't there: ws.videos() already raises a ScoutError. Nothing is written",
+    "benchmark/ doesn't exist yet, or already has results.json: create it, and leave the other files alone"
+  ],
+  "invariants": [
+    "`scout run`, `scout attacks` and `scout bench` give the same results and keep their caches",
+    "Every row has either a time or a note that says why not",
+    "The table names the device, so a Mac's numbers can't be taken for an L4's"
+  ],
+  "out_of_scope": [
+    "Renting the L4, the cost, and running the tests on Linux: T118",
+    "Using batches, half precision or TensorRT in the detect stage, reading ahead in another thread, and hardware decoding. They are decided from T118's numbers",
+    "Checking that detections stay as good in half precision or with TensorRT",
+    "rfdetr's compiled predictors and INT8 engines",
+    "Adding TensorRT to pyproject.toml, or a container (T401)"
+  ],
+  "risks": [
+    "The sandbox has no GPU (torch says MPS isn't available), so the developer's real run is on the CPU, and half precision is skipped in it. Say so in the evidence. The test with the real model covers the Mac's GPU when Flexus runs it, but don't claim it did: the session can't see that. The user can get the Mac's GPU table with one command, `uv run scout speed tabela`, which the evidence should give",
+    "If only that GPU test fails in Flexus's gate, the cause can't be reproduced in the sandbox. Look first at autocast on the Mac's GPU, and don't loosen the test to make it pass",
+    "TensorRT can't be tried before T118: the export call follows the installed rfdetr 1.13.2 source, not a run. How long its build takes on an L4 is unknown and may push the test past 5 minutes. setup_s will show it",
+    "`uv sync` removes packages installed by hand. Check that the documented way to install TensorRT's extra and run the command avoids that (`uv pip install`, then `uv run --no-sync`), and mark it as not tried",
+    "At the initial commit 4 tests fail and 12 can't start in the sandbox: test_attacks.py (3), test_labels.py (1) and test_clip_review.py (12). They need the video encoder or a local port. Leave them alone",
+    "The prompt cites docs/ENGINEERING-STANDARDS.md of the project, which doesn't exist here. CLAUDE.md and AGENTS.md hold the local rules"
+  ]
+}
