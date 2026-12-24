@@ -27,6 +27,7 @@
 
 - `scout draft` lets Opus draft the ball labels of clips. Only tried with a fake `claude` so far: [check](evidence/T111.md).
 - `scout export` writes a clip's reviewed ball labels as COCO, for box detectors: [check](evidence/T115.md). Every ball gets [the same box](decisions/018-ball-box.md).
+- `scout export --format wasb` writes the same labels for WASB: [check](evidence/T116.md). WASB's own reader opens the folder. Nothing has been trained on it yet.
 
 ## Next step
 
@@ -44,7 +45,7 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 |---|---|
 | Attack clips have been tried on one half, and missed goals and shots aren't measured. The command to measure them exists, but not a list that covers a whole game | T002, T003 |
 | Footage must be on this Mac: no OneDrive yet | T105 |
-| Not in the CLI yet: `clip`, and `export` to WASB's format | T108, T116 |
+| Not in the CLI yet: `clip` | T108 |
 | `scout draft` has never run the real `claude` | T112 |
 | Nothing has run on Linux or CUDA. The lockfile covers it, untested | T118 |
 | The ball baseline picks the strongest candidate in each frame, without looking around it | T203, T204 |

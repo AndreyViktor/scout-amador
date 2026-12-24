@@ -1,0 +1,41 @@
+{
+  "version": "0.3.0",
+  "task": "T116",
+  "role": "developer",
+  "summary": "`scout export <clip> --format wasb` writes export/wasb/<clip>/<first frame>/ with numbered images and Label.csv, and WASB's own reader opens it. COCO stays the default, and its output for clip01 is identical to before.",
+  "evidence": ["docs/evidence/T116.md"],
+  "decisions": [
+    "Both formats share the choice of rows (_settled) and the writing of the folder (_write), so refusals, replacement and interruption behave the same",
+    "The layout is the one the plan chose: WASB's tennis reader, one folder per stretch of consecutive frames, numbered from 0",
+    "The Export section of docs/stage-contracts.md was reordered: what both formats share first, then each layout",
+    "The full suite fails in the sandbox only in test_attacks.py, test_labels.py and test_clip_review.py, with the same counts as T115"
+  ],
+  "deviations": [],
+  "components": [
+    {"path": "src/scout_amador/labels/export.py", "symbols": ["to_wasb", "Wasb", "_settled", "to_coco"]},
+    {"path": "src/scout_amador/pipeline/export.py", "symbols": ["export_wasb", "export_coco", "_read_labels", "_write"]},
+    {"path": "src/scout_amador/cli/main.py", "symbols": ["ExportFormat", "export"]}
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_export.py",
+      "symbols": [
+        "test_clip01_exports_to_wasb_with_every_ball_where_its_label_is",
+        "test_wasb_gets_the_same_frames_and_no_position_for_a_ball_that_is_not_visible",
+        "test_no_wasb_window_crosses_a_frame_that_was_left_out",
+        "test_a_ball_in_the_corner_is_a_ball_for_wasb",
+        "test_one_format_leaves_the_other_alone",
+        "test_coco_is_the_format_when_none_is_named",
+        "test_an_unknown_format_is_refused",
+        "test_wasb_opens_a_clip_whose_ball_is_never_visible",
+        "test_exporting_to_wasb_again_leaves_no_earlier_stretch"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_export.py",
+      "reason": "Adds the tests of C2 to C6. The tests of refusal (two) and interruption now run for both formats, by parameter. After an interruption the expected file count is 11 images plus 1 JSON for COCO, as before, or plus 2 Label.csv for WASB. test_only_what_a_person_settled_is_exported keeps its assertions, but its labels and its left-out message moved to constants that the WASB test shares. No test was removed, and the tester's RED is unchanged."
+    }
+  ]
+}

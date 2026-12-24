@@ -41,6 +41,8 @@ data/games/<id>/
   benchmark/           results.json, candidates_<model>.parquet
   export/coco/         copies of the reviewed frames, <id>-<n>.jpg, and _annotations.coco.json, from scout export;
                        replaced whole each time
+  export/wasb/<id>/<first frame>/   the same frames for WASB, from scout export --format wasb: one folder for each stretch
+                       without gaps, with 000000.jpg, 000001.jpg and so on, and Label.csv; also replaced whole
   reference/           other people's or models' tables, kept to read only
 ```
 

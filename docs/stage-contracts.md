@@ -114,15 +114,24 @@ Anything else is rejected, with the reasons. Nothing is repaired silently.
 
 ### Export
 
-`scout export <clip>` writes the clip's reviewed ball labels to `export/coco/`: a copy of each frame, named `<clip>-<frame>.jpg`, and `_annotations.coco.json`, with one class, `ball`. It is the layout RF-DETR reads as a `train/` or `valid/` folder. **Setting:** `export.ball_box_px`, which no stage reads.
+`scout export <clip> [--format coco|wasb]` writes the clip's reviewed ball labels, with a copy of each frame, to `export/<format>/`. The default is `coco`. The two folders don't affect each other.
 
-- **The box** is a square of one size, centred on the label and scaled to the frame height. At the edge of the image it isn't cut, so it can have negative corners: [ADR-018](decisions/018-ball-box.md).
-- **With a box:** frames reviewed as visible, with a position. **Without one:** frames reviewed as hidden or out, even if the label kept a position.
+- **Exported:** frames reviewed as visible, with a position, and frames reviewed as hidden or out. The last two count as having no ball to find, even if the label kept a position.
 - **Left out,** and counted in the output: frames not reviewed, with unknown visibility, or visible without a position.
 - **Refused:** a clip without labels, or with no frame to export.
-- **Exporting again** replaces the whole folder, so keep nothing of your own in it. If it is refused or interrupted, the earlier export stays. Labels are only read. Missing frames are extracted first, as the label tool does.
+- **Exporting again** replaces that format's whole folder, so keep nothing of your own in it. If it is refused or interrupted, the earlier export stays. Labels are only read. Missing frames are extracted first, as the label tool does.
 
 The folder holds footage, so [the privacy rules](risks-and-hypotheses.md#privacy) apply to every copy of it. The command doesn't check whether a clip comes from a holdout game.
+
+**COCO** is for box detectors. The images are `<clip>-<frame>.jpg`, next to `_annotations.coco.json`, with one class, `ball`. It is the layout RF-DETR reads as a `train/` or `valid/` folder. The box is a square of one size, centred on the label and scaled to the frame height. At the edge of the image it isn't cut, so it can have negative corners: [ADR-018](decisions/018-ball-box.md). **Setting:** `export.ball_box_px`, which no stage reads.
+
+**WASB** gets the layout of its tennis reader, `<clip>/<first frame>/`:
+
+- **One folder for each stretch** of consecutive exported frames, because the reader can't take gaps. Its name is the stretch's first frame, with 6 digits.
+- **Images** are `000000.jpg`, `000001.jpg` and so on, from 0 in every stretch. Folder number + file number = frame of the clip.
+- **`Label.csv`** has one row per image: `file name`, `visibility`, `x-coordinate`, `y-coordinate`. Visibility is 1 for a visible ball and 0 for hidden or out, which have no position. Positions are in pixels, as labelled.
+- **Short stretches** are written too. WASB takes 3 frames at a time, so it gets nothing to train on from a stretch of 1 or 2.
+- **In WASB's settings:** `root_dir` is `export/wasb`, a match is the clip's id, `ext` is `.jpg`, `csv_filename` is `Label.csv`, and `visible_flags` is `[1, 2]`.
 
 ### Overlay
 

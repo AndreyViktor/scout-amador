@@ -2,6 +2,7 @@
 
 import json
 import webbrowser
+from enum import StrEnum
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from typing import Annotated
@@ -210,15 +211,31 @@ def import_draft(
     typer.echo(f"imported {path}")
 
 
+class ExportFormat(StrEnum):
+    COCO = "coco"
+    WASB = "wasb"
+
+
 @app.command()
-def export(clip: GameId, config: ConfigFile = None) -> None:
-    """Write a clip's reviewed ball labels as COCO, to train a box detector."""
-    from scout_amador.pipeline.export import export_coco
+def export(
+    clip: GameId,
+    format: Annotated[
+        ExportFormat, typer.Option(help="coco for box detectors, wasb for WASB's tennis reader.")
+    ] = ExportFormat.COCO,
+    config: ConfigFile = None,
+) -> None:
+    """Write a clip's reviewed ball labels and their frames, to train a detector."""
+    from scout_amador.pipeline.export import export_coco, export_wasb
 
     ws, settings = _open(clip, config)
-    folder = ws.export_dir / "coco"
-    done = export_coco(ws, settings.export, folder, typer.echo)
-    typer.echo(f"wrote {len(done.images)} images and {len(done.content['annotations'])} boxes to {folder}")
+    folder = ws.export_dir / format.value
+    if format is ExportFormat.WASB:
+        done = export_wasb(ws, folder, typer.echo)
+        what = f"{len(done.images)} images, {done.balls} with a ball, in {len(done.tables)} stretches"
+    else:
+        done = export_coco(ws, settings.export, folder, typer.echo)
+        what = f"{len(done.images)} images and {len(done.content['annotations'])} boxes"
+    typer.echo(f"wrote {what} to {folder}")
     if done.left_out:
         why = ", ".join(f"{n} {reason}" for reason, n in done.left_out.items())
         typer.echo(f"left out {sum(done.left_out.values())} frames: {why}")

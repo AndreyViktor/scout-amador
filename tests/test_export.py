@@ -1,6 +1,7 @@
-"""`scout export <clip>`: reviewed ball labels as a COCO folder for box detectors (ADR-018).
+"""`scout export <clip>`: reviewed ball labels as a folder to train on, for box detectors or for WASB.
 
-The folder is read back with supervision's own COCO reader, not with a reader of ours.
+Each folder is read back with somebody else's reader, not with one of ours: supervision's for COCO,
+and WASB's own for WASB (wasb_reader.py).
 """
 
 import json
@@ -126,6 +127,16 @@ def _boxes(folder: Path) -> dict[int, np.ndarray]:
     return {int(Path(p).stem.rsplit("-", 1)[1]): d.xyxy for p, d in dataset.annotations.items()}
 
 
+def _stretches(root: Path) -> dict[int, list[tuple[float, float] | None]]:
+    """For each stretch, by its first frame: the ball of every frame, as WASB reads it. None: not visible."""
+    from wasb_reader import open_export
+
+    return {
+        int(stretch): [c.xy if c.is_visible else None for c in centers.values()]
+        for (_, stretch), centers in open_export(root, "clip1").train_clip_gts.items()
+    }
+
+
 def _files(folder: Path) -> dict[str, bytes]:
     return {str(p.relative_to(folder)): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
 
@@ -143,6 +154,28 @@ def test_clip01_exports_with_every_ball_where_its_label_is(clip01: Workspace, tm
     for n, x, y in labels.select("frame", "x", "y").iter_rows():
         ((x1, y1, x2, y2),) = boxes[n]
         assert ((x1 + x2) / 2, (y1 + y2) / 2) == pytest.approx((x, y), abs=0.01)
+
+
+@pytest.mark.footage
+def test_clip01_exports_to_wasb_with_every_ball_where_its_label_is(clip01: Workspace, tmp_path: Path):
+    from wasb_reader import open_export
+
+    from scout_amador.pipeline.export import export_wasb
+
+    export_wasb(clip01, tmp_path / "wasb", lambda _: None)
+
+    found = {}
+    for centers in open_export(tmp_path / "wasb", "clip01").train_clip_gts.values():
+        for path, center in centers.items():
+            path = Path(path)
+            n = int(path.parent.name) + int(path.stem)
+            assert path.read_bytes() == (clip01.frames_dir / f"{n}.jpg").read_bytes()
+            assert center.is_visible
+            found[n] = center.xy
+    labels = LabelStore(clip01.labels_dir).labels()
+    assert set(found) == set(labels["frame"])
+    for n, x, y in labels.select("frame", "x", "y").iter_rows():
+        assert found[n] == pytest.approx((x, y), abs=0.01)
 
 
 @pytest.mark.parametrize(("height", "side"), [(1080, 16), (540, 8)])
@@ -188,31 +221,102 @@ def test_a_box_over_the_edge_keeps_its_centre_on_the_label(tmp_path: Path, monke
     assert ((x1 + x2) / 2, (y1 + y2) / 2) == pytest.approx((0, 0), abs=0.01)
 
 
+#: One label of each kind. Frames 0 to 3 and 8 to 11 can be exported.
+NO_POSITION = {"x": "", "y": ""}
+EACH_KIND = {
+    1: {"visibility": "hidden", **NO_POSITION},
+    2: {"visibility": "hidden"},  # the last place it was seen: still no ball to find
+    3: {"visibility": "out", **NO_POSITION},
+    4: {"status": "draft"},
+    5: {"status": "draft", "visibility": "unknown"},
+    6: {"visibility": "unknown"},
+    7: NO_POSITION,
+    8: {"status": "corrected"},
+}
+LEFT_OUT = "left out 4 frames: 2 not reviewed, 1 visibility unknown, 1 visible without a position"
+
+
 def test_only_what_a_person_settled_is_exported(tmp_path: Path, monkeypatch):
     ws = _clip(tmp_path)
-    no_position = {"x": "", "y": ""}
-    _relabel(
-        ws,
-        {
-            1: {"visibility": "hidden", **no_position},
-            2: {"visibility": "hidden"},  # the last place it was seen: still no ball to find
-            3: {"visibility": "out", **no_position},
-            4: {"status": "draft"},
-            5: {"status": "draft", "visibility": "unknown"},
-            6: {"visibility": "unknown"},
-            7: no_position,
-            8: {"status": "corrected"},
-        },
-    )
+    _relabel(ws, EACH_KIND)
     result = _export(tmp_path, monkeypatch)
     assert result.exit_code == 0
     boxes = _boxes(ws.export_dir / "coco")
     assert {n: len(b) for n, b in boxes.items()} == {0: 1, 1: 0, 2: 0, 3: 0, 8: 1, 9: 1, 10: 1, 11: 1}
     assert "wrote 8 images and 5 boxes" in result.output
-    assert (
-        "left out 4 frames: 2 not reviewed, 1 visibility unknown, 1 visible without a position"
-        in result.output
-    )
+    assert LEFT_OUT in result.output
+
+
+def test_wasb_gets_the_same_frames_and_no_position_for_a_ball_that_is_not_visible(
+    tmp_path: Path, monkeypatch
+):
+    ws = _clip(tmp_path)
+    _relabel(ws, EACH_KIND)
+    result = _export(tmp_path, monkeypatch, "--format", "wasb")
+    assert result.exit_code == 0
+    folder = ws.export_dir / "wasb"
+    assert _stretches(folder) == {0: [POS[0], None, None, None], 8: [POS[8], POS[9], POS[10], POS[11]]}
+    table = (folder / "clip1" / "000000" / "Label.csv").read_text().splitlines()
+    assert table[2:] == ["000001.jpg,0,,", "000002.jpg,0,,", "000003.jpg,0,,"]
+    assert "wrote 8 images, 5 with a ball, in 2 stretches" in result.output
+    assert LEFT_OUT in result.output
+
+
+def test_no_wasb_window_crosses_a_frame_that_was_left_out(tmp_path: Path, monkeypatch):
+    from wasb_reader import open_export
+
+    ws = _clip(tmp_path)
+    _relabel(ws, {n: {"status": "draft"} for n in (0, 5, 7)})
+    assert _export(tmp_path, monkeypatch, "--format", "wasb").exit_code == 0
+    folder = ws.export_dir / "wasb"
+    assert _stretches(folder) == {
+        1: [POS[n] for n in (1, 2, 3, 4)],
+        6: [POS[6]],  # too short for a window
+        8: [POS[n] for n in (8, 9, 10, 11)],
+    }
+    windows = []
+    for window in open_export(folder, "clip1").train:
+        paths = [Path(p) for p in window["frames"]]
+        frames = [int(p.parent.name) + int(p.stem) for p in paths]
+        assert [a["center"].xy for a in window["annos"]] == [POS[n] for n in frames]
+        # Each image is a copy of the frame that its path stands for.
+        assert [p.read_bytes() for p in paths] == [(ws.frames_dir / f"{n}.jpg").read_bytes() for n in frames]
+        windows.append(frames)
+    assert windows == [[1, 2, 3], [2, 3, 4], [8, 9, 10], [9, 10, 11]]
+
+
+def test_a_ball_in_the_corner_is_a_ball_for_wasb(tmp_path: Path, monkeypatch):
+    ws = _clip(tmp_path)
+    _relabel(ws, {0: {"x": 0.0, "y": 0.0}})
+    assert _export(tmp_path, monkeypatch, "--format", "wasb").exit_code == 0
+    assert _stretches(ws.export_dir / "wasb")[0][0] == (0, 0)
+
+
+@pytest.mark.parametrize(("first", "second"), [("coco", "wasb"), ("wasb", "coco")])
+def test_one_format_leaves_the_other_alone(tmp_path: Path, monkeypatch, first: str, second: str):
+    ws = _clip(tmp_path)
+    assert _export(tmp_path, monkeypatch, "--format", first).exit_code == 0
+    before = _files(ws.export_dir / first)
+    _relabel(ws, {5: {"status": "draft"}})
+    assert _export(tmp_path, monkeypatch, "--format", second).exit_code == 0
+    assert _files(ws.export_dir / first) == before
+    assert {p.name for p in ws.export_dir.iterdir()} == {first, second}
+
+
+def test_coco_is_the_format_when_none_is_named(tmp_path: Path, monkeypatch):
+    ws = _clip(tmp_path)
+    assert _export(tmp_path, monkeypatch).exit_code == 0
+    unnamed = _files(ws.export_dir)
+    assert _export(tmp_path, monkeypatch, "--format", "coco").exit_code == 0
+    assert _files(ws.export_dir) == unnamed
+
+
+def test_an_unknown_format_is_refused(tmp_path: Path, monkeypatch):
+    ws = _clip(tmp_path)
+    result = _export(tmp_path, monkeypatch, "--format", "yolo")
+    assert result.exit_code == 2
+    assert "yolo" in result.output
+    assert not ws.export_dir.exists()
 
 
 def test_a_clip_whose_ball_is_never_visible_exports_images_only(tmp_path: Path, monkeypatch):
@@ -222,10 +326,22 @@ def test_a_clip_whose_ball_is_never_visible_exports_images_only(tmp_path: Path, 
     assert {n: len(b) for n, b in _boxes(ws.export_dir / "coco").items()} == dict.fromkeys(POS, 0)
 
 
-@pytest.mark.parametrize("problem", ["no labels", "nothing reviewed", "a frame is missing"])
-def test_a_refused_export_leaves_the_earlier_one(tmp_path: Path, monkeypatch, problem: str):
+def test_wasb_opens_a_clip_whose_ball_is_never_visible(tmp_path: Path, monkeypatch):
     ws = _clip(tmp_path)
-    assert _export(tmp_path, monkeypatch).exit_code == 0
+    _relabel(ws, {n: {"visibility": "out", **NO_POSITION} for n in POS})
+    assert _export(tmp_path, monkeypatch, "--format", "wasb").exit_code == 0
+    with pytest.warns(RuntimeWarning):  # WASB averages how far the ball moves, and here it never does
+        assert _stretches(ws.export_dir / "wasb") == {0: [None] * FRAMES}
+
+
+both_formats = pytest.mark.parametrize("format", ["coco", "wasb"])
+
+
+@both_formats
+@pytest.mark.parametrize("problem", ["no labels", "nothing reviewed", "a frame is missing"])
+def test_a_refused_export_leaves_the_earlier_one(tmp_path: Path, monkeypatch, problem: str, format: str):
+    ws = _clip(tmp_path)
+    assert _export(tmp_path, monkeypatch, "--format", format).exit_code == 0
     if problem == "no labels":
         LabelStore(ws.labels_dir).labels_path.unlink()
     elif problem == "nothing reviewed":
@@ -234,7 +350,7 @@ def test_a_refused_export_leaves_the_earlier_one(tmp_path: Path, monkeypatch, pr
         (ws.frames_dir / "3.jpg").rename(ws.frames_dir / "99.jpg")
     before = _files(ws.dir)
 
-    result = _export(tmp_path, monkeypatch)
+    result = _export(tmp_path, monkeypatch, "--format", format)
     assert isinstance(result.exception, ScoutError)
     if problem == "a frame is missing":
         assert "3.jpg" in str(result.exception)
@@ -244,14 +360,15 @@ def test_a_refused_export_leaves_the_earlier_one(tmp_path: Path, monkeypatch, pr
     assert _files(ws.dir) == before
 
 
+@both_formats
 @pytest.mark.parametrize("problem", ["no labels", "nothing reviewed"])
-def test_a_refused_first_export_writes_nothing(tmp_path: Path, monkeypatch, problem: str):
+def test_a_refused_first_export_writes_nothing(tmp_path: Path, monkeypatch, problem: str, format: str):
     ws = _clip(tmp_path)
     if problem == "no labels":
         LabelStore(ws.labels_dir).labels_path.unlink()
     else:
         _relabel(ws, {n: {"status": "draft"} for n in POS})
-    assert isinstance(_export(tmp_path, monkeypatch).exception, ScoutError)
+    assert isinstance(_export(tmp_path, monkeypatch, "--format", format).exception, ScoutError)
     assert not ws.export_dir.exists()
 
 
@@ -269,13 +386,29 @@ def test_exporting_again_replaces_the_earlier_export(tmp_path: Path, monkeypatch
     assert (_files(ws.labels_dir), _files(ws.frames_dir)) == (labels, frames)
 
 
+def test_exporting_to_wasb_again_leaves_no_earlier_stretch(tmp_path: Path, monkeypatch):
+    ws = _clip(tmp_path)
+    _relabel(ws, {5: {"status": "draft"}})
+    assert _export(tmp_path, monkeypatch, "--format", "wasb").exit_code == 0
+    assert set(_stretches(ws.export_dir / "wasb")) == {0, 6}
+    _relabel(ws, {n: {"status": "draft"} for n in range(5, FRAMES)})
+    labels, frames = _files(ws.labels_dir), _files(ws.frames_dir)
+
+    assert _export(tmp_path, monkeypatch, "--format", "wasb").exit_code == 0
+    names = {f"{n:06d}.jpg" for n in range(5)} | {"Label.csv"}
+    assert set(_files(ws.export_dir)) == {f"wasb/clip1/000000/{name}" for name in names}
+    assert [p.name for p in (ws.export_dir / "wasb" / "clip1").iterdir()] == ["000000"]
+    assert (_files(ws.labels_dir), _files(ws.frames_dir)) == (labels, frames)
+
+
+@both_formats
 @pytest.mark.parametrize("where", ["copying", "swapping"])
-def test_an_interrupted_export_leaves_the_earlier_one(tmp_path: Path, monkeypatch, where: str):
+def test_an_interrupted_export_leaves_the_earlier_one(tmp_path: Path, monkeypatch, where: str, format: str):
     from scout_amador.core.config import load_config
     from scout_amador.pipeline import export
 
     ws = _clip(tmp_path)
-    assert _export(tmp_path, monkeypatch).exit_code == 0
+    assert _export(tmp_path, monkeypatch, "--format", format).exit_code == 0
     before = _files(ws.export_dir)
     _relabel(ws, {5: {"status": "draft"}})
 
@@ -287,7 +420,7 @@ def test_an_interrupted_export_leaves_the_earlier_one(tmp_path: Path, monkeypatc
         return copy(src, dst)
 
     def stop_swapping(self, target):
-        if self.name == "coco.new":
+        if self.name == f"{format}.new":
             raise KeyboardInterrupt
         return rename(self, target)
 
@@ -296,11 +429,16 @@ def test_an_interrupted_export_leaves_the_earlier_one(tmp_path: Path, monkeypatc
             m.setattr(export.shutil, "copyfile", stop_copying)
         else:
             m.setattr(Path, "rename", stop_swapping)
-        export.export_coco(ws, load_config().export, ws.export_dir / "coco", lambda _: None)
+        if format == "coco":
+            export.export_coco(ws, load_config().export, ws.export_dir / "coco", lambda _: None)
+        else:
+            export.export_wasb(ws, ws.export_dir / "wasb", lambda _: None)
     assert _files(ws.export_dir) == before
 
     # What a killed run leaves behind doesn't get into the next export.
-    (ws.export_dir / "coco.new").mkdir()
-    (ws.export_dir / "coco.new" / "stray.jpg").write_bytes(b"")
-    assert _export(tmp_path, monkeypatch).exit_code == 0
-    assert len(_files(ws.export_dir)) == FRAMES  # 11 images and the JSON
+    left_behind = ws.export_dir / f"{format}.new"
+    left_behind.mkdir()
+    (left_behind / "stray.jpg").write_bytes(b"")
+    assert _export(tmp_path, monkeypatch, "--format", format).exit_code == 0
+    tables = 1 if format == "coco" else 2  # one JSON, or a Label.csv for each side of frame 5
+    assert len(_files(ws.export_dir)) == FRAMES - 1 + tables

@@ -68,7 +68,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | `teams/` | Torso histogram, colour vote | |
 | `events/` | Possession, candidate events, attacks | |
 | `review/` | Review queue, corrections log, label tool, goal marking, clip review | |
-| `labels/` | Label store, draft importer, drafting with Claude, COCO export | WASB export (M1) |
+| `labels/` | Label store, draft importer, drafting with Claude, export to COCO and to WASB | |
 | `evaluation/` | Ball scoring by zone, attack clips against a list | Player and event metrics |
 | `render/` | Drawing on frames | |
 | `storage/` | Game workspaces | Storage interface and OneDrive adapter (M1) |
