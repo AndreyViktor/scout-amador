@@ -13,6 +13,7 @@ Don't edit an old result. Add a new file, or a dated section, when something is 
 | [2026-12-mac-speed.md](2026-12-mac-speed.md) | Time per step on the M1 Mac |
 | [2026-12-gpu-costs.md](2026-12-gpu-costs.md) | GPU prices and the cost of a game (estimates) |
 | [T003.md](T003.md) | Attack clips on a full game: goals and shots found and missed |
+| [2026-12-every-frame.md](2026-12-every-frame.md) | Attack clips from every frame, not 5 per second, on half of that game |
 | [T202.md](T202.md) | The ball tracker's baseline on clip01, by zone |
 | [T203.md](T203.md) | The offline path search on clip01, by zone and by setting |
 | [T204.md](T204.md) | The path search in the `ball` stage: attack clips before and after, clip01, and its speed |

@@ -17,6 +17,7 @@
 - One full half of a game, with every clip labelled by the user: [what the clips show](evidence/2026-12-attack-clips.md#what-the-clips-show).
 - `scout score-attacks`, which scores a game's clips against a list of its goals and shots: [check](evidence/T001.md).
 - A full game scored against the group's own sheets. The targets aren't met, mostly because the detector scores the ball too low near the goals: [what was missed](evidence/T003.md).
+- Looking at every frame, not 5 per second, finds a little more, and the targets still aren't met: [numbers](evidence/2026-12-every-frame.md).
 - Decided from the first half: mark only the goal mouths, not the area in front of them.
 
 ## Done for games in several files
