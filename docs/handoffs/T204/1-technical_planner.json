@@ -1,0 +1,262 @@
+{
+  "version": "0.3.0",
+  "task": "T204",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "The `ball` stage chooses the ball with `best_path`, on the candidates that filter_candidates leaves. A short gap gets a position with state `inferred`, and a long one stays `unavailable`. `scout bench` scores the same code with the clip's own `ball_path` settings.",
+      "verification": "Suggested RED, in tests/test_ball_tracking.py: run_pipeline on a small video whose fake detector misses a few frames in a row. The saved `ball` table has `inferred` rows there, on the line between the neighbours, with no score, size or source. Today they are `unavailable`. For the benchmark: tests/test_bench.py, where a `ball_path` setting given with --config changes the tracker's score."
+    },
+    {
+      "id": "C2",
+      "criterion": "Saved runs stay right: the `ball` stage's version is 3, it declares `ball_path`, and changing that section redoes `ball` and what comes after it, but not `detect`.",
+      "verification": "A test on the real DEFAULT_STAGES that compares two runs, the second with another `ball_path` setting: `detect` is cached and `ball` isn't. It fails today, because no stage reads `ball_path`."
+    },
+    {
+      "id": "C3",
+      "criterion": "At a few looks per second, a short visit to a goal isn't dropped because of the lower rate: attack_config divides `ball_path.start_cost` by `every`. The full run keeps the price as set.",
+      "verification": "tests/test_attacks.py: find_attacks with a fake detector that sees a ball in the goal in three single looks, more than max_gap_s apart and less than visit_gap_s, each worth less than the full start_cost and more than the divided one. There is one clip. Without the division there is none, which is what makes the test fail if the line is removed."
+    },
+    {
+      "id": "C4",
+      "criterion": "A filled position is never taken for a ball that was seen. It gives nobody possession, doesn't count as visible in a gap, isn't a sighting for attack clips, and isn't offered as the detector's position in the label tool. The overlay draws it without failing.",
+      "verification": "tests/test_events.py: a filled ball at a player's feet gives no holder and ball_visible false. tests/test_attacks.py: filled rows inside a goal make no visit (already true, because their score is null: it pins it). tests/test_labels.py: open_session leaves filled frames without a detector position. tests/test_review.py or a new test of render/overlay.py: draw() with a ball whose score is None, which raises TypeError today."
+    },
+    {
+      "id": "C5",
+      "criterion": "On go010934 no goal loses its clip: the seven clips the user labelled as goals, which include the four goals on the scoreboard.",
+      "verification": "docs/evidence/T204.md: find_attacks with the new code on a temporary copy of the game that reuses its saved detection, compared with clip-labels.csv and with the four times in docs/evidence/T001.md. It lists every labelled clip that is lost or changes, not only the goals."
+    },
+    {
+      "id": "C6",
+      "criterion": "The candidates of a full game go through the `ball` stage in minutes.",
+      "verification": "docs/evidence/T204.md: the stage's time from its manifest for go010934 and both parts of 2026-11-11, and the time of track_ball for 90 minutes at every frame, made by repeating clip01's saved candidates, motion included. Say that the second is repeated data."
+    }
+  ],
+  "steps": [
+    "tracking/ball.py: track_ball takes a BallPathConfig as its last argument and returns best_path(frames, kept, frame_height, path) from tracking/ball_path.py. filter_candidates and best_path stay as they are. Update both module docstrings, which still say that T204 comes later.",
+    "pipeline/dag.py: `_ball` passes c.ball_path. The stage becomes version 3 with _sections(\"ball\", \"ball_path\", \"pitch\"). ATTACK_STAGES takes the same stage, so it needs no change.",
+    "pipeline/bench.py: pass config.ball_path to track_ball.",
+    "pipeline/attacks.py, attack_config: also update ball_path with start_cost / every. The cache key follows by itself, because the stage declares the section.",
+    "events/possession.py, possession_by_frame: `seen` and `ball_visible` use state == detected instead of x not null. Raise the `possession` stage to version 2.",
+    "render/overlay.py, draw: when the ball has no score, write that it is inferred instead of formatting the score.",
+    "pipeline/label.py, open_session: keep only the detected rows of the ball table before _positions.",
+    "configs/default.yaml: the comment on `ball_path` says who reads it now, and the one on start_cost says that `scout attacks` divides it by the frames it steps over. No value changes.",
+    "Evidence: copy game.json, goals.yaml and runs/ of go010934, both parts of 2026-11-11, tabela and longer_video to $TMPDIR (small, no footage) and point SCOUT_DATA at it. Call find_attacks from Python: the detection is reused, so it takes seconds. `scout attacks` itself would stop at the cutter in the sandbox, which has no video encoder. Name the clips with clip_name, and score 2026-11-11 with read_known and match_clips on data/incoming/2026-11-11/known-1.csv and known-2.csv.",
+    "Evidence: put the 2026-11-11 result next to docs/evidence/T003.md, as ADR-019 asks, and clip01's tracker by zone next to docs/evidence/T203.md, which it should repeat. Show go010934 and 2026-11-11 with the undivided price too, because that is why C3 exists.",
+    "Docs in `files`. In docs/status.md, say plainly whether the attack clips got better, and move the gaps that T204 doesn't close to the task that will."
+  ],
+  "files": [
+    {
+      "path": "src/scout_amador/tracking/ball.py",
+      "symbols": [
+        "track_ball",
+        "strongest_candidate"
+      ],
+      "reason": "track_ball ends in best_path; docstrings"
+    },
+    {
+      "path": "src/scout_amador/tracking/ball_path.py",
+      "symbols": [
+        "best_path"
+      ],
+      "reason": "Docstring only: a stage uses it now"
+    },
+    {
+      "path": "src/scout_amador/pipeline/dag.py",
+      "symbols": [
+        "_ball",
+        "DEFAULT_STAGES"
+      ],
+      "reason": "Settings passed and declared, versions of `ball` and `possession`"
+    },
+    {
+      "path": "src/scout_amador/pipeline/bench.py",
+      "symbols": [
+        "run_benchmark"
+      ],
+      "reason": "The same tracker as the stage"
+    },
+    {
+      "path": "src/scout_amador/pipeline/attacks.py",
+      "symbols": [
+        "attack_config"
+      ],
+      "reason": "The price of a start at fewer looks per second"
+    },
+    {
+      "path": "src/scout_amador/events/possession.py",
+      "symbols": [
+        "possession_by_frame"
+      ],
+      "reason": "Only a detected ball gives possession or counts as seen"
+    },
+    {
+      "path": "src/scout_amador/render/overlay.py",
+      "symbols": [
+        "draw"
+      ],
+      "reason": "A filled position has no score, and formatting None fails"
+    },
+    {
+      "path": "src/scout_amador/pipeline/label.py",
+      "symbols": [
+        "open_session"
+      ],
+      "reason": "Filled positions aren't the detector's"
+    },
+    {
+      "path": "configs/default.yaml",
+      "symbols": [],
+      "reason": "Comments of the ball_path section"
+    },
+    {
+      "path": "tests/test_ball_tracking.py",
+      "symbols": [],
+      "reason": "RED of C1, and C2"
+    },
+    {
+      "path": "tests/test_attacks.py",
+      "symbols": [
+        "DotDetector",
+        "settings"
+      ],
+      "reason": "C3, and filled rows in C4"
+    },
+    {
+      "path": "tests/test_bench.py",
+      "symbols": [
+        "test_a_lower_minimum_score_reaches_the_tracker"
+      ],
+      "reason": "This existing test breaks: see test_strategy. Also the benchmark half of C1"
+    },
+    {
+      "path": "tests/test_events.py",
+      "symbols": [
+        "_ball"
+      ],
+      "reason": "Possession in C4"
+    },
+    {
+      "path": "tests/test_labels.py",
+      "symbols": [],
+      "reason": "The label tool in C4"
+    },
+    {
+      "path": "tests/test_review.py",
+      "symbols": [],
+      "reason": "The overlay in C4, unless the tester prefers a file of its own"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "The ball, possession and attacks sections"
+    },
+    {
+      "path": "docs/data-model.md",
+      "symbols": [],
+      "reason": "`ball`: which columns a filled row has. `possession_frames`: what ball_visible means"
+    },
+    {
+      "path": "docs/evaluation.md",
+      "symbols": [],
+      "reason": "The tracker's score also uses the clip's `ball_path` settings"
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "The tracking/ row, the ball tracking row of the stack, and ADR-007b's state"
+    },
+    {
+      "path": "docs/decisions/007b-offline-ball-tracking.md",
+      "symbols": [],
+      "reason": "The search is in the stage now, and how the price of a start follows the rate"
+    },
+    {
+      "path": "docs/evidence/T204.md",
+      "symbols": [],
+      "reason": "C5, C6, the comparison with T003 and T203, what checks each criterion, and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/evidence/README.md",
+      "symbols": [],
+      "reason": "The row for T204.md"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "What is done, the next step and the known gaps"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T204 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "tests/test_attacks.py: the `game` fixture registers conftest's `video` and replaces detect.make_detector with a fake. A detector that skips some frames, read from the corner's brightness, gives the gaps",
+    "tests/test_runner.py: test_a_setting_re_runs_its_stage_and_those_after_it shows how to check what is cached",
+    "tests/test_events.py: `_player` and `_ball` build the small tables that possession_by_frame needs",
+    "tests/test_several_files.py: test_the_overlay_is_the_same_over_several_files replaces H264Writer, so the overlay can be tested without an encoder",
+    "docs/evidence/T203.md: the script for clip01 at the end, and the table by zone"
+  ],
+  "constraints": [
+    "No default value changes. ADR-019 also keeps the rule for attack clips and its settings as they are",
+    "Never run `scout attacks` or `scout run` on data/ itself: it would replace the user's clips, which have labels. Only read there",
+    "tracking/ imports only core (tests/test_architecture.py)",
+    "Measured numbers go in docs/evidence/ only, not in the docs, the config comments or status.md",
+    "Import new code inside the test functions, as AGENTS.md asks"
+  ],
+  "dependencies": [
+    "T203's best_path and the ball_path settings, already on main. No new package"
+  ],
+  "decisions": [
+    "Divide start_cost by `every`, in attack_config. A sighting earns its score once per look, but a start costs a fixed amount, set for every frame. So with fewer looks a short visit can't pay for its start. In a trial for this plan, the undivided price kept go010934's goals but lost goals of 2026-11-11 part 1 that the baseline had, such as 4:40, 8:14 and 29:15. Divided, they came back. The factor follows from the rate and wasn't picked from results",
+    "In attack_config and not in best_path: the function, its comparison with plain loops and its clip01 result stay as T203 left them, and attack_config is already where the lower rate is set",
+    "Possession uses detected positions only. ADR-007b and the PRD's fourth principle say that an invented position must not become a touch. gap_tolerance_s already joins possession over gaps as long as the ones the search fills",
+    "strongest_candidate stays, as the baseline that tests and evidence compare with. Its docstring says so",
+    "The new score of 2026-11-11 goes in this task's evidence: ADR-019 asks for it after T204, no other task has it, and the saved detection makes it a matter of seconds. It isn't an acceptance criterion",
+    "No new ADR: ADR-007b and ADR-019 already decide this. ADR-007b gets the detail about the price"
+  ],
+  "test_strategy": [
+    "RED: the saved `ball` table of a real run_pipeline has `inferred` rows in a short gap. It fails today with `unavailable`. The dot of conftest's video moves slowly enough for the search to link it",
+    "The only existing test that breaks from the search itself, in a trial on a copy, is test_bench.py::test_a_lower_minimum_score_reaches_the_tracker: a lone ball at score 0.05 isn't worth a start. Its point is that ball.min_score reaches the tracker, so add `ball_path: {start_cost: 0}` to its config file and keep the expected values. That also passes before the change, so the tester can do it, with the reason in test_changes",
+    "For C3, check attack_config directly too: divided when `every` is above 1, the same when it is 1",
+    "C5 and C6 depend on the user's data, so they are evidence and not tests"
+  ],
+  "edge_cases": [
+    "No candidates at all, and a game whose looks are all unavailable: the stage still writes one row per frame",
+    "looks_per_second at or above the video's rate: `every` is 1, and the price stays",
+    "A gap at the start or end of the video: nothing to fill it from, so it is unavailable",
+    "start_cost 0 in a game's settings: dividing it is still 0",
+    "The overlay with a filled ball in the first frame drawn, when the span starts inside a gap"
+  ],
+  "invariants": [
+    "The `ball` table has one row per frame, in order, with the same columns and types",
+    "The detection cache is untouched: neither the version nor the settings of `detect` change",
+    "goal_visits, attack_clips and the `attacks` settings don't change",
+    "Every filled row says `inferred`, and has no score, size or source"
+  ],
+  "out_of_scope": [
+    "Tuning the ball_path settings: T206 does that on the tune clips",
+    "Motion as a source: T205",
+    "A price in best_path that follows the time between looks for any video rate. Games at 60 fps would need it, and all of ours are close to 30",
+    "Cutting the user's clips again. They can run `uv run scout attacks` when they want to"
+  ],
+  "risks": [
+    "The task may not improve the attack clips. In the trial, 2026-11-11 found as many goals and shots as the baseline, and no more. The evidence and status.md have to say so, because ADR-019 put this first to improve them. The next gain has to come from better candidates",
+    "In the trial one go010934 clip labelled as a defense was lost, and no goal, shot or ball out. The criterion only covers goals, but report it",
+    "go010934 and 2026-11-11 were both used to compare rules before, and here again, so they show no more than that nothing got worse there",
+    "Possession from detected positions only may differ from today's on clip01, because the ball itself changes. No possession labels exist to judge it (T312), so report the change without calling it better",
+    "When the user next runs `scout attacks` on a game, clip numbers can move. Labels follow a clip by its times, and a clip whose times changed needs a new label",
+    "In the sandbox, 4 tests fail and 12 can't start at the initial commit: test_attacks.py (3), test_labels.py (1) and test_clip_review.py (12). They need the video encoder or a local port. Leave them alone",
+    "The prompt cites docs/ENGINEERING-STANDARDS.md of the project, which doesn't exist here. CLAUDE.md and AGENTS.md hold the local rules"
+  ]
+}
