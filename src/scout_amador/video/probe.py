@@ -61,3 +61,14 @@ def has_sound(path: Path) -> bool:
     if done.returncode:
         raise ScoutError(f"cannot read the streams of {path}: {done.stderr.strip()}")
     return bool(done.stdout.strip())
+
+
+def count_frames(path: Path) -> int:
+    """Count the frames by reading the whole file. `probe` trusts the header, which a cut-off file keeps."""
+    cmd = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets"]
+    fields = ["-show_entries", "stream=nb_read_packets", "-of", "json"]
+    done = subprocess.run([*cmd, *fields, str(path)], capture_output=True, text=True)
+    if done.returncode:
+        raise ScoutError(f"cannot count the frames of {path}: {done.stderr.strip()}")
+    # A video without a single frame may have no stream at all.
+    return sum(int(s.get("nb_read_packets", 0)) for s in json.loads(done.stdout)["streams"])

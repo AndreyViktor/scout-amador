@@ -19,7 +19,7 @@ from scout_amador.pipeline.register import register
 from scout_amador.pipeline.runner import latest_runs, run_pipeline
 from scout_amador.pipeline.stage import read_table
 from scout_amador.storage.workspace import Workspace, fingerprint
-from scout_amador.video.probe import probe
+from scout_amador.video.probe import count_frames, probe
 from scout_amador.video.reader import read_frames
 
 SETTINGS = {
@@ -457,3 +457,87 @@ def test_label_frames_from_a_file_shorter_than_recorded_are_an_error(cut, tmp_pa
     (folder / "14.jpg").write_bytes(b"from an earlier try")
     with pytest.raises(ScoutError, match=r"part0\.avi gave 13 frames, but had 15"):
         extract_frames([(cut[0], 15), (cut[1], 12)], folder)
+
+
+@pytest.fixture
+def uneven(tmp_path) -> Path:
+    """6 s at 30 fps without frame 60: a gap that `games add` accepts. The sound is a steady tone."""
+    path = tmp_path / "uneven.mp4"
+    pictures = ["-f", "lavfi", "-i", "testsrc2=s=320x240:r=30:d=6"]
+    sound = ["-f", "lavfi", "-i", "sine=d=6"]
+    drop = ["-vf", "select='not(eq(n,60))'", "-fps_mode", "vfr"]
+    ffmpeg(*pictures, *sound, *drop, "-c:v", "libx264", "-movflags", "+faststart", path)
+    assert probe(path).frames == 179
+    return path
+
+
+def attack_table(*spans: tuple[float, float]) -> pl.DataFrame:
+    from scout_amador.core.schemas import table
+
+    rows = [
+        {"clip": i, "start_s": a, "end_s": b, "goals": "left", "attacks": 1}
+        for i, (a, b) in enumerate(spans, 1)
+    ]
+    return table("attack_clips", rows)
+
+
+def test_a_game_with_a_dropped_frame_gets_all_its_clips(uneven, tmp_path, libx264):
+    from scout_amador.pipeline.attacks import clip_name, write_clips
+
+    ws = register(tmp_path / "data", "dot", uneven, "game")
+    clips = attack_table((1.0, 3.0), (4.0, 5.0))
+    assert write_clips(ws, clips, lambda _: None) == 2
+    assert (ws.attacks_dir / "attacks.csv").exists()
+    over_gap, after = (ws.attacks_dir / clip_name(c) for c in clips.iter_rows(named=True))
+    assert [probe(p).frames for p in (over_gap, after)] == [59, 30]
+    # The gap stays where it was, so the pictures after it are still in time with the sound.
+    cmd = [
+        "ffprobe",
+        "-v",
+        "error",
+        "-select_streams",
+        "v",
+        "-show_entries",
+        "frame=pts_time",
+        "-of",
+        "csv=p=0",
+    ]
+    times = subprocess.run([*cmd, str(over_gap)], check=True, capture_output=True, text=True)
+    seconds = [float(line.strip(",")) for line in times.stdout.split()]
+    assert seconds == pytest.approx([n / 30 for n in range(60) if n != 30], abs=0.001)
+
+
+def test_a_clip_after_the_last_timestamp_does_not_stop_the_others(tmp_path, libx264):
+    from scout_amador.pipeline.attacks import write_clips
+
+    # 30 fps, then a little faster: the last frame shows at 59.5 s, but by its number it is at 60 s.
+    path = tmp_path / "fast.mp4"
+    times = "settb=1/90000,setpts='if(lt(N,900),N*3000,900*3000+(N-900)*2950)'"
+    rate = ["-fps_mode", "vfr", "-enc_time_base", "1:90000", "-video_track_timescale", 90000]
+    source = ["-f", "lavfi", "-i", "testsrc2=s=64x48:r=30:d=60"]
+    ffmpeg(*source, "-vf", times, *rate, "-c:v", "libx264", "-preset", "ultrafast", path)
+    ws = register(tmp_path / "data", "dot", path, "game")
+    assert (ws.info.fps, ws.info.frames) == (30, 1800)
+    assert write_clips(ws, attack_table((59.8, 60.0), (10.0, 11.0)), lambda _: None) == 2
+    assert (ws.attacks_dir / "attacks.csv").exists()
+    assert sorted(count_frames(p) for p in ws.attacks_dir.glob("*.mp4")) == [0, 30]
+
+
+def test_a_file_cut_off_after_it_was_added_leaves_no_clip(uneven, tmp_path, libx264):
+    from scout_amador.pipeline.attacks import write_clips
+
+    ws = register(tmp_path / "data", "dot", uneven, "game")
+    with open(uneven, "r+b") as f:
+        f.truncate(uneven.stat().st_size * 2 // 3)
+    assert probe(uneven).frames == 179  # the header still says so
+    with pytest.raises(ScoutError, match=r"uneven\.mp4 has \d+ frames, but had 179"):
+        write_clips(ws, attack_table((1.0, 5.9)), lambda _: None)
+    assert not list(ws.attacks_dir.glob("*.mp4"))
+    assert not list(ws.attacks_dir.glob(".*"))
+
+
+def test_label_frames_stop_at_the_recorded_number(video, tmp_path):
+    from scout_amador.video.encode import extract_frames
+
+    extract_frames([(video, 20)], tmp_path / "frames")
+    assert {p.name for p in (tmp_path / "frames").iterdir()} == {f"{n}.jpg" for n in range(20)}

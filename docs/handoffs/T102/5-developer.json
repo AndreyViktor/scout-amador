@@ -1,0 +1,65 @@
+{
+  "version": "0.3.0",
+  "task": "T102",
+  "role": "developer",
+  "summary": "Fixes R1: a one-file game with a slightly uneven frame rate gets its clips and attacks.csv as before, while a file that lost frames is still an error that leaves no clip. A clip that starts after an uneven file's last timestamp is an empty video, as before this task, and doesn't stop the others. R2 has its test. The GoPro run was repeated with the same result. The full suite still can't pass in the sandbox (encoder and local ports).",
+  "evidence": [
+    "docs/evidence/T102.md"
+  ],
+  "decisions": [
+    "When a clip's frame count is off, cut counts the packets of the source files it used and raises only if one has fewer than recorded. The header isn't enough: a cut-off file keeps its old count there",
+    "Pictures are renumbered (setpts) only when parts are joined. A single part keeps its own times, so a dropped frame doesn't move the pictures off the sound",
+    "A clip after the last timestamp stays an empty video, as at e08098c. Attacks are timed by frame number and cut by timestamp; changing that is outside this task, and it is listed in the evidence's limits"
+  ],
+  "deviations": [
+    {
+      "reason": "count_frames asks ffprobe for the real number of frames. It sits next to probe and has_sound",
+      "paths": [
+        "src/scout_amador/video/probe.py"
+      ]
+    }
+  ],
+  "components": [
+    {
+      "path": "src/scout_amador/video/encode.py",
+      "symbols": [
+        "cut",
+        "_check_lengths",
+        "_join"
+      ]
+    },
+    {
+      "path": "src/scout_amador/video/probe.py",
+      "symbols": [
+        "count_frames"
+      ]
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_several_files.py",
+      "symbols": [
+        "test_a_game_with_a_dropped_frame_gets_all_its_clips",
+        "test_a_clip_after_the_last_timestamp_does_not_stop_the_others",
+        "test_a_file_cut_off_after_it_was_added_leaves_no_clip",
+        "test_label_frames_stop_at_the_recorded_number"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_several_files.py",
+      "reason": "Adds the tests for R1 and R2, with a fixture, a helper and an import. The tests that were there are unchanged"
+    }
+  ],
+  "resolutions": [
+    {
+      "finding": "R1",
+      "action": "cut raises only when a source file has fewer frames than recorded. Tests through write_clips cover a dropped frame, a clip after the last timestamp and a file cut off after it was added; all three fail on the previous code. The evidence for C5 is corrected"
+    },
+    {
+      "finding": "R2",
+      "action": "test_label_frames_stop_at_the_recorded_number extracts 20 frames from a file with 25 and checks that no extra image is left"
+    }
+  ]
+}

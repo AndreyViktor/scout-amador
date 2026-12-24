@@ -9,7 +9,7 @@ import numpy as np
 
 from scout_amador.core.errors import ScoutError
 
-from .probe import has_sound, probe
+from .probe import count_frames, has_sound, probe
 from .reader import Video
 
 
@@ -72,7 +72,8 @@ def _join(parts: list[tuple[Path, int, int]], fps: float) -> list[str]:
     """The ffmpeg arguments that read the parts and join them, with silence for a part without sound.
 
     Pictures and sound are joined apart, each part with its exact length. Joined together, ffmpeg guesses
-    the length from the gap between frames, and a part of one frame has none.
+    the length from the gap between frames, and a part of one frame has none. The joined pictures are spaced
+    evenly. A single part keeps its own times, so a gap in an uneven file doesn't move pictures off the sound.
     """
     sound = [has_sound(path) for path, _, _ in parts]
     n, inputs, graph = len(parts), [], []
@@ -83,12 +84,23 @@ def _join(parts: list[tuple[Path, int, int]], fps: float) -> list[str]:
         source = f"[{i}:a:0]apad," if sound[i] else "anullsrc=r=48000,"
         graph.append(f"{source}atrim=end={(b - a) / fps:.6f}[a{i}]")
     pictures = "".join(f"[{i}:v:0]" for i in range(n))
-    video = f"{pictures}concat=n={n},setpts=N/{fps}/TB,{_EVEN}[v]"
+    evenly = f"setpts=N/{fps}/TB," if n > 1 else ""
+    video = f"{pictures}concat=n={n},{evenly}{_EVEN}[v]"
     if not any(sound):
         return [*inputs, "-filter_complex", video, "-map", "[v]"]
     audio = "".join(f"[a{i}]" for i in range(n)) + f"concat=n={n}:v=0:a=1[a]"
     streams = ["-map", "[v]", "-map", "[a]", "-c:a", "aac", "-b:a", "128k"]
     return [*inputs, "-filter_complex", ";".join([video, *graph, audio]), *streams]
+
+
+def _check_lengths(files: list[tuple[Path, int]], found: int, expected: int) -> None:
+    for path, frames in files:
+        now = count_frames(path)
+        if now < frames:
+            raise ScoutError(
+                f"the clip has {found} frames instead of {expected}: "
+                f"{path} has {now} frames, but had {frames} when the game was added"
+            )
 
 
 def cut(video: Video, out: Path, start_s: float, end_s: float) -> None:
@@ -107,10 +119,9 @@ def cut(video: Video, out: Path, start_s: float, end_s: float) -> None:
     tmp = out.with_name(f".{out.stem}.part{out.suffix}")  # an interrupted cut never looks finished
     try:
         _run([*_join(parts, fps), *_h264(), *_PLAYABLE, str(tmp)])
-        expected, found = sum(b - a for _, a, b in parts), probe(tmp).frames
-        if found != expected:
-            names = ", ".join(str(path) for path, _, _ in parts)
-            raise ScoutError(f"the clip has {found} frames instead of {expected}; did a file change? {names}")
+        expected, found = sum(b - a for _, a, b in parts), count_frames(tmp)
+        if found != expected:  # normal in a slightly uneven file, unless the file lost frames
+            _check_lengths([f for f in files if f[0] in {path for path, _, _ in parts}], found, expected)
         tmp.replace(out)
     finally:
         tmp.unlink(missing_ok=True)

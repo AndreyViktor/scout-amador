@@ -71,7 +71,7 @@ Runs with `scout attacks`, not with `scout run`.
 
 ### Attack clips
 
-`scout attacks <game>` runs `detect`, `ball` and `attacks`, looking at the ball `looks_per_second` times a second and without motion candidates. It has its own detection run, so it neither reuses nor replaces the one from `scout run`. Then it cuts the clips into `attacks/`. Only clips it made itself are ever replaced or removed. `attacks.csv` is rewritten every time, so keep notes elsewhere. A clip holds the frames from `start_s` up to, but not including, `end_s`, with their sound, also when it goes from one file of the game to the next. A file without sound is silent in it. If a file has fewer frames than when the game was added, the cut is an error and leaves no clip.
+`scout attacks <game>` runs `detect`, `ball` and `attacks`, looking at the ball `looks_per_second` times a second and without motion candidates. It has its own detection run, so it neither reuses nor replaces the one from `scout run`. Then it cuts the clips into `attacks/`. Only clips it made itself are ever replaced or removed. `attacks.csv` is rewritten every time, so keep notes elsewhere. A clip holds the frames from `start_s` up to, but not including, `end_s`, with their sound, also when it goes from one file of the game to the next. A file without sound is silent in it. If a file has fewer frames than when the game was added, the cut is an error and leaves no clip. In a file with a slightly uneven frame rate, a clip can have a few frames more or less.
 
 `scout mark-goals <game>` opens a page, on this computer only, to click the corners of each goal mouth. `--at` picks the second to show.
 
