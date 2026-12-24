@@ -1,0 +1,32 @@
+{
+  "version": "0.3.0",
+  "task": "T115",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "tests/test_export.py::test_export_writes_a_coco_folder_where_a_reader_finds_each_ball",
+    "cause": "AssertionError: Usage: root [OPTIONS] COMMAND [ARGS]... Error: No such command 'export'."
+  },
+  "tests": [
+    {
+      "path": "tests/test_export.py",
+      "symbols": ["test_export_writes_a_coco_folder_where_a_reader_finds_each_ball"],
+      "criteria": ["C1"]
+    }
+  ],
+  "fixtures": [
+    {
+      "path": "tests/test_export.py",
+      "symbols": ["_clip"]
+    }
+  ],
+  "limitations": [
+    "Only C1 has a test. C2 to C6 have none yet: the developer writes them in tests/test_export.py from the plan's verification lines, each one RED first where the behaviour is missing",
+    "The synthetic clip has 12 visible reviewed labels only. Hidden, out, draft and unknown rows, and visible balls without a position, are not covered",
+    "No check of the box size (C3), of the refused cases and of the earlier export (C5), or of the replacement (C6)",
+    "The test writes no files in data/: SCOUT_DATA points at tmp_path",
+    "The test reads the folder with supervision 0.34 (DetectionDataset.from_coco). It does not prove the layout that RF-DETR reads, which T301 checks",
+    "The RED was run in the sandbox. The test needs no ffmpeg and no local port, so the sandbox does not change its result",
+    "Frames are written as ready JPEGs, so extract_missing_frames does nothing and no video is read"
+  ]
+}

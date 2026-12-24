@@ -16,6 +16,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** lint, format, test. No session writes in `data/`.
 
-**State:** planned. Next is the failing test.
+**State:** RED written. `tests/test_export.py` has the test for C1, and it fails with `No such command 'export'`. Next is the developer's command, `labels/export.py` and the setting.
 
 **Blockers:** none.
