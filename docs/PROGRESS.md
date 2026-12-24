@@ -15,6 +15,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, task-evidence, progress, lint, format, test. No session writes in `data/`.
 
-**State:** planned. Next are the failing tests.
+**State:** RED written for C1: `test_motion_blobs_do_not_push_out_the_detectors_candidates` fails on the shared cap (`AssertionError: assert [] == [300, 400]`). Next: the developer, from step 2.
 
 **Blockers:** none. In a trial for this plan, motion put the ball among the candidates far more often, but the tracker found only a little more and was wrong more often. The evidence has to say which it is.

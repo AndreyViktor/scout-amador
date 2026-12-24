@@ -1,0 +1,32 @@
+{
+  "version": "0.3.0",
+  "task": "T205",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "tests/test_ball_tracking.py::test_motion_blobs_do_not_push_out_the_detectors_candidates",
+    "cause": "AssertionError: assert [] == [300, 400]"
+  },
+  "tests": [
+    {
+      "path": "tests/test_ball_tracking.py",
+      "symbols": ["test_motion_blobs_do_not_push_out_the_detectors_candidates"],
+      "criteria": ["C1"]
+    }
+  ],
+  "fixtures": [
+    {"path": "tests/test_ball_tracking.py", "symbols": ["candidates", "run"]}
+  ],
+  "limitations": [
+    "Covers only the shared cap of C1 with two sources and max_candidates 2. Not covered yet: min_score applied to the detector alone, a blob below min_score, and blobs on one spot in many frames not dropping a detector candidate (C1, the other cases of the verification)",
+    "Nothing for C2 to C6 yet: path worth of motion_worth, the version of the ball stage, the benchmark's sources and caps, and the evidence",
+    "The RED is the planned behaviour, not a regression: the test fails on the current code because the cap is shared by source",
+    "The other test modules were not run in full by this session; the test file was run, and it has one failure, the new test"
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_ball_tracking.py",
+      "reason": "adds the RED case of C1 for the per-source cap; no existing test was changed or removed"
+    }
+  ]
+}

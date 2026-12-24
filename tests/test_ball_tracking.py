@@ -50,6 +50,20 @@ def test_the_cap_keeps_the_strongest():
     assert run(df, max_candidates=2)["x"].to_list() == [200, 150]
 
 
+def test_motion_blobs_do_not_push_out_the_detectors_candidates():
+    # Each source has its own cap, so three brighter blobs leave the two detector candidates in place.
+    df = candidates(
+        (0, 10, 500, 0.9, "motion"),
+        (0, 60, 500, 0.8, "motion"),
+        (0, 110, 500, 0.7, "motion"),
+        (0, 300, 500, 0.12, "detector"),
+        (0, 400, 500, 0.11, "detector"),
+    )
+    kept = run(df, sources=["detector", "motion"], max_candidates=2)
+    assert sorted(kept.filter(pl.col("source") == "detector")["x"].to_list()) == [300, 400]
+    assert sorted(kept.filter(pl.col("source") == "motion")["x"].to_list()) == [10, 60]
+
+
 def test_no_candidates_at_all():
     assert run(candidates()).is_empty()
 
