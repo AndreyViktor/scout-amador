@@ -16,6 +16,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** lint, format, test. No session runs the real `claude` on a clip: that uses the user's subscription, and is T112.
 
-**State:** planned. Next is the failing test.
+**State:** RED. `tests/test_draft.py` fails for C3 with `No such command 'draft'`. Next is the `draft` command, `labels/drafting.py` and `pipeline/draft.py`; C1, C2 and C4 to C7 have no test yet.
 
 **Blockers:** none.

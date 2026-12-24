@@ -1,0 +1,30 @@
+{
+  "version": "0.3.0",
+  "task": "T111",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "tests/test_draft.py::test_a_good_draft_is_saved_as_a_draft_of_the_clip",
+    "cause": "AssertionError: Usage: root [OPTIONS] COMMAND [ARGS]..."
+  },
+  "tests": [
+    {
+      "path": "tests/test_draft.py",
+      "symbols": ["test_a_good_draft_is_saved_as_a_draft_of_the_clip"],
+      "criteria": ["C3"]
+    }
+  ],
+  "fixtures": [
+    {
+      "path": "tests/test_draft.py",
+      "symbols": ["fake_claude", "clip", "FAKE_CLAUDE", "GOOD"]
+    }
+  ],
+  "limitations": [
+    "RED only shows that `draft` is not a command yet. It does not test C1, C2, C4, C5, C6 or C7",
+    "The fake `claude` only copies draft.csv and prints a reply. It does not record its arguments, folder, standard input or environment, so C1 and C2 have no check yet",
+    "The fake's reply is the shape the plan assumes: is_error false in one JSON object. The real reply on a usage limit has not been seen",
+    "The clip's frames are 4 empty files named 0.jpg to 3.jpg. Nothing opens them, so the test does not prove the frames are copied or what a real JPEG looks like",
+    "No real `claude` was run and no footage was used"
+  ]
+}
