@@ -1,0 +1,212 @@
+{
+  "version": "0.3.0",
+  "task": "T101",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "`scout games add <game> <file> <file>...` adds one game whose files are kept in the order given. With one file it does what it does today.",
+      "verification": "tests/test_several_files.py, with typer's CliRunner: two files in, then game.json lists them in that order, each with its own frame count and fingerprint, and the game's frames are the sum. With --copy, each file gets its own name in the workspace. Fails today because the command takes one file."
+    },
+    {
+      "id": "C2",
+      "criterion": "Detection reads the files as one timeline: a video cut in two gives the same tables as the whole one.",
+      "verification": "tests/test_several_files.py: the test video whole and cut at frame 13, with a fake detector. Every table of DEFAULT_STAGES is equal, with detect.every at 1 and at 3, with motion on. Chunks of 10 frames, so one chunk and the motion window both cross the cut."
+    },
+    {
+      "id": "C3",
+      "criterion": "`scout mark-goals` shows the right frame for a second that falls in a later file.",
+      "verification": "tests/test_several_files.py: open_goals at 1.5 s (frame 15, the third of the second file) gives the same jpeg on both games. No server is needed."
+    },
+    {
+      "id": "C4",
+      "criterion": "The overlay reads the files as one timeline, also when it starts in a later file or crosses from one to the next.",
+      "verification": "tests/test_several_files.py: render_overlay on both games, with H264Writer in pipeline.overlay replaced by one that keeps the images, over the whole video, over 1.0 to 1.6 s and over 1.5 to 2.0 s. The images are equal and as many as expected."
+    },
+    {
+      "id": "C5",
+      "criterion": "Files that can't be one timeline are refused with a ScoutError that names the file: another size or frame rate, an uneven rate, or the same file twice. A file that turns out to be missing or shorter than recorded is an error too, never a shift in the frame numbers.",
+      "verification": "tests/test_several_files.py: each bad set is refused and leaves no game folder. Reading with a missing second file names it. Reading with a first file that has fewer frames than recorded raises, and yields no frame of the second file."
+    },
+    {
+      "id": "C6",
+      "criterion": "Clips and label frames, which are T102, still refuse a game in several files, with a clear message and before any detection.",
+      "verification": "tests/test_several_files.py: find_attacks, with goals set, and open_session raise ScoutError on the two-file game, and the fake detector saw no frame."
+    },
+    {
+      "id": "C7",
+      "criterion": "On real H.264 footage and the real detector, a video cut in two gives the same tables as the whole one.",
+      "verification": "docs/evidence/T101.md: `scout run` on the first 312 frames of tabela, whole and cut at frame 158, in a temporary SCOUT_DATA. All tables equal, with the commands written down so the reviewer can repeat them."
+    }
+  ],
+  "steps": [
+    "video/reader.py: read_frames takes `Path | Sequence[tuple[Path, int]]`. A Path works as today. A list holds (path, frame count) in order: skip files that end before start, seek inside the first one needed, carry on into the next, and yield game frame numbers. `every` divides the game's number, not the file's. A file that ends before its recorded count raises ScoutError with its path.",
+    "storage/workspace.py: add `videos() -> list[tuple[Path, int]]`, which checks that every file exists and names a missing one. Keep `video()` for clips and label frames, on top of the same check. For several files it still raises, now saying that clips and label frames from several files come with T102.",
+    "pipeline/detect.py: run_detect uses videos(). windows and detect_chunk only pass the value to read_frames, so just their type changes. The message about missing frames must stay readable when there are several files.",
+    "pipeline/goals.py and pipeline/overlay.py: use videos(). Their times already come from the game's frame number.",
+    "pipeline/register.py: `register` takes one Path or a list of them. Probe and check them all before creating or copying anything. Compare width, height and fps with the first file, and fingerprints for a repeated file. With copy, one file is still `source.<ext>`, and several are `source-1.<ext>`, `source-2.<ext>` and so on.",
+    "cli/main.py: games_add takes one or more videos and passes the list.",
+    "pipeline/attacks.py: find_attacks refuses a game in several files next to its check for marked goals, by the number of files in game.json and not by opening the video.",
+    "Run C7, write docs/evidence/T101.md, and update the docs in `files`."
+  ],
+  "files": [
+    {
+      "path": "tests/test_several_files.py",
+      "symbols": [],
+      "reason": "RED and coverage of C1 to C6",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/video/reader.py",
+      "symbols": ["read_frames"],
+      "reason": "Read a list of files as one timeline"
+    },
+    {
+      "path": "src/scout_amador/storage/workspace.py",
+      "symbols": ["Workspace.video", "GameInfo"],
+      "reason": "Add videos(). Today video() refuses a game in several files. GameInfo already has the list and the total, so game.json keeps its format"
+    },
+    {
+      "path": "src/scout_amador/pipeline/register.py",
+      "symbols": ["register"],
+      "reason": "Add several files and refuse ones that don't belong together"
+    },
+    {
+      "path": "src/scout_amador/pipeline/detect.py",
+      "symbols": ["run_detect", "windows", "detect_chunk"],
+      "reason": "Read through videos()"
+    },
+    {
+      "path": "src/scout_amador/pipeline/goals.py",
+      "symbols": ["open_goals"],
+      "reason": "Read through videos()"
+    },
+    {
+      "path": "src/scout_amador/pipeline/overlay.py",
+      "symbols": ["render_overlay"],
+      "reason": "Read through videos()"
+    },
+    {
+      "path": "src/scout_amador/pipeline/attacks.py",
+      "symbols": ["find_attacks"],
+      "reason": "Refuse before detection until T102 can cut the clips"
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": ["games_add"],
+      "reason": "Take one or more videos"
+    },
+    {
+      "path": "docs/evidence/T101.md",
+      "symbols": [],
+      "reason": "Proof of C7, and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/data-model.md",
+      "symbols": [],
+      "reason": "Workspace: names of several copied files. Conventions: frames and time_s count over the whole game"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "detect: reads the source files, and its limit of one file per game goes. scout attacks: refuses several files until T102"
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "Modules table: the pipeline row lists games split over several files as still to come. The caching key says 'the video's fingerprint'"
+    },
+    {
+      "path": "docs/decisions/009-storage.md",
+      "symbols": [],
+      "reason": "The neutral consequence says the engine reads a single file per game until M1"
+    },
+    {
+      "path": "docs/plans/attack-clips.md",
+      "symbols": [],
+      "reason": "The risk about GoPro splitting recordings: such a game can be added and detected, and its clips wait for T102"
+    },
+    {
+      "path": "README.md",
+      "symbols": [],
+      "reason": "How to add a game in several files, and that the order given is the playing order"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "The known gap 'A game must be one local file' shrinks to clips and label frames (T102) and OneDrive (T105)"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T101 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "Result of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/pipeline/runner.py: stage_key already hashes the fingerprints of all files in order, so the cache needs no change",
+    "src/scout_amador/pipeline/detect.py: run_detect already cuts chunks over info.frames, the sum of all files",
+    "src/scout_amador/pipeline/attacks.py: find_attacks refuses unmarked goals before an hour of detection. The refusal of several files goes next to it",
+    "tests/test_detect.py: FakeDetector, SETTINGS, the game fixture and tables() show how to run the pipeline on the test video",
+    "tests/conftest.py: the video fixture has 25 frames at 10 fps, and frame n has brightness n * 10 in the corner, so an image tells its own number"
+  ],
+  "constraints": [
+    "storage/ and video/ import core only, so the list passed between them is plain (path, frame count) pairs. tests/test_architecture.py checks it",
+    "Existing calls with one Path keep working: windows and read_frames in tests/test_detect.py and tests/test_attacks.py, register in three test files and in scripts/import_lab.py. No existing test needs to change",
+    "Read data/ but never write there. For C7, set SCOUT_DATA to a folder in $TMPDIR and cut the footage there. No frame of it goes into git",
+    "Import code that doesn't exist yet inside the test function, as AGENTS.md asks",
+    "Measured numbers go in docs/evidence/ only",
+    "No new package"
+  ],
+  "dependencies": [],
+  "decisions": [
+    "The order of the files is the order given on the command line. Sorting by name would be a guess, and GoPro names don't sort by time when a folder holds several recordings",
+    "The files follow each other with no gap. Time that wasn't recorded between two files isn't represented. ADR-009 already says one continuous timeline, so no new ADR",
+    "The frame rate must be equal to the first file's, not just close: the whole timeline has one fps",
+    "A short file is an error and not a gap. Frame numbers after it would be wrong, and nobody would notice",
+    "The detect stage keeps its version: its output for a game in one file doesn't change, and a game in several files could never run before",
+    "find_attacks refuses now, because without that the user would wait for the detection of a whole game and then get no clips. T102 removes the refusal",
+    "Two games already added as separate parts, such as 2026-11-11-part1 and part2, stay as they are. The user can add them again as one game"
+  ],
+  "test_strategy": [
+    "Cut the test video without re-encoding, so the images are identical: ffmpeg -i dot.avi -c copy -f segment -segment_frames 13 -reset_timestamps 1 dot%d.avi. Checked in the sandbox: 13 and 12 frames",
+    "Without -reset_timestamps 1, the second file claims 25 frames and has 12. That makes a ready example of a file shorter than recorded",
+    "Frame 13 is a good place to cut: it is inside a chunk of 10 and isn't a multiple of 3, so counting from the start of each file gives other tables",
+    "Suggested RED: add the two files with the command through CliRunner and check that it worked, then run the pipeline and compare the tables. It fails because `games add` refuses the second file",
+    "CliRunner calls app and not main, so a ScoutError is in result.exception. Set SCOUT_DATA to a folder in tmp_path",
+    "In the sandbox the Mac's encoder and local ports fail, so replace H264Writer in C4 and use open_goals without its server in C3",
+    "For C7 the real detector runs in the sandbox: 20 frames took about 20 s, mostly loading. tabela has keyframes at frames 0, 158 and 312, so cutting there with -c copy loses nothing"
+  ],
+  "edge_cases": [
+    "A range that starts exactly on the first frame of a later file, and one that ends exactly on the last frame of a file",
+    "A file shorter than a chunk or than the motion lag, so that one range covers three files",
+    "every: 3 when the later file starts on a frame that 3 doesn't divide",
+    "The motion window at the cut: only the first and last frames of the game lack motion candidates, not those of each file",
+    "--at past the end of the game: still refused with the length of the whole game",
+    "The same files in another order: another game to the cache, because the fingerprints are hashed in order",
+    "Files with different extensions, copied in: each keeps its own"
+  ],
+  "invariants": [
+    "The cache keys and tables of games in one file stay the same, so nothing in data/ runs again",
+    "game.json files already written stay valid",
+    "A refused set of files leaves nothing in the data folder",
+    "Frame numbers and time_s in every table count from the start of the game",
+    "Only detect reads the full video"
+  ],
+  "out_of_scope": [
+    "Clips, label frames and sound from several files (T102)",
+    "Finding a recording's other files, sorting them, or joining games already added",
+    "Checking that the camera didn't move between two files",
+    "Storage outside this Mac (T105)"
+  ],
+  "risks": [
+    "Seeking by frame number in H.264 must land on the exact frame in every file. Checked for this plan: tabela cut into 10 files with -c copy decodes to the same 1476 images as the whole, and the last 40 frames of the three GoPro files in data/ can be read up to the recorded count. Not checked: a seek to the middle of a long GoPro file against decoding from its start",
+    "At the initial commit, 4 tests fail and 12 have errors in the sandbox because of the video encoder and local ports. Compare with that, and leave them alone",
+    "The prompt cites docs/ENGINEERING-STANDARDS.md of the project, which doesn't exist here. CLAUDE.md and AGENTS.md hold the local rules"
+  ]
+}
