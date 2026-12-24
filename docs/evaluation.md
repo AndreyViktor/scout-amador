@@ -51,6 +51,26 @@ Report every ball result by zone, never only as an average. In a labelled clip, 
 
 The targets are in [the plan](plans/attack-clips.md#how-we-judge-it).
 
+## Possession
+
+`scout score-possession` compares the `possessions` table of a clip's last run with [labels written by a person](data-model.md#labels). It counts frames and shows them as seconds, in total and for each team and each player.
+
+| Term | Definition |
+|---|---|
+| **Labelled** | Time when the labels say that someone has the ball |
+| **Reported** | Time when the engine says that someone has it |
+| **Right** | Time when both say the same team, or the same player |
+| **Recall** | Right ÷ labelled |
+| **Precision** | Right ÷ reported |
+
+- **Nobody has the ball** where there is no label, so a possession reported there is wrong.
+- **Not judged:** time labelled `unsure` is left out. Time with a team but no player is left out of the score by player only.
+- **Team and player are scored apart.** A possession with an uncertain team isn't reported by team, which lowers recall and not precision. By player it still counts.
+- **By player** needs a list that says who each tracklet of that run is. Without it, only teams are scored.
+- **No value:** a ratio with nothing to divide by is shown as `-`, not as 0.
+- **Edges count.** Nobody marks the start and end of a possession to the frame, and there is no tolerance. Possessions are often about a second long, so small differences lower the score even when the engine is right.
+- **It covers the whole clip,** not each zone.
+
 ## Benchmark procedure
 
 ```bash
@@ -67,7 +87,7 @@ uv run scout bench clip01 --model rfdetr-small@1280
 
 ## Players, events and review
 
-Not measured yet. Definitions to use:
+Not measured yet, except [possession](#possession), which has a command but no labelled game. Definitions to use:
 - **Linking:** tracklets per person and wrong joins, on tabela and longer_video. The user plays in these games and is the judge of who is who.
 - **Identity:** IDF1 or HOTA, and ID switches per minute.
 - **Events:** precision and recall for the event, and separately for its author.

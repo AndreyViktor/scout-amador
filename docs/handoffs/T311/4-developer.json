@@ -1,0 +1,80 @@
+{
+  "version": "0.3.0",
+  "task": "T311",
+  "role": "developer",
+  "summary": "scout score-possession scores the possessions of the last run by team and, with a list of who each tracklet is, by player. The format of both files is set in data-model.md, and the hand example gets the hand-worked numbers. No real game was scored: none has possession labels.",
+  "evidence": [
+    "docs/evidence/T311.md"
+  ],
+  "decisions": [
+    "Scoring rules, file formats and refusals are the plan's",
+    "Times accept only plain digits with an optional decimal point, so nan, inf, 1e3 and negatives are refused by one check",
+    "Player names are compared and shown in lower case. Team names are shown as in the run's settings",
+    "score_game checks the list of players against the run. score_possession expects a name for every tracklet with a possession",
+    "The smoke run on clip01 uses labels copied from the engine's own table, so its 100% checks only the plumbing"
+  ],
+  "deviations": [],
+  "components": [
+    {
+      "path": "src/scout_amador/evaluation/listing.py",
+      "symbols": [
+        "read_rows"
+      ]
+    },
+    {
+      "path": "src/scout_amador/evaluation/possession.py",
+      "symbols": [
+        "read_possession",
+        "read_players",
+        "score_possession"
+      ]
+    },
+    {
+      "path": "src/scout_amador/evaluation/attacks.py",
+      "symbols": [
+        "read_known"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/possession_score.py",
+      "symbols": [
+        "score_game"
+      ]
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "score_possession"
+      ]
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_possession_score.py",
+      "symbols": [
+        "test_possession_is_scored_by_player_on_the_hand_example",
+        "test_a_right_player_with_an_uncertain_team_counts_by_player_only",
+        "test_unsure_time_is_out_of_both_scores",
+        "test_a_label_without_a_player_is_out_of_the_score_by_player_only",
+        "test_a_possession_where_nobody_has_the_ball_is_wrong",
+        "test_a_run_without_possessions_has_no_precision",
+        "test_the_frame_where_two_rows_touch_belongs_to_the_second",
+        "test_the_labels_take_columns_in_any_order_and_ignore_the_rest",
+        "test_the_list_of_players_takes_several_tracklets_of_one_player",
+        "test_a_bad_label_is_refused_by_line",
+        "test_a_bad_player_is_refused_by_line",
+        "test_an_unusable_file_is_refused",
+        "test_the_command_prints_both_scores_and_writes_nothing",
+        "test_the_command_without_players_says_so_and_shows_a_dash_for_no_ratio",
+        "test_a_list_of_players_that_does_not_fit_the_run_is_refused",
+        "test_a_game_without_a_run_is_refused"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_possession_score.py",
+      "reason": "Adds the cases for C2 to C6, with the imports and fixtures they need. The tester's test and its example are unchanged"
+    }
+  ]
+}

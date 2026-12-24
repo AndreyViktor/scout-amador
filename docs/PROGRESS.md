@@ -16,6 +16,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, lint, format, test. No session writes in `data/`.
 
-**State:** planned. Next is the failing test.
+**State:** built, with tests and [evidence](evidence/T311.md). Next is the review.
 
 **Blockers:** none. For T313, the score by player will also need the user to say who is who in that run.

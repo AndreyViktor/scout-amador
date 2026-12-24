@@ -36,6 +36,10 @@
 - The offline path search exists as a function, `best_path`. On clip01 it beats the baseline, except in the air: [check](evidence/T203.md). The `ball` stage doesn't use it yet.
 - The rule that links broken tracks exists as a function, `link_tracklets`: [a rough check](evidence/T210.md). No stage uses it yet.
 
+## Done for the final score (M3)
+
+- `scout score-possession` scores who had the ball, by team and by player, against labels a person writes: [check](evidence/T311.md). No game has possession labels yet: that is T312.
+
 ## Next step
 
 - **The user:** T004, deciding from [T003's numbers](evidence/T003.md): good enough, change the rule, or start on the ball tracker.

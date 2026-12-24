@@ -1,11 +1,9 @@
 """Score attack clips against a list of a game's goals and shots, written down by a person."""
 
-import csv
 import re
-from collections.abc import Iterator
 from pathlib import Path
 
-from scout_amador.core.errors import ScoutError
+from .listing import read_rows
 
 #: As in the clip labels, a shot is one that wasn't a goal.
 TYPES = ("goal", "shot")
@@ -14,32 +12,7 @@ _TIME = re.compile(r"(?:([0-9]+):(?=[0-9]{2}:))?([0-9]+):([0-5][0-9])")
 
 def read_known(path: Path, length_s: float) -> list[dict]:
     """The list's rows, with `time` as written, `time_s` and `type`. Stops at the first bad line."""
-    rows = []
-    try:
-        with open(path, newline="", encoding="utf-8-sig") as f:
-            header = next(_cells(path, 1, f.readline()), [])
-            if not {"time", "type"} <= set(header):
-                raise ScoutError(f"{path} needs the columns time and type, separated by commas")
-            for number, line in enumerate(f, 2):
-                for cells in _cells(path, number, line):
-                    try:
-                        rows.append(_known(dict(zip(header, cells, strict=False)), length_s))
-                    except ValueError as e:
-                        raise ScoutError(f"{path}, line {number}: {e}") from None
-    except (OSError, UnicodeDecodeError) as e:
-        raise ScoutError(f"cannot read the list {path}: {e}") from e
-    if not rows:
-        raise ScoutError(f"{path} has no goals or shots")
-    return rows
-
-
-def _cells(path: Path, number: int, line: str) -> Iterator[list[str]]:
-    """One line's cells, or nothing if it is blank. Alone, so an open quote can't take in the goals below."""
-    try:
-        yield from filter(None, csv.reader([line], strict=True))
-    except csv.Error as e:
-        problem = "a quote must close on its own line, right before a comma or the end"
-        raise ScoutError(f"{path}, line {number}: {problem} ({e})") from e
+    return read_rows(path, ("time", "type"), lambda row: _known(row, length_s), "goals or shots")
 
 
 def _known(row: dict, length_s: float) -> dict:

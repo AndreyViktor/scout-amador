@@ -37,7 +37,8 @@ data/games/<id>/
   corrections.jsonl    append-only log of what people changed
   frames/<n>.jpg       every frame of a labelled clip
   labels/              ball.parquet, meta.json, drafts/<name>.parquet; from scout draft also <name>.csv and <name>.json,
-                       what Claude wrote and replied, kept even if the draft was refused
+                       what Claude wrote and replied, kept even if the draft was refused.
+                       A good place for possession.csv and players.csv, which a person writes: see Labels
   benchmark/           results.json, candidates_<model>.parquet
   export/coco/         copies of the reviewed frames, <id>-<n>.jpg, and _annotations.coco.json, from scout export;
                        replaced whole each time
@@ -142,6 +143,42 @@ time,type,note
 | `type` | `goal`, or `shot` for a shot that wasn't a goal. Capitals and spaces around it don't matter |
 
 Other columns are ignored, and so are blank lines, but not an empty row of commas (`,,`). Each goal or shot stays on one line: a quote has to close on the line where it opens, so a note can't have a line break. The first bad line is refused by its number, and then nothing is scored.
+
+**Possession labels**, for `scout score-possession`: a CSV that a person writes, in any folder. `labels/possession.csv` in the clip's folder is a good place.
+
+```
+start_s,end_s,team,player
+1.0,3.0,red,ana
+3.0,4.0,red,bia
+5.0,10.0,blue,
+11.0,12.0,unsure,
+```
+
+| Column | Meaning |
+|---|---|
+| `start_s`, `end_s` | When the player has the ball, in seconds of the video, with a point for decimals. The end isn't included, so a row can start where the one above ends. It can't start before that, or end after the video |
+| `team` | A name from `teams.names` in the last run, or `unsure` when it can't be judged who has the ball |
+| `player` | The player's name, always written the same way. Empty if it isn't known. Never a tracklet number: those change from run to run |
+
+**Label the whole clip.** Time without a row means that nobody has the ball.
+
+**A list of players**, for `--players` of the same command: a CSV that says who each tracklet is. `labels/players.csv` is a good place.
+
+```
+tracklet,player
+1,ana
+2,bia
+4,ana
+```
+
+| Column | Meaning |
+|---|---|
+| `tracklet` | The number, without `#`, once each. Every tracklet in `possessions` must be here; the others may be |
+| `player` | The name, as in the labels. A player can have several tracklets. For someone who isn't in the labels, such as a referee, use any other name |
+
+**The list is for one run.** When players are tracked again, the numbers can mean other people. The command only notices if a number is missing or doesn't exist, so write the list again.
+
+In both files, capitals in teams and players don't matter, nor do spaces around a value. Extra columns, blank lines, quotes and bad lines work as in the list of goals and shots.
 
 ## Manifest
 

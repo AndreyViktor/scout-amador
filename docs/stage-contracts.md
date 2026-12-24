@@ -79,6 +79,10 @@ Runs with `scout attacks`, not with `scout run`.
 
 `scout score-attacks <game> <list.csv>` says which goals and shots on [a list](data-model.md#labels) have a clip, which are only near one, and how much is left to watch: [definitions](evaluation.md#attack-clips). It reads `attacks.csv` and the list, detects nothing and writes nothing. **Setting:** `scoring.near_s`, which no stage reads.
 
+### Possession score
+
+`scout score-possession <game> <labels.csv> [--players <players.csv>]` says how much of the time the last `scout run` was right about who had the ball: [definitions](evaluation.md#possession). It reads `possessions`, `tracklet_teams`, the team names that run used, and [the two files](data-model.md#labels). It runs no stage and writes nothing. If settings changed since the last run, it still scores that run. A file with a mistake is refused, and then nothing is scored.
+
 ### Drafting
 
 `scout draft <clip>...` lets Claude draft the ball labels of one or more clips, on the user's subscription ([ADR-015](decisions/015-opus-drafts.md)). Full games are refused. **Settings:** `draft`, which no stage reads. They come from the defaults and `--config`, not from a game's own `config.yaml`. `--name` changes the name the drafts are saved under.

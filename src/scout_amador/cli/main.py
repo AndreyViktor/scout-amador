@@ -169,6 +169,42 @@ def score_attacks(
     typer.echo(f"{r['clips']} clips: {_to_watch(r['watch_s'], r['length_s'])}")
 
 
+@app.command("score-possession")
+def score_possession(
+    game: GameId,
+    labels: Annotated[
+        Path, typer.Argument(metavar="LABELS", help="CSV with the columns start_s, end_s, team and player.")
+    ],
+    players: Annotated[
+        Path | None,
+        typer.Option(help="CSV with the columns tracklet and player: who is who in the last run."),
+    ] = None,
+) -> None:
+    """Score who had the ball in the last run, by team and by player."""
+    from scout_amador.pipeline.possession_score import score_game
+
+    ws, _ = _open(game)
+    r = score_game(ws, labels, players)
+    _echo_possession("team", r["teams"])
+    if r["players"] is None:
+        typer.echo("by player: not scored; say who each tracklet is with --players")
+    else:
+        _echo_possession("player", r["players"])
+
+
+def _echo_possession(what: str, score: dict) -> None:
+    def line(s: dict) -> str:
+        recall, precision = ("-" if s[k] is None else f"{s[k]:.1%}" for k in ("recall", "precision"))
+        return (
+            f"labelled {s['labelled_s']:.1f} s, reported {s['reported_s']:.1f} s, "
+            f"right {s['right_s']:.1f} s, recall {recall}, precision {precision}"
+        )
+
+    typer.echo(f"by {what}: {line(score)}")
+    for row in score["each"]:
+        typer.echo(f"  {row['name']:<12} {line(row)}")
+
+
 @app.command("review-clips")
 def review_clips(
     game: GameId,
