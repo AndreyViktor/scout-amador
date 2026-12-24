@@ -47,7 +47,7 @@ The last two steps of [the plan](plans/attack-clips.md#steps).
 | T114 | BLOCKED | T110, T112 | [AGUARDA_HUMANO] Draft and review the holdout clips | Every frame is reviewed, and [the zones](evaluation.md#zones) are named |
 | T115 | DONE | – | `scout export` to COCO, for box detectors. Labels hold the ball's centre but not its size, so settle which box to write | clip01 exports, and a COCO reader finds the ball where the labels say. [Evidências](evidence/T115.md) |
 | T116 | DONE | T115 | `scout export` to WASB's format | WASB's own reader finds the ball where the labels say. [Evidências](evidence/T116.md) |
-| T117 | IN_PROGRESS | – | A speed test for an L4 that takes about 5 minutes: half precision, batching, TensorRT, and whether the GPU waits for frames | It runs on the Mac with what the Mac supports, and writes one table of results. [Evidências](evidence/T117.md) |
+| T117 | DONE | – | A speed test for an L4 that takes about 5 minutes: half precision, batching, TensorRT, and whether the GPU waits for frames | It runs on the Mac with what the Mac supports, and writes one table of results. [Evidências](evidence/T117.md) |
 | T118 | BLOCKED | T117 | [AGUARDA_HUMANO] Rent an L4, on Colab or serverless, and run the test and `make check` on it | Evidence has the measured speed and cost, in place of [the estimate](evidence/2026-12-gpu-costs.md), and says whether the tests pass on Linux |
 
 ## M2 Tracking without training

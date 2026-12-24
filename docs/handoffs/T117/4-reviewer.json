@@ -1,0 +1,81 @@
+{
+  "version": "0.3.0",
+  "task": "T117",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "The command does what the row asks. I ran it on a temporary copy of tabela with the real model (CPU, 3 s per row, batches 1 and 2): seven rows, the right notes, and a sentence that agrees with the table. In a scratch copy I broke the code in 18 ways, one at a time: 12 make a test fail, 6 don't (R1). I read the installed rfdetr 1.13.2: a list runs as one batch, predict has no autocast of its own, the export arguments exist, the loader reads the engine file whole and needs no pycuda, and the four packages checked are the ones an FP16 build uses. No GPU run was seen in this session (R2). The full suite in the sandbox gave the evidence's counts in the last two runs. An earlier run had 5 failed and 5 skipped: test_clip01_exports_with_every_ball_where_its_label_is failed too. I didn't find the cause. It passed afterwards, and this task doesn't touch the export. No excess code found.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_speed.py: test_speed_writes_one_row_per_measurement fixes the exact set of rows through the command, and test_a_crash_keeps_the_rows_measured_before_it the saving after each row. Not saving fails both. The run in docs/evidence/T117.md, which I repeated with shorter settings."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_speed.py: the adapter tests for batch, autocast, CPU refusal and memory, and test_what_the_machine_cannot_do_is_a_note_and_the_rest_goes_on. Dropping the input size, the 0.01 floor, autocast or the half flag each fails a test. My run gave times for batches of 1 and 2 with the real model. The real model in half precision on a GPU has a test, which skips in the sandbox: see R2."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "tests/test_speed.py: test_tensorrt_builds_and_runs_an_engine_of_the_engine_size, test_tensorrt_says_which_of_the_two_is_missing, and the largest batch in test_speed_writes_one_row_per_measurement. Asking for fp16=False or the smallest batch fails them. The build is simulated, as the plan says. The real one is T118."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "tests/test_speed.py: test_the_wait_is_the_time_outside_the_detector, with a slow reader and with a slow detector. Swapping the two times fails both cases. The printed share agrees with the table in the evidence (15.2 of 672.8 ms, 2%) and in my run (16.6 of 642.8 ms, 3%). No test covers that sentence: R1."
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "tests/test_speed.py: test_each_measurement_stops_after_the_batch_that_crosses_the_limit and test_a_limit_shorter_than_one_batch_still_measures_one. Ignoring the limit in the engine row, or counting set-up as measuring, fails them. The three wrong settings are in tests/test_config.py. docs/evidence/T117.md has the sum, nine rows of 20 s, and names TensorRT's build time as unknown."
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "docs/evidence/T117.md: the table of a real run on tabela, with the device in it. I repeated it on a new copy, with the same rows for the same batches and similar times. Both runs are on the CPU, which the plan accepts. The table for the Mac's GPU is still to be made: R2."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "note",
+      "category": "missing_coverage",
+      "origin": "implementation",
+      "criterion": "C4",
+      "file": "tests/test_speed.py",
+      "problem": "Six wrong versions pass every test in test_speed.py and test_config.py: the printed share inverted, a fixed device name, the decode time ten times too long, the game's crop_top not passed to the detector, the images left as BGR, and the engine row without setup_s. The code is right today, from reading it and, for the share, the device, the decode time and setup_s, from the real run.",
+      "correction": "The next time these tests change, check the last sentence against the engine row, the arguments make_detector gets, and an upper bound for the decode time.",
+      "cause": {
+        "description": "The fakes ignore the arguments of make_detector and the content of the images, and only the presence of these values is checked.",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R2",
+      "severity": "note",
+      "category": "missing_coverage",
+      "origin": "infrastructure",
+      "criterion": "C2",
+      "file": "tests/test_speed.py",
+      "problem": "Nothing I can see shows half precision running on the Mac's GPU. The test with the real model skips without a GPU, and the gate's PASS doesn't say whether it ran or skipped. The whole command has not been run on that GPU either. The evidence states both limits.",
+      "correction": "Before renting the L4, the user runs `uv run scout speed tabela` on the Mac, as docs/evidence/T117.md says, and checks that the half precision rows have times.",
+      "cause": {
+        "description": "The sandbox hides the GPU from the sessions, and the Runner passes on only the result of a gate.",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_config.py",
+      "approved": true,
+      "reason": "Three wrong speed settings added to the list of refused ones. The other cases are unchanged."
+    },
+    {
+      "path": "tests/test_speed.py",
+      "approved": true,
+      "reason": "The range only adds lines: imports and new tests. The tester's test and its fake detector are unchanged."
+    }
+  ]
+}
