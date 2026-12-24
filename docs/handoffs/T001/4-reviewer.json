@@ -1,0 +1,62 @@
+{
+  "version": "0.3.0",
+  "task": "T001",
+  "role": "reviewer",
+  "verdict": "changes_requested",
+  "summary": "One defect blocks: a list with an unclosed quote is scored instead of refused, and the goals after the quote vanish without a word (R1). The rest holds. I ran go010934 again and got the output in docs/evidence/T001.md, and compared the clips with attacks.csv. In a temporary copy I broke the near limit, the choice of the nearest clip, the end-of-game check, the line number, the near count and the time to watch, one at a time: the tests caught each one. In the sandbox, the full suite gives 156 passed, 4 failed and 12 errors, none of them in this task's tests. Doesn't block: a spreadsheet's empty row (',,') is refused with its line, while data-model.md says blank lines are ignored. The refusal is clear, so a word in the docs is enough.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_attack_score.py::test_each_goal_and_shot_says_which_clip_has_it checks the clip on each line and both totals. The go010934 run shows the same layout."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_attack_score.py::test_what_is_left_to_watch checks count, minutes and share, and fails when the sum is broken. `scout attacks` builds the same text as before through _to_watch, read in the diff."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "tests/test_attack_score.py::test_the_list_takes_both_time_forms_and_ignores_the_rest. The format in docs/data-model.md matches read_known for the columns, both time forms and the types."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "test_a_time_gets_the_nearest_clip_within_reach, test_between_two_clips_the_nearest_wins_and_the_limit_is_exact and test_a_near_goal_is_counted_apart. They fail when the limit, the nearest clip or the near count is broken."
+    },
+    {
+      "criterion": "C5",
+      "status": "not_proven",
+      "evidence": "The listed cases are refused with their line, but a list with an unclosed quote is scored with exit code 0 and without the goals after it (R1). No test covers it."
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "docs/evidence/T001.md, run again in this review: 4 of 4 goals, in clips 3, 6, 11 and 15, with 23 clips and 15% to watch, as in docs/evidence/2026-12-attack-clips.md."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "medium",
+      "category": "implementation_defect",
+      "origin": "implementation",
+      "criterion": "C5",
+      "file": "src/scout_amador/evaluation/attacks.py",
+      "problem": "A note that opens a quote and never closes it swallows the lines below. On go010934, a list with the header time,type,note and the lines 5:57,goal,\"open quote / 8:17,goal, / 15:51,goal, prints one goal, 'goals: 1 of 1 have a clip', and exits with 0. The same happens if a later note has a quote of its own. The command exists to show missed goals, and here it hides goals from the list and still reports full coverage.",
+      "correction": "Refuse such a list with a ScoutError that names the file and the line where the broken row starts, and score nothing. Add tests for a quote that never closes and for one that meets a later quote. csv.DictReader(f, strict=True) detects both, and the current tests pass with it. Two things to mind: the csv.Error handler gives no line today, and reader.line_num is still at the previous row when the error is raised. Strict mode also refuses text after a closing quote, which is fine if the message names the line.",
+      "cause": {
+        "description": "csv.DictReader isn't strict by default: at the end of the file it accepts an open quoted field, with the remaining lines inside it, as one valid row.",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_attack_score.py",
+      "approved": true,
+      "reason": "In f76b96b..b0c2833 the developer only adds tests and one import of an existing module. The tester's test, fixture and constants are unchanged."
+    }
+  ]
+}
