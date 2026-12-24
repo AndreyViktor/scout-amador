@@ -1,0 +1,62 @@
+{
+  "version": "0.3.0",
+  "task": "T115",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved. I ran `scout export clip01` twice on a temporary copy and compared the JSON with the labels in a script of my own: 247 images, 247 boxes, centres equal to the labels, each image the same bytes as its frame, labels and frames unchanged. I broke the code in 11 ways in a scratch copy, among them the scale, the centre, the frame copied, each kind of row left out, the restore and the clean-up: a test failed each time. The size table in docs/evidence/T115.md repeats exactly. I drew the boxes on the same 12 frames, and what the evidence says about them holds, including the doubtful labels in 50 and 110. The full suite in the sandbox gives the result the evidence reports. One note doesn't block.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_export.py::test_export_writes_a_coco_folder_where_a_reader_finds_each_ball, read with supervision. It fails if the box starts at the label instead of being centred on it, or if another frame is copied. The class name is checked in _boxes, which the other tests use."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_export.py::test_clip01_exports_with_every_ball_where_its_label_is ran here and wasn't skipped. My own check of the command's output on a copy of clip01 agrees."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "The four box tests in tests/test_export.py: two heights, --config, refused sizes, and a label at 0,0. They fail without the scaling. docs/decisions/018-ball-box.md records the choice and is listed in docs/architecture.md."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "tests/test_export.py::test_only_what_a_person_settled_is_exported has a row of each kind and checks the counts in the output. It fails if drafts or unknown rows are exported, or if a hidden ball that kept a position gets a box."
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "tests/test_export.py::test_a_refused_export_leaves_the_earlier_one compares every file of the clip before and after, and checks the clip's name and `scout label` in the message. test_a_refused_first_export_writes_nothing covers a clip with no earlier export."
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "tests/test_export.py::test_exporting_again_replaces_the_earlier_export. It fails if the new files are merged into the old folder. It also compares the bytes of labels/ and frames/."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "note",
+      "category": "implementation_defect",
+      "origin": "implementation",
+      "criterion": null,
+      "file": "src/scout_amador/pipeline/export.py",
+      "problem": "If the computer stops between the two renames, only coco.old is left. The evidence says to export again, but that run finds no target, returns early in _replace and leaves coco.old there: a second full copy of the footage that nothing mentions. I reproduced it: the export after that one removes it. The new export itself is right.",
+      "correction": "Remove coco.old in _replace when there is no target too, after the new folder is in place.",
+      "cause": {
+        "description": "_replace returns before the clean-up of the old folder when the target doesn't exist",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_export.py",
+      "approved": true,
+      "reason": "6f54bc6..51cb0c2 only adds imports, helpers and tests for C2 to C6. The tester's test and its _clip fixture are unchanged."
+    }
+  ]
+}
