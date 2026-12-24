@@ -1,0 +1,215 @@
+{
+  "version": "0.3.0",
+  "task": "T111",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "`scout draft <clip>` runs `claude` with the arguments of the command that worked, in a temporary folder outside the repo and the data folder that holds only copies of the clip's frames, with the prompt on standard input and without the parent's CLAUDE* and ANTHROPIC_* variables.",
+      "verification": "tests/test_draft.py: the fake `claude` records its arguments, folder, file list, standard input and environment. The test compares them with the expected ones, with CLAUDE_X and ANTHROPIC_API_KEY set in the parent. The clip's id and the data folder appear in neither the arguments, the folder's path nor the prompt."
+    },
+    {
+      "id": "C2",
+      "criterion": "The prompt states the format of stage-contracts.md, 'Draft import', for this clip: the columns, one row per frame in order, the clip's frame count, fps and size, the allowed values of visibility and source, and when a position must be empty.",
+      "verification": "tests/test_draft.py: the recorded prompt has the header line made from importer.COLUMNS, every value of importer.VISIBILITIES and importer.SOURCES, and the frame count, fps, width and height of a clip with unusual numbers."
+    },
+    {
+      "id": "C3",
+      "criterion": "A good draft is imported through read_draft, saved as labels/drafts/<name>.parquet with status draft, and the command exits with 0.",
+      "verification": "tests/test_draft.py: the fake writes a good CSV with a detected, an interpolated and a hidden frame. LabelStore.drafts() then has the name, with the states detected, inferred and unavailable. This is the suggested RED: today `draft` is not a command."
+    },
+    {
+      "id": "C4",
+      "criterion": "A draft that breaks the format, or a run that ends well without writing one, is refused with the clip and the reasons. No parquet is saved, the CSV is kept, the other clips are still drafted, and the command exits with 1.",
+      "verification": "tests/test_draft.py: of two clips, the fake writes a CSV with a row missing for the first and a good one for the second. Only the second has a draft, the output names the first with the importer's reason, and labels/drafts/<name>.csv of the first is what the fake wrote. The same with no CSV at all."
+    },
+    {
+      "id": "C5",
+      "criterion": "When a run of `claude` doesn't finish (error exit, is_error in the reply, or a reply that isn't JSON), nothing from it is imported, even if a complete CSV is there. No other clip is started, and the command exits with 1, with claude's reason and the clips left. The drafts made before it stay.",
+      "verification": "tests/test_draft.py: of three clips the fake fails on the second, after writing a good CSV. The first keeps its draft, the second has none, the third was never started (the fake's log has two runs), and the message has the reason. Parametrized over the three ways to fail."
+    },
+    {
+      "id": "C6",
+      "criterion": "The command takes several clips and skips those that already have a draft with that name, without running `claude` for them. Running it again after C4 or C5 drafts only what is missing. Drafts with other names don't count.",
+      "verification": "tests/test_draft.py: after the stopped run of C5, the same command with a fake that works runs twice, for the second and third clips. A third call runs nothing and exits with 0. A clip with only an `astra63` draft is drafted."
+    },
+    {
+      "id": "C7",
+      "criterion": "What can be known beforehand is refused before any clip is drafted: an unknown clip anywhere in the list, a full game, a bad --name, and `claude` not installed.",
+      "verification": "tests/test_draft.py: each case raises ScoutError or exits with 1, and the fake's log is empty, also when a good clip comes first in the list."
+    }
+  ],
+  "steps": [
+    "configs/default.yaml and core/config.py: a `draft` section with name (opus56), model (claude-opus-5-6), effort (low) and max_budget_usd (10), as DraftConfig. Like `scoring`, no stage reads it. Its comment says it can be changed with --config, not per game.",
+    "labels/store.py: move the check of a draft's name out of cli/main.py, import_draft, into a function that both commands call, with the same message.",
+    "labels/drafting.py, prompt(meta): built from COLUMNS, VISIBILITIES and SOURCES in labels/importer.py. Say that frame n is frames/<n>.jpg, where to write (draft.csv in the current folder), what a position is (centre of the ball, pixels of the full image, origin top left), time_s = frame / fps with 3 decimals, and that `python` has OpenCV, NumPy and SciPy, and ffmpeg is there.",
+    "The prompt also says: `detected` only for a ball seen in that frame, `interpolated` for an estimate between two sightings, `hidden` or `out` instead of a guess. Check the file's row count before finishing. Work only in this folder, and install nothing.",
+    "labels/drafting.py, a function that runs `claude` in a given folder and returns its reply as text plus the reason it didn't finish, if any. subprocess.run with a list of arguments, cwd, input=prompt, captured output and a filtered environment. The folder of sys.executable goes first on the PATH, so that `python` has OpenCV however scout was started.",
+    "pipeline/label.py: split the extraction of frames out of open_session into a function that pipeline/draft.py also calls. It keeps skipping the work when all the frames are there.",
+    "pipeline/draft.py: check everything of C7, then for each clip: skip, or copy its frames to a TemporaryDirectory, run, save the reply and the CSV in labels/drafts/, and import with read_draft and save_draft. Collect the refused clips and raise one ScoutError at the end. A run that didn't finish raises at once.",
+    "cli/main.py: `scout draft CLIP... [--name] [--config]`. Then the docs in `files`, and docs/evidence/T111.md."
+  ],
+  "files": [
+    {
+      "path": "tests/test_draft.py",
+      "symbols": [],
+      "reason": "RED and coverage of C1 to C7",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/labels/drafting.py",
+      "symbols": [
+        "prompt"
+      ],
+      "reason": "The prompt, and running `claude`. The architecture already reserves this file",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/pipeline/draft.py",
+      "symbols": [
+        "draft_clips"
+      ],
+      "reason": "Combines the workspace, the frames, the run and the import",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/pipeline/label.py",
+      "symbols": [
+        "open_session"
+      ],
+      "reason": "Its frame extraction becomes a function that drafting reuses"
+    },
+    {
+      "path": "src/scout_amador/labels/store.py",
+      "symbols": [
+        "LabelStore.save_draft",
+        "LabelStore.drafts"
+      ],
+      "reason": "Home of the shared check of a draft's name"
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "import_draft"
+      ],
+      "reason": "The new command, and import_draft uses the shared name check"
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "EngineConfig",
+        "ScoringConfig"
+      ],
+      "reason": "DraftConfig, next to ScoringConfig"
+    },
+    {
+      "path": "configs/default.yaml",
+      "symbols": [],
+      "reason": "The only home of default values"
+    },
+    {
+      "path": "docs/evidence/T111.md",
+      "symbols": [],
+      "reason": "What proves each criterion, that it was all with a fake `claude`, and how to run T112 with another --name",
+      "new": true
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "'Outside the pipeline' needs a section on drafting: what the model sees, what is skipped, refused or stops, and the settings"
+    },
+    {
+      "path": "docs/data-model.md",
+      "symbols": [],
+      "reason": "Workspace layout: labels/drafts/ also holds <name>.csv and <name>.json"
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "Modules table (labels, pipeline, cli), the Opus arrow in the context diagram, and the status of ADR-015"
+    },
+    {
+      "path": "docs/decisions/015-opus-drafts.md",
+      "symbols": [],
+      "reason": "Says that `scout draft` is not built yet"
+    },
+    {
+      "path": "README.md",
+      "symbols": [],
+      "reason": "Commands table"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "`draft` leaves the known gaps, and T112 becomes possible for the user"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T111 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/pipeline/attacks.py: write_clips takes a Workspace and a `say` callback, and finished work survives a stop",
+    "src/scout_amador/video/encode.py: _run turns a failed program into a ScoutError with its own message",
+    "src/scout_amador/cli/main.py: heavy imports inside each command, and import_draft shows label_meta, read_draft and save_draft together",
+    "src/scout_amador/core/config.py: ScoringConfig is a section that no stage reads, and load_config takes a dict as an override, which suits --name",
+    "tests/test_attack_score.py: CliRunner with SCOUT_DATA in tmp_path, and importing `app` inside the test. A ScoutError arrives there as result.exception; only main() turns it into exit code 1 and a message"
+  ],
+  "constraints": [
+    "Never run the real `claude` on a clip or a prompt, not even once to try: it uses the user's subscription, and T112 waits for their permission. `claude --help` is fine",
+    "labels/ imports core only, so labels/drafting.py gets a folder, a LabelMeta and a DraftConfig, not a Workspace. tests/test_architecture.py checks it",
+    "Only copies of frames go into the folder, no links. A link would show the path to the clip's labels, and the model could change the user's files",
+    "Keep every flag of the command that worked, including --safe-mode, acceptEdits, the allowed and disallowed tools and the JSON output. Only model, effort and budget come from settings",
+    "Never write in data/. Tests use tmp_path. No new package, and no YOLO weights or `ultralytics`",
+    "Import code that doesn't exist yet inside the test function, as AGENTS.md asks"
+  ],
+  "dependencies": [],
+  "decisions": [
+    "The model gets numbered JPEGs, not the video. The numbers are the ones the label tool shows, they also cover a clip in several files, and frames/ is needed for the review anyway",
+    "A refused draft doesn't stop the batch, because it says nothing about the next clip. A run that didn't finish does, because a usage limit or a lost login would fail the next clips too. The per-clip budget also counts as not finished: one rule, no reading of claude's wording",
+    "What claude replied is kept as labels/drafts/<name>.json and the CSV as <name>.csv, also when the draft is refused or the run fails. T112 needs the usage in the reply, and a refused draft has already cost a run, so a person can fix the file and use import-draft. LabelStore.drafts() only reads *.parquet",
+    "ANTHROPIC_* variables are removed too: an API key would charge per run, which ADR-015 rules out, and another base URL would send footage elsewhere",
+    "Full games are refused by `kind`, since ADR-015 rules them out and copying their frames would fill the disk",
+    "clip01 already has a lab draft called opus56, the default name, so it is skipped. T112 has to pass another --name. The evidence gives that command",
+    "No new ADR: ADR-015 already decides on Opus, low effort and the subscription"
+  ],
+  "test_strategy": [
+    "The fake is a small Python script named `claude` in tmp_path/bin, made executable, with `#!<sys.executable>` and that folder first on the PATH. It appends each call to a log outside the working folder, and takes its behaviour for each call from a file next to it, not from a CLAUDE* variable, which the code removes",
+    "Clips: a Workspace with kind `clip`, a missing video and 3 or 4 small files already in frames_dir. The extraction is skipped when the count matches, so no test needs ffmpeg. Any bytes do as a JPEG, since nothing opens them",
+    "Suggested RED: `scout draft clip1` with a good fake through CliRunner, for C3. It fails because typer has no command `draft` (exit code 2), the same in the sandbox and in the Runner",
+    "Existing tests of open_session in tests/test_several_files.py and of read_draft in tests/test_labels.py cover the code that moves. They stay unchanged"
+  ],
+  "edge_cases": [
+    "The same clip twice in the list: drafted once, also when its first draft is refused",
+    "`claude` ends with 0 but the reply has is_error true, or ends with an error and prints nothing on standard output: use standard error for the reason",
+    "Ctrl+C during a run: no parquet is left for that clip, and the temporary folder goes away",
+    "A clip never opened in the label tool has neither meta.json nor frames: label_meta and the extraction make them",
+    "A game's fps such as 29.97: the prompt gives enough decimals for time_s to stay within half a frame at the end of a clip"
+  ],
+  "invariants": [
+    "read_draft is the only judge of a draft. Nothing is repaired",
+    "A draft is never a label: labels/ball.parquet and corrections.jsonl are not touched",
+    "A <name>.parquet in drafts/ means a complete, accepted draft",
+    "No stage reads the new settings, so nothing in data/ runs again",
+    "scout label and scout import-draft behave as before"
+  ],
+  "out_of_scope": [
+    "Drafting a real clip, how good the drafts are, and the share of the limit they use (T112)",
+    "Cutting and choosing clips (T108 to T110), and batches that fit the limit (T113)",
+    "Retrying by itself, a time limit per run, running clips in parallel, and a flag to redraft: another --name does that",
+    "Giving the model detections, weights or the lab's track.py"
+  ],
+  "risks": [
+    "The lab's runs had the lab's track.py and YOLO weights in the workspace, and the video. This task asks for an empty one, so their quality doesn't carry over. Only T112 will tell. Say so in the evidence",
+    "The shape of the JSON reply on success comes from the lab's run.json files. How it looks when a limit is hit wasn't seen, so the code should trust only: exit code 0, a JSON object, and is_error false. `claude --help` of 2.1.346 lists every flag of the command",
+    "Bash in the run isn't confined to its folder, as in the lab's runs. The prompt asks it to stay there, but nothing enforces that. T112 should check the transcript before calling its comparison with clip01's labels blind",
+    "At the initial commit, 4 tests fail and 12 have errors in the sandbox because of the video encoder and local ports. Compare with that, and leave them alone",
+    "The prompt cites docs/ENGINEERING-STANDARDS.md of the project, which doesn't exist here. CLAUDE.md and AGENTS.md hold the local rules"
+  ]
+}
