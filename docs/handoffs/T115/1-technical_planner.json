@@ -1,0 +1,200 @@
+{
+  "version": "0.3.0",
+  "task": "T115",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "`scout export <clip>` writes the folder games/<id>/export/coco/ with a copy of each exported frame and _annotations.coco.json. A COCO reader that isn't ours opens it, finds one class, `ball`, and the centre of each box is the label's position, on the right frame.",
+      "verification": "tests/test_export.py: the command on a synthetic clip with more than 10 frames, each with a bright dot at its label. supervision's DetectionDataset.from_coco reads the folder. Each box centre equals the label of the frame in the file name within 0.01 px, and the image the reader gives is bright there. This is the suggested RED: today `export` is not a command."
+    },
+    {
+      "id": "C2",
+      "criterion": "clip01 exports, and the same reader finds the ball where its labels say, in every frame.",
+      "verification": "tests/test_export.py, marked footage, with the clip01 fixture and an output folder in tmp_path: one image per label row, and every box centre equals its label within 0.01 px. It is skipped without clip01, so the evidence also records a run where it was not skipped."
+    },
+    {
+      "id": "C3",
+      "criterion": "Every box is a square of the same size: export.ball_box_px, given in pixels at 1080p and scaled by frame height / 1080. A box over the edge of the image is not cut, so its centre stays on the label. The choice is recorded in an ADR.",
+      "verification": "tests/test_export.py: the size with the default on clips of two heights, the size with another value through --config, a refused value of 0, and a label at x=0 whose box centre is still at 0. The review checks ADR-018 and its row in docs/architecture.md."
+    },
+    {
+      "id": "C4",
+      "criterion": "Only what a person reviewed is exported. A visible ball with a position gives an image with a box. A ball reviewed as hidden or out gives an image without one. Draft rows, rows with visibility unknown, and visible balls without a position are left out, and the command says how many.",
+      "verification": "tests/test_export.py: labels with one row of each kind. The reader returns exactly the expected images, those with hidden and out have no box, and the output has the number of frames left out."
+    },
+    {
+      "id": "C5",
+      "criterion": "A clip without labels, or with no reviewed frame, is refused with a ScoutError that names the clip and points to `scout label`. Nothing is written, and an earlier export stays as it was.",
+      "verification": "tests/test_export.py: both cases, each with an earlier export in place whose files are compared before and after."
+    },
+    {
+      "id": "C6",
+      "criterion": "Exporting again replaces the earlier export: a frame no longer exported has no image left. The clip's labels and frames are not changed.",
+      "verification": "tests/test_export.py: export, set one label back to draft, export again. The image files are exactly those in the JSON, and the bytes of labels/ and frames/ are the same as before."
+    }
+  ],
+  "steps": [
+    "configs/default.yaml and core/config.py: an `export` section with ball_box_px: 16, as ExportConfig with gt=0. Its comment says that only `scout export` reads it, and that a game's config.yaml or --config can change it.",
+    "labels/export.py: a pure function from the clip's id, the label rows, LabelMeta and the box size to the COCO content plus the frames it uses. Image: id, file_name `<clip>-<frame>.jpg`, width, height. Annotation: id, image_id, category_id, bbox [x - side/2, y - side/2, side, side], area, iscrowd 0. Ids start at 1. One category: id 1, ball, supercategory none.",
+    "storage/workspace.py: Workspace.export_dir, next to benchmark_dir.",
+    "pipeline/export.py: check the labels first, then fill missing frames with extract_missing_frames from pipeline/label.py. Copy the images and write the JSON in a temporary folder next to the target, then swap it for the old one. The target folder is an argument, so that clip01 can be exported outside data/.",
+    "cli/main.py: `scout export CLIP [--config]`, through _open. It prints the folder, how many images and boxes it wrote, and how many frames it left out and why.",
+    "With SCOUT_DATA at a temporary copy of clip01 (game.json, config.yaml, labels/ and frames/), run the command, draw the boxes on frames from each zone, and look at them. Repeat the size check described in `decisions`. Both go in docs/evidence/T115.md.",
+    "Write ADR-018 with the project's ADR layout, then the docs in `files`."
+  ],
+  "files": [
+    {
+      "path": "tests/test_export.py",
+      "symbols": [],
+      "reason": "RED and coverage of C1 to C6",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/labels/export.py",
+      "symbols": [],
+      "reason": "The COCO content. The architecture already puts export in labels/, and T116 adds WASB's there",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/pipeline/export.py",
+      "symbols": ["export_coco"],
+      "reason": "Combines the workspace, the labels, the frames and the output folder",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": ["bench"],
+      "reason": "The new command, next to the ones for labels and benchmarks"
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": ["EngineConfig", "DraftConfig"],
+      "reason": "ExportConfig, next to DraftConfig"
+    },
+    {
+      "path": "configs/default.yaml",
+      "symbols": [],
+      "reason": "The only home of default values"
+    },
+    {
+      "path": "src/scout_amador/storage/workspace.py",
+      "symbols": ["Workspace.benchmark_dir"],
+      "reason": "export_dir, next to it"
+    },
+    {
+      "path": "docs/decisions/018-ball-box.md",
+      "symbols": [],
+      "reason": "Which box is written, why, and what was rejected",
+      "new": true
+    },
+    {
+      "path": "docs/decisions/011-labels.md",
+      "symbols": [],
+      "reason": "Says that export is not built: COCO now is, WASB is not"
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "Modules table (labels, pipeline, cli) and the list of ADRs"
+    },
+    {
+      "path": "docs/data-model.md",
+      "symbols": [],
+      "reason": "Workspace layout: export/coco/"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "'Outside the pipeline' needs a section on export: what is written, left out and refused, the box, and the setting"
+    },
+    {
+      "path": "README.md",
+      "symbols": [],
+      "reason": "Commands table"
+    },
+    {
+      "path": "docs/evidence/T115.md",
+      "symbols": [],
+      "reason": "What proves each criterion, the check of the box size, and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "COCO export leaves the known gaps, WASB's stays"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T115 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/pipeline/bench.py: run_benchmark reads store.meta() and store.labels(), and refuses a clip without labels with the message to reuse",
+    "src/scout_amador/labels/store.py: default_hit_px scales a 1080p size to the frame height",
+    "src/scout_amador/labels/store.py: LabelStore._write replaces a finished file only at the end; the export does the same with its folder",
+    "src/scout_amador/pipeline/label.py: extract_missing_frames does nothing when all the frames are there, so tests with ready JPEGs need no video",
+    "src/scout_amador/cli/main.py: heavy imports inside each command, and work done through a function in pipeline/ that takes a `say` callback",
+    "tests/test_draft.py: CliRunner with SCOUT_DATA in tmp_path, and `app` imported inside the test. A ScoutError arrives there as result.exception"
+  ],
+  "constraints": [
+    "Never write in data/, not even through `scout export clip01`: use tmp_path, or SCOUT_DATA at a temporary copy",
+    "No new package. pycocotools is not installed. supervision, already a dependency, has its own COCO reader and doesn't need it for boxes",
+    "labels/ imports core only (tests/test_architecture.py), so labels/export.py gets values, not a Workspace",
+    "The export holds footage: it stays inside the data folder, out of git, and no image of it goes into docs/",
+    "Measured sizes go only in docs/evidence/. The ADR and the contract link to them",
+    "Import code that doesn't exist yet inside the test function, as AGENTS.md asks"
+  ],
+  "dependencies": [],
+  "decisions": [
+    "A fixed square, not a size per ball. Labels have no size, and we judge a detector by the centre (the hit rule), so the box only has to cover the ball and be consistent",
+    "The default of 16 px at 1080p comes from the detector's own boxes: on clip01, those of rfdetr-small@1280 within 5 px of a label (benchmark/ against labels/), and in the 1080p games the `size` in the ball tables above a 0.4 score. 16 lies between the medians of the two, and leaves room for labels a few pixels off. The developer repeats the check for the evidence",
+    "The detector's boxes were rejected as labels: most labelled balls in clip01 have none, mainly the far and high ones training is for, and mixing two kinds of box would look like a real difference in size",
+    "A size that grows towards the camera was rejected for now: it needs a fit per camera, and we have labels of one clip only",
+    "Boxes over the edge are not cut. Cutting moves the centre off the label, and RF-DETR's loader cuts them itself (ConvertCoco in rfdetr/datasets/coco.py)",
+    "Hidden and out are exported as images without a ball, because a person confirmed that none can be seen. Everything unjudged is left out, since a missing box would tell the detector that there is no ball",
+    "One folder with the images and _annotations.coco.json is the layout RF-DETR reads as train/ or valid/, so T301 can use it as it is. File names carry the clip's id, so that images of several clips can be put together",
+    "COCO is what `scout export <clip>` writes, with no format option yet. T116 adds one when there is a second format",
+    "ADR-018 is new, because the box shapes every training run of a box detector and ADR-011 doesn't settle it"
+  ],
+  "test_strategy": [
+    "Synthetic clip: a Workspace of kind clip with a missing video, a JPEG per frame drawn with OpenCV with a dot at its label, and labels saved with LabelStore.save_meta and save_labels. No ffmpeg and no local port, so everything runs in the sandbox",
+    "Read the result only with supervision's DetectionDataset.from_coco. A reader of our own would share our mistakes. Iterating the dataset gives path, image and detections",
+    "Suggested RED: C1 through CliRunner. It fails with exit code 2, because typer has no command `export`, the same in the sandbox and in the Runner",
+    "clip01 comes from the fixture in tests/conftest.py, which skips when it is absent. Export it into tmp_path with export_coco"
+  ],
+  "edge_cases": [
+    "Frame order: 10.jpg sorts before 2.jpg, so match images by frame number and never by the order of a listing",
+    "The label tool's server accepts a reviewed visible ball without a position, and a hidden ball with one. The first is left out, the second is an image without a box",
+    "A clip where every reviewed frame is hidden or out: it exports, with images and no box",
+    "Frames missing from frames/: extraction fills them from the video, and without the video the existing error says so",
+    "Ctrl+C partway: the earlier export is still whole, and a leftover temporary folder doesn't break the next run"
+  ],
+  "invariants": [
+    "A draft is never exported as a label (ADR-011)",
+    "labels/, frames/ and corrections.jsonl are only read, except that missing frames are extracted as the label tool does",
+    "No stage reads the new setting, so nothing in data/ runs again",
+    "Positions are not rounded: the box centre is the label's own value"
+  ],
+  "out_of_scope": [
+    "WASB's format (T116), and the training notebook (T301)",
+    "Several clips in one COCO file, train and valid folders, taking a subsample of the frames, and crops of the pitch: T301 decides what the training needs",
+    "Refusing holdout games: the registry that knows them is T107",
+    "Labelling the ball's size in the label tool",
+    "Players as a second class"
+  ],
+  "risks": [
+    "One size can't fit every ball: it is loose around far ones and tight around near ones. Mean average precision against these boxes would mislead, so models are still judged by the hit rule. Say so in the ADR and the evidence",
+    "clip01 is an enlarged screen capture, so its ball isn't the size of one in the original 1080p files. T303 may need another ball_box_px, which is why it is a setting",
+    "The boxes in the game runs were never checked by a person, and some won't be balls. They support the choice of the default, no more",
+    "clip01 has the ball visible in every frame, so only the synthetic clip tests hidden and out",
+    "In the sandbox, tests that need the video encoder or a local port already fail at the initial commit (tests/test_attacks.py, tests/test_labels.py, tests/test_clip_review.py). Leave them alone",
+    "docs/ENGINEERING-STANDARDS.md, named in the prompt, doesn't exist in this project. CLAUDE.md and AGENTS.md hold the local rules"
+  ]
+}

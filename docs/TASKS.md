@@ -45,7 +45,7 @@ The last two steps of [the plan](plans/attack-clips.md#steps).
 | T112 | BLOCKED | T111 | [AGUARDA_HUMANO] Allow a few test drafts on your Claude subscription. Then draft clip01, and see how much of the limit a clip uses | Evidence says how well the draft matches clip01's labels, and what share of the limit it used |
 | T113 | BLOCKED | T110, T112 | [AGUARDA_HUMANO] Draft the training bursts in batches that fit the limit, and review them in `scout label` | Every burst is reviewed |
 | T114 | BLOCKED | T110, T112 | [AGUARDA_HUMANO] Draft and review the holdout clips | Every frame is reviewed, and [the zones](evaluation.md#zones) are named |
-| T115 | TODO | – | `scout export` to COCO, for box detectors. Labels hold the ball's centre but not its size, so settle which box to write | clip01 exports, and a COCO reader finds the ball where the labels say |
+| T115 | IN_PROGRESS | – | `scout export` to COCO, for box detectors. Labels hold the ball's centre but not its size, so settle which box to write | clip01 exports, and a COCO reader finds the ball where the labels say |
 | T116 | TODO | T115 | `scout export` to WASB's format | WASB's own reader finds the ball where the labels say |
 | T117 | TODO | – | A speed test for an L4 that takes about 5 minutes: half precision, batching, TensorRT, and whether the GPU waits for frames | It runs on the Mac with what the Mac supports, and writes one table of results |
 | T118 | BLOCKED | T117 | [AGUARDA_HUMANO] Rent an L4, on Colab or serverless, and run the test and `make check` on it | Evidence has the measured speed and cost, in place of [the estimate](evidence/2026-12-gpu-costs.md), and says whether the tests pass on Linux |
