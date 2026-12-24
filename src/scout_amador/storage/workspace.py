@@ -24,6 +24,15 @@ class SourceFile(BaseModel):
     fingerprint: str
 
 
+class CutFrom(BaseModel):
+    """Where a clip comes from: the game, and the time in it of the clip's first frame."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    game: str
+    start_s: float
+
+
 class GameInfo(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -34,6 +43,8 @@ class GameInfo(BaseModel):
     height: int
     #: In playing order, on one continuous timeline: GoPro splits long recordings.
     files: list[SourceFile]
+    #: Only for a clip that `scout clip` cut.
+    cut_from: CutFrom | None = None
 
     @property
     def frames(self) -> int:

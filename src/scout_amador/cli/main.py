@@ -96,6 +96,22 @@ def run(
 
 
 @app.command()
+def clip(
+    game: GameId,
+    at: Annotated[float, typer.Option(help="Second of the game to start at.")],
+    seconds: Annotated[float, typer.Option(help="Length of the clip.")],
+) -> None:
+    """Cut a clip for labelling, at a constant 30 fps and without sound."""
+    from scout_amador.pipeline.clip import cut_clip
+
+    info = cut_clip(data_root(), game, at, seconds).info
+    typer.echo(
+        f"added {info.id}: {info.frames} frames from {info.cut_from.start_s:.3f} s of {game}\n"
+        f"label it with: scout label {info.id}"
+    )
+
+
+@app.command()
 def label(
     game: GameId,
     draft: Annotated[str | None, typer.Option(help="Draft to start from when nothing is labelled.")] = None,

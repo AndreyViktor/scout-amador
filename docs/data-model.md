@@ -23,7 +23,9 @@ The schemas in code are in [`core/schemas.py`](../src/scout_amador/core/schemas.
 
 ```
 data/games/<id>/
-  game.json            what the source is: files in playing order, each with its frames and fingerprint; fps and size
+  game.json            what the source is: files in playing order, each with its frames and fingerprint; fps and size.
+                       cut_from, for a clip from scout clip: the game, and start_s, the time in it of the first frame.
+                       It is null for anything else, and missing in files from before it existed
   config.yaml          settings for this game, on top of configs/default.yaml
   goals.yaml           goal regions, written by scout mark-goals; they win over config.yaml
   source.mp4           the video, if it was copied in; several files are source-1.mp4, source-2.mp4 and so on

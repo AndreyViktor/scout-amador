@@ -27,6 +27,7 @@
 
 ## Done for training data (M1)
 
+- `scout clip` cuts a clip for labelling from a game, at a constant 30 fps, and adds it to `data/`: [check](evidence/T108.md). No clip has been added to the real `data/` with it yet.
 - `scout draft` lets Opus draft the ball labels of clips. Only tried with a fake `claude` so far: [check](evidence/T111.md).
 - `scout export` writes a clip's reviewed ball labels as COCO, for box detectors: [check](evidence/T115.md). Every ball gets [the same box](decisions/018-ball-box.md).
 - `scout export --format wasb` writes the same labels for WASB: [check](evidence/T116.md). WASB's own reader opens the folder. Nothing has been trained on it yet.
@@ -70,7 +71,6 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 | Attack clips have only been tried on full games at one venue. The game of 2026-09-09 is at another one, by its picture | None yet |
 | Footage must be on a local drive. The 2026 games were copied from OneDrive by hand | T105 |
 | The labels have no backup: the only copy is on the external drive | None yet |
-| Not in the CLI yet: `clip` | T108 |
 | `scout draft` has never run the real `claude` | T112 |
 | Nothing has run on Linux or CUDA. The lockfile covers it, untested | T118 |
 | At a few looks per second the path search fills no gaps, and mostly picks the strongest candidate: [why](evidence/T204.md#what-the-divided-price-does) | None yet |

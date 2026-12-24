@@ -65,7 +65,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | Module | Holds | Still to come |
 |---|---|---|
 | `core/` | Vocabulary, settings, table schemas, polygon tests | |
-| `video/` | Probe, frame reader, H.264 writer, constant-rate conversion, clip cutter | |
+| `video/` | Probe, frame reader, H.264 writer, constant-rate conversion, cutters for attack clips and for label clips | |
 | `detection/` | The detector interface, RF-DETR, model specs, roof crop, and batches, half precision and TensorRT for the speed test | Trained weights (M3) |
 | `motion/` | Ball candidates from frame differences | |
 | `tracking/` | Player tracklets, ball candidate filters, offline ball search and the linking rule | |
@@ -76,8 +76,8 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | `evaluation/` | Ball scoring by zone, attack clips against a list, possession by team and by player | Linking and event metrics |
 | `render/` | Drawing on frames | |
 | `storage/` | Game workspaces | Storage interface and OneDrive adapter (M1) |
-| `pipeline/` | Stages, runner, benchmark, speed test, adding games, overlay, attack clips and their score, possession score, drafting clips, exporting labels, cleaning old runs | |
-| `cli/` | The `scout` command | `clip` (M1) |
+| `pipeline/` | Stages, runner, benchmark, speed test, adding games, cutting clips for labelling, overlay, attack clips and their score, possession score, drafting clips, exporting labels, cleaning old runs | |
+| `cli/` | The `scout` command | |
 
 ## Stack
 

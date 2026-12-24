@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Literal
 
 from scout_amador.core.errors import ScoutError
-from scout_amador.storage.workspace import GameInfo, SourceFile, Workspace, fingerprint
+from scout_amador.storage.workspace import CutFrom, GameInfo, SourceFile, Workspace, fingerprint
 from scout_amador.video.probe import VideoInfo, probe
 
 
@@ -36,7 +36,12 @@ def _check(videos: Sequence[Path]) -> tuple[list[VideoInfo], list[str]]:
 
 
 def register(
-    root: Path, game_id: str, video: Path | Sequence[Path], kind: Literal["game", "clip"], copy: bool = False
+    root: Path,
+    game_id: str,
+    video: Path | Sequence[Path],
+    kind: Literal["game", "clip"],
+    copy: bool = False,
+    cut_from: CutFrom | None = None,
 ) -> Workspace:
     """Add a game. Several files are given in playing order, and nothing is written if one is refused."""
     ws = Workspace(root, game_id)
@@ -59,6 +64,14 @@ def register(
     ]
     first = infos[0]
     ws.create(
-        GameInfo(id=game_id, kind=kind, fps=first.fps, width=first.width, height=first.height, files=files)
+        GameInfo(
+            id=game_id,
+            kind=kind,
+            fps=first.fps,
+            width=first.width,
+            height=first.height,
+            files=files,
+            cut_from=cut_from,
+        )
     )
     return ws
