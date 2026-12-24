@@ -136,7 +136,7 @@ time,type,note
 | `time` | Time in the video, as `m:ss` or `h:mm:ss`. Without hours, minutes may go above 59. It may be approximate, but not after the end of the video |
 | `type` | `goal`, or `shot` for a shot that wasn't a goal. Capitals and spaces around it don't matter |
 
-Other columns are ignored, and so are blank lines. The first bad line is refused by its number, and then nothing is scored.
+Other columns are ignored, and so are blank lines, but not an empty row of commas (`,,`). Each goal or shot stays on one line: a quote has to close on the line where it opens, so a note can't have a line break. The first bad line is refused by its number, and then nothing is scored.
 
 ## Manifest
 

@@ -166,3 +166,32 @@ def test_an_unusable_list_is_refused(tmp_path, content, message):
     with pytest.raises(ScoutError, match=message) as e:
         read_known(listing, 600)
     assert str(listing) in str(e.value)
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        '1:00,goal,"open\n2:00,goal,\n3:00,goal,\n',  # never closes
+        '1:00,goal,"open\n2:00,goal,"a note"\n3:00,goal,\n',  # meets the quote that opens a later note
+        '1:00,goal,"open\n2:00,goal,a note"\n3:00,goal,\n',  # meets one that closes it: valid CSV
+        '1:00,goal,"a" note\n2:00,goal,\n',  # text after the quote
+    ],
+)
+def test_a_quote_that_does_not_close_on_its_line_is_refused(tmp_path, lines):
+    from scout_amador.evaluation.attacks import read_known
+
+    listing = tmp_path / "list.csv"
+    listing.write_text(f"time,type,note\n0:30,goal,\n\n{lines}")
+    with pytest.raises(ScoutError) as e:
+        read_known(listing, 600)
+    assert f"{listing}, line 4: a quote must close" in str(e.value)
+
+
+def test_a_closed_quote_is_fine(tmp_path):
+    from scout_amador.evaluation.attacks import read_known
+
+    listing = tmp_path / "list.csv"
+    listing.write_text(
+        '"time","type","note"\r\n1:00,goal,"far post, a ""rocket"""\r\n2:00,shot,a "save"\r\n', newline=""
+    )
+    assert [r["time_s"] for r in read_known(listing, 600)] == [60, 120]

@@ -20,6 +20,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **RED:** `tests/test_attack_score.py::test_each_goal_and_shot_says_which_clip_has_it` fails with `No such command 'score-attacks'`. It passes now, and C2 to C5 have tests in the same file.
 
-**Result:** the command is built, and agrees with the evidence on go010934: [T001](evidence/T001.md). The [review](handoffs/T001/4-reviewer.json) asks for one change: a list with an unclosed quote must be refused, not scored without the goals after it.
+**Result:** the command is built, and agrees with the evidence on go010934: [T001](evidence/T001.md). The [review](handoffs/T001/4-reviewer.json) asked for one change, now made: a list with a quote left open is refused with its line, not scored without the goals after it. It waits for a new review.
 
 **Blockers:** none.

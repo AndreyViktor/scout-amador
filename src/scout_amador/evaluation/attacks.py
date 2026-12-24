@@ -2,6 +2,7 @@
 
 import csv
 import re
+from collections.abc import Iterator
 from pathlib import Path
 
 from scout_amador.core.errors import ScoutError
@@ -16,23 +17,33 @@ def read_known(path: Path, length_s: float) -> list[dict]:
     rows = []
     try:
         with open(path, newline="", encoding="utf-8-sig") as f:
-            reader = csv.DictReader(f)
-            if not {"time", "type"} <= set(reader.fieldnames or []):
+            header = next(_cells(path, 1, f.readline()), [])
+            if not {"time", "type"} <= set(header):
                 raise ScoutError(f"{path} needs the columns time and type, separated by commas")
-            for row in reader:
-                try:
-                    rows.append(_known(row, length_s))
-                except ValueError as e:
-                    raise ScoutError(f"{path}, line {reader.line_num}: {e}") from None
-    except (OSError, UnicodeDecodeError, csv.Error) as e:
+            for number, line in enumerate(f, 2):
+                for cells in _cells(path, number, line):
+                    try:
+                        rows.append(_known(dict(zip(header, cells, strict=False)), length_s))
+                    except ValueError as e:
+                        raise ScoutError(f"{path}, line {number}: {e}") from None
+    except (OSError, UnicodeDecodeError) as e:
         raise ScoutError(f"cannot read the list {path}: {e}") from e
     if not rows:
         raise ScoutError(f"{path} has no goals or shots")
     return rows
 
 
+def _cells(path: Path, number: int, line: str) -> Iterator[list[str]]:
+    """One line's cells, or nothing if it is blank. Alone, so an open quote can't take in the goals below."""
+    try:
+        yield from filter(None, csv.reader([line], strict=True))
+    except csv.Error as e:
+        problem = "a quote must close on its own line, right before a comma or the end"
+        raise ScoutError(f"{path}, line {number}: {problem} ({e})") from e
+
+
 def _known(row: dict, length_s: float) -> dict:
-    time, kind = (row["time"] or "").strip(), (row["type"] or "").strip().lower()
+    time, kind = row.get("time", "").strip(), row.get("type", "").strip().lower()
     time_s = _seconds(time)
     if time_s is None:
         raise ValueError(f"the time {time!r} must look like 5:57 or 1:05:57")

@@ -1,0 +1,45 @@
+{
+  "version": "0.3.0",
+  "task": "T001",
+  "role": "developer",
+  "summary": "Fixes R1: a list with a quote that doesn't close on its own line is refused with the file and the line where the row starts, and nothing is scored. The go010934 result is unchanged.",
+  "evidence": [
+    "docs/evidence/T001.md"
+  ],
+  "decisions": [
+    "Each line is parsed on its own, in strict mode. Strict mode over the whole file isn't enough: an open quote that meets a later note ending in a quote is valid CSV and still hides a goal",
+    "So a note with a line break is refused even when its quotes are right, because it can't be told apart from a swallowed goal. data-model.md says so",
+    "An empty row of commas is still refused; data-model.md now says so, as the review suggested"
+  ],
+  "deviations": [],
+  "components": [
+    {
+      "path": "src/scout_amador/evaluation/attacks.py",
+      "symbols": [
+        "read_known",
+        "_cells"
+      ]
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_attack_score.py",
+      "symbols": [
+        "test_a_quote_that_does_not_close_on_its_line_is_refused",
+        "test_a_closed_quote_is_fine"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_attack_score.py",
+      "reason": "Only adds tests for R1: a quote that never closes, two that meet a later quote, text after a quote, and quotes that are fine. Existing tests are unchanged."
+    }
+  ],
+  "resolutions": [
+    {
+      "finding": "R1",
+      "action": "read_known parses one line at a time in strict mode, so an open quote is a ScoutError with the file and line. Tests cover a quote that never closes and ones that meet a later quote."
+    }
+  ]
+}
