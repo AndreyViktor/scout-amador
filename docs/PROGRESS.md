@@ -15,6 +15,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, task-evidence, progress, lint, format, test. No session writes in `data/`.
 
-**State:** the RED of C1 is in `tests/test_bench.py`. It fails with `unknown model 'rfdetr-small@1280+3tiles'`. Next: the developer adds the `+<n>tiles` form and `detection/tiles.py`.
+**State:** done by the developer, waiting for the review. The tiles are in `detection/tiles.py`, the tests in `tests/test_tiles.py`, and the run on clip01 in [the evidence](evidence/T302.md).
 
 **Blockers:** none. The sandbox has no GPU, so the run on clip01 shows that the command works, not which of the two is better.

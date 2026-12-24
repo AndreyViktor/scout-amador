@@ -49,6 +49,10 @@
 
 - `scout clean` lists the run folders that no current run uses, and removes them only with `--remove`: [check](evidence/T901.md). It hasn't removed anything in `data/` yet.
 
+## Done for the trained detector (M3)
+
+- A model name such as `rfdetr-small@1280+5tiles` runs the detector on overlapping tiles, and `scout bench` compares it with the single full-width pass. On clip01 it ran on the CPU only, so the figures don't decide: [check](evidence/T302.md). The default is still the single pass. T304 decides, with trained weights.
+
 ## Done for the GPU (M1)
 
 - `scout speed` times batches, half precision and TensorRT, and how long the detector waits for frames: [check](evidence/T117.md). It has only run on this Mac's CPU. TensorRT has never been built.

@@ -22,7 +22,8 @@ from .stage import Context, write_table
 
 #: "frames" is written last: its part marks the chunk as finished.
 TABLES = ("persons", "ball_candidates", "frames")
-#: More boxes than any detector gives per frame, so det_id is unique in the game.
+#: More people than any frame has, so det_id is unique in the game. Tiles can give more boxes than this,
+#: but only people get an id.
 IDS_PER_FRAME = 1000
 
 Window = tuple[int, np.ndarray, np.ndarray | None, np.ndarray, np.ndarray | None]

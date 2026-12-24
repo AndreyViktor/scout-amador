@@ -296,7 +296,10 @@ def export(
 @app.command()
 def bench(
     game: GameId,
-    model: Annotated[list[str], typer.Option(help="Such as rfdetr-small@1280. Repeatable.")],
+    model: Annotated[
+        list[str],
+        typer.Option(help="Such as rfdetr-small@1280, or rfdetr-small@1280+5tiles for tiles. Repeatable."),
+    ],
     config: ConfigFile = None,
 ) -> None:
     """Score ball detectors, and the tracker on their candidates, on a labelled clip."""

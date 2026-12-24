@@ -1,0 +1,69 @@
+{
+  "version": "0.4.0",
+  "task": "T302",
+  "role": "developer",
+  "summary": "A model name such as rfdetr-small@1280+5tiles runs the detector on 2 to 9 overlapping tiles and joins their boxes in full-frame pixels. scout bench scored it beside the single full-width pass on a copy of clip01, with the real model on the CPU. The default stays the single pass.",
+  "evidence": [
+    "docs/evidence/T302.md"
+  ],
+  "decisions": [
+    "All of the plan's decisions were followed, with its overlap, thresholds and limit of 9 tiles",
+    "Boxes are joined greedily, best first: a box that was itself removed doesn't remove others",
+    "A whole box wins over a cut one even when its score is too low to be saved, as the plan says. In 13 frames of clip01 this lost no person with a score of 0.3 or more, only faint boxes: the evidence has the counts"
+  ],
+  "deviations": [],
+  "components": [
+    {
+      "path": "src/scout_amador/detection/tiles.py",
+      "symbols": [
+        "Tiles",
+        "tile_spans",
+        "_copies"
+      ]
+    },
+    {
+      "path": "src/scout_amador/detection/registry.py",
+      "symbols": [
+        "_SPEC",
+        "MAX_TILES",
+        "ModelSpec",
+        "parse_spec",
+        "make_detector"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/detect.py",
+      "symbols": [
+        "IDS_PER_FRAME"
+      ]
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "bench"
+      ]
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_tiles.py",
+      "symbols": [
+        "test_tiles_cover_the_width_and_overlap_by_a_tenth",
+        "test_boxes_come_back_in_full_frame_pixels",
+        "test_a_ball_that_two_tiles_see_comes_back_once_with_the_better_score",
+        "test_two_balls_apart_both_stay",
+        "test_a_cut_person_gives_way_to_the_whole_one",
+        "test_the_same_on_the_left_edge",
+        "test_a_cut_box_that_no_other_tile_saw_stays",
+        "test_a_box_at_the_images_own_edge_is_not_cut",
+        "test_people_who_overlap_in_one_tile_both_stay",
+        "test_different_classes_never_remove_each_other",
+        "test_no_box_at_all",
+        "test_batches_and_tensorrt_run_on_tiles_too",
+        "test_a_wrong_number_of_tiles_is_refused",
+        "test_a_malformed_tiles_part_is_refused",
+        "test_tiles_go_with_the_long_side_and_the_weights"
+      ]
+    }
+  ]
+}

@@ -9,7 +9,8 @@ pitch:
   ball_margin: 0.08
 
 detect:
-  # rfdetr-<nano|small|medium|base|large>[@<long side>][:<weights file>]
+  # rfdetr-<nano|small|medium|base|large>[@<long side>][+<2 to 9>tiles][:<weights file>]
+  # With tiles, such as rfdetr-small@1280+5tiles, the long side is that of each tile.
   model: rfdetr-small@1280
   # Share of the frame height to cut from the top before detection. Not validated for high balls yet (E1).
   crop_top: 0.0

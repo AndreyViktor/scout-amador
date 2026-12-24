@@ -7,8 +7,9 @@ What each stage reads, writes and does. Columns are in [data-model.md](data-mode
 - **Reads:** the source video. Several files are read as one timeline, in the order they were added. **Settings:** `detect`, except the device.
 - **Writes, in parts:** `persons`, `ball_candidates`, `frames`.
 - **Does:** runs the detector on every frame, saves the torso histogram of each person, and finds small moving blobs. A pixel counts as moving when it differs from both an earlier and a later frame. With `every` above 1, it analyses only the frames that number divides. With `crop_top`, the detector doesn't see the top of the frame. Motion always sees all of it.
+- **With tiles,** such as `detect.model: rfdetr-small@1280+5tiles`, the detector looks at 2 to 9 tiles side by side instead of the whole width at once. They have the full height that `crop_top` leaves, and neighbours share a tenth of the image's width. The long side is then each tile's, so the picture is enlarged more. What two tiles saw of the same thing is kept once: a whole box wins over one cut by a tile's edge, and then the higher score wins. The default has no tiles, and T304 decides.
 - **Resumes** at the first chunk with a missing part.
-- **Limits:** the stock model finds few balls. Motion also finds feet, shadows and reflections. The first and last frames of a video have no motion candidates. Time that wasn't recorded between two files isn't represented. A file with fewer frames than when it was added stops the stage with an error.
+- **Limits:** the stock model finds few balls. Motion also finds feet, shadows and reflections. With tiles, a frame takes several times longer and has several times more ball candidates. A person wider than the overlap can stay as two cut boxes, and a faint cut box can give way to a whole one too weak to be saved: [check](evidence/T302.md). The first and last frames of a video have no motion candidates. Time that wasn't recorded between two files isn't represented. A file with fewer frames than when it was added stops the stage with an error.
 
 ## players
 

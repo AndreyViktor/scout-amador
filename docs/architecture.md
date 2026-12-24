@@ -66,7 +66,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 |---|---|---|
 | `core/` | Vocabulary, settings, table schemas, polygon tests | |
 | `video/` | Probe, frame reader, H.264 writer, constant-rate conversion, cutters for attack clips and for label clips | |
-| `detection/` | The detector interface, RF-DETR, model specs, roof crop, and batches, half precision and TensorRT for the speed test | Trained weights (M3) |
+| `detection/` | The detector interface, RF-DETR, model specs, roof crop, overlapping tiles, and batches, half precision and TensorRT for the speed test | Trained weights (M3) |
 | `motion/` | Ball candidates from frame differences | |
 | `tracking/` | Player tracklets, ball candidate filters, offline ball search and the linking rule | |
 | `teams/` | Torso histogram, colour vote, mean colour of a tracklet | |

@@ -92,6 +92,12 @@ uv run scout bench clip01 --model rfdetr-small@1280
 2. Results go to the clip's `benchmark/results.json`, with the weights' hash. The tracker's are under `tracker`, and the comparison of the two sources under `sources`.
 3. Copy numbers worth keeping into a new file in `evidence/`.
 
+To compare one full-width pass with [overlapping tiles](stage-contracts.md#detect), name both. Each keeps its own result and candidates file:
+
+```bash
+uv run scout bench clip01 --model rfdetr-small@1280 --model rfdetr-small@1280+5tiles
+```
+
 **A model or tracker goes in only if** it beats the current one on the tune clips, by more than the spread between games, without losing a zone. On one clip, differences of a few points are noise.
 
 **Parity check.** After changing `rfdetr`, `torch` or the detection code, `rfdetr-small@1280` on clip01 must match the lab result within one frame: [figures](evidence/2026-12-detector-benchmark.md). Run it on the Mac's GPU: [on the CPU it doesn't match](evidence/T202.md#the-run-on-the-cpu).
