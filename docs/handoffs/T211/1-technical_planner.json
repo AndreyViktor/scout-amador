@@ -1,0 +1,241 @@
+{
+  "version": "0.3.0",
+  "task": "T211",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "`scout run` has a `linking` stage that saves `tracklet_players`: one row for every tracklet, with its player's number and a state. Tracklets joined by link_tracklets share a number and are `inferred`. A tracklet joined to none keeps its own number and is `unavailable`, because we don't know whether another one is the same person.",
+      "verification": "Suggested RED, tests/test_linking_stage.py: run_pipeline(DEFAULT_STAGES) with a fake detector whose one person disappears and comes back nearby. The saved `tracklet_players` gives both tracklets the first one's number, `inferred`. It fails today because the run has no `linking` stage. Then the tie of C2, where all three keep their own number, `unavailable`."
+    },
+    {
+      "id": "C2",
+      "criterion": "Every join the rule wasn't sure about is in the review queue once, as `id_switch`, with both tracklets, the reason, and the seconds from the end of the first to the start of the second. A pair that was joined, or plainly refused, isn't there.",
+      "verification": "tests/test_linking_stage.py, through the pipeline: one person disappears and two appear at the same distance, which gives two `id_switch` rows with their times, and the join of C1 gives none. tests/test_review.py: each DoubtReason has its own text, and an empty doubts table adds nothing."
+    },
+    {
+      "id": "C3",
+      "criterion": "The overlay writes each player's number beside the tracklet's on every box, joined or not.",
+      "verification": "tests/test_review.py: draw() with a player whose tracklet_id and player_id differ, with putText replaced as in test_the_overlay_says_when_a_position_was_filled_in: the text has both. tests/test_linking_stage.py: render_overlay on the run of C1 gives draw the first tracklet's number for the second one."
+    },
+    {
+      "id": "C4",
+      "criterion": "Saved runs stay right: `linking` declares its settings, so a change there redoes `linking` and what reads it, but not `detect`, `players`, `teams` or `ball`. The `review` stage's version goes up.",
+      "verification": "tests/test_linking_stage.py: two runs of DEFAULT_STAGES, the second with another `linking.tie_margin`: only linking, review and report run again. The two tables also go through test_round_trip_through_parquet by being in SCHEMAS."
+    },
+    {
+      "id": "C5",
+      "criterion": "It runs on tabela and longer_video from start to finish, at every frame, and the overlay of both shows the two numbers.",
+      "verification": "docs/evidence/T211.md: for each clip, tracklets, players, joins, doubts by reason, review items by kind and the stage's time, from a full run_pipeline and render_overlay in a temporary copy. Someone looks at overlay frames before and after a join, and says what they show. No frame is committed."
+    }
+  ],
+  "steps": [
+    "core/schemas.py: `tracklet_players` (tracklet_id Int64, player_id Int64, state String) and `link_doubts` (start_s Float64, end_s Float64, from_tracklet Int64, to_tracklet Int64, reason String). start_s is the last time of the first tracklet, end_s the first time of the second.",
+    "pipeline/linking.py, new, shaped like pipeline/teams.py: run_linking(ctx) reads tracklets, persons (det_id and torso) and tracklet_teams, makes one mean_colour per tracklet, calls link_tracklets and writes both tables. Reuse those functions as they are: the rule doesn't change. The join of torsos is in the script at the end of docs/evidence/T210.md.",
+    "pipeline/dag.py: Stage(\"linking\", 1, (\"detect\", \"players\", \"teams\"), _sections(\"linking\"), run_linking), right after `teams`. `review` also reads `linking` and becomes version 2.",
+    "review/flags.py: review_queue also takes the link_doubts table and makes one `id_switch` item per row, with a sentence for each reason. The loop in track_problems that guesses id_switch goes away, with begin_s. The short tracks stay.",
+    "core/config.py and configs/default.yaml: remove review.switch_max_gap_s, switch_max_distance and switch_grace_s, which nothing reads any more. The comment on `linking` says which stage reads it. No other value changes.",
+    "render/overlay.py, draw: the label is `#<tracklet> P<player>`, plus the ` *` of who has the ball. pipeline/overlay.py: join tracklet_players to the tracklets, as is done with the teams. The line at the top keeps the tracklet's number.",
+    "Existing tests that must change: tests/test_review.py (the `queue` helper and the two id_switch tests) and tests/test_detect.py::test_later_stages_do_not_need_the_video, whose list gains `linking`. Justify both in test_changes.",
+    "Evidence: in $TMPDIR, a data folder with game.json and config.yaml of both clips and a symbolic link to each source.mp4, and SCOUT_DATA pointing at it. Run DEFAULT_STAGES with --config or an override of detect.chunk_seconds 5, so that a command cut off resumes. The sandbox has no GPU: at the CPU rate in docs/evidence/T117.md, both clips take about 35 minutes. The stock weights are already in ~/.cache/roboflow/models.",
+    "Evidence, the overlay: the Mac's encoder fails in the sandbox, but libx264 works. In the evidence script only, replace video.encode._h264 with one that returns [\"-c:v\", \"libx264\", \"-crf\", \"23\"], call render_overlay, and look at frames around a few joins and doubts.",
+    "Docs in `files`. status.md tells the user the command that gives T213 its overlay: `uv run scout run tabela --overlay`, and the same for longer_video. No session here can write it in data/."
+  ],
+  "files": [
+    {
+      "path": "src/scout_amador/pipeline/linking.py",
+      "symbols": [
+        "run_linking"
+      ],
+      "reason": "The stage",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/pipeline/dag.py",
+      "symbols": [
+        "DEFAULT_STAGES",
+        "_review"
+      ],
+      "reason": "The new stage, and the review stage that reads its doubts"
+    },
+    {
+      "path": "src/scout_amador/core/schemas.py",
+      "symbols": [
+        "SCHEMAS"
+      ],
+      "reason": "tracklet_players and link_doubts"
+    },
+    {
+      "path": "src/scout_amador/review/flags.py",
+      "symbols": [
+        "review_queue",
+        "track_problems"
+      ],
+      "reason": "Doubts from linking in place of the old guess"
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "ReviewConfig"
+      ],
+      "reason": "Three settings that nothing reads any more"
+    },
+    {
+      "path": "configs/default.yaml",
+      "symbols": [],
+      "reason": "The same three settings, and the comment on `linking`"
+    },
+    {
+      "path": "src/scout_amador/tracking/linking.py",
+      "symbols": [],
+      "reason": "Docstring only: a stage uses it now"
+    },
+    {
+      "path": "src/scout_amador/render/overlay.py",
+      "symbols": [
+        "draw"
+      ],
+      "reason": "The player's number in the label"
+    },
+    {
+      "path": "src/scout_amador/pipeline/overlay.py",
+      "symbols": [
+        "render_overlay"
+      ],
+      "reason": "Reads tracklet_players"
+    },
+    {
+      "path": "tests/test_linking_stage.py",
+      "symbols": [],
+      "reason": "RED of C1, then C2 to C4 through the pipeline",
+      "new": true
+    },
+    {
+      "path": "tests/test_review.py",
+      "symbols": [
+        "queue",
+        "test_a_track_that_restarts_nearby_is_a_likely_id_switch",
+        "test_a_track_that_starts_late_can_still_be_an_id_switch"
+      ],
+      "reason": "The doubts and the label. The two old id_switch tests check a rule that goes away"
+    },
+    {
+      "path": "tests/test_detect.py",
+      "symbols": [
+        "test_later_stages_do_not_need_the_video"
+      ],
+      "reason": "Its list of stages gains `linking`"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "A `linking` section, the review section, the overlay, and `until linking exists` under events, which is now until T212"
+    },
+    {
+      "path": "docs/data-model.md",
+      "symbols": [],
+      "reason": "The two tables, and where `id_switch` comes from"
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "The stage in the diagram, the tracking/ row, and ADR-016's state"
+    },
+    {
+      "path": "docs/decisions/016-tracklet-linking.md",
+      "symbols": [],
+      "reason": "Built: the stage, its tables and what replaced the old guess"
+    },
+    {
+      "path": "docs/glossary.md",
+      "symbols": [],
+      "reason": "The `Track, player` row: linking exists, and the player's number is its first tracklet's"
+    },
+    {
+      "path": "docs/evidence/T211.md",
+      "symbols": [],
+      "reason": "C5, what checks each criterion, and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/evidence/README.md",
+      "symbols": [],
+      "reason": "The row for T211.md"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "What is done, the next step, the known gap that T212 closes, and the command for T213"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T211 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/pipeline/teams.py: run_teams, a stage that combines two modules and lives in pipeline/",
+    "tests/test_ball_tracking.py: MissesTwoFrames, a fake detector that reads the frame's number from the corner's brightness, and the test of what a setting redoes",
+    "tests/test_several_files.py: KeepImages replaces H264Writer, so the overlay runs without an encoder",
+    "tests/test_linking.py: `track` and `teams` build small tables for the rule",
+    "docs/evidence/T210.md: the same clips at 5 looks a second, and the script against the drafts in reference/"
+  ],
+  "constraints": [
+    "Never run `scout run` on data/ itself, and never write there: use the temporary copy",
+    "review/, render/ and tracking/ import only core (tests/test_architecture.py), so review/flags.py can't import DoubtReason. The reason goes through the table as text",
+    "The defaults of `linking` stay: T214 judges them against the user's list",
+    "Measured numbers go in docs/evidence/ only",
+    "Import the new module inside the test functions, as AGENTS.md asks"
+  ],
+  "dependencies": [
+    "T210's link_tracklets, mean_colour and `linking` settings, already on main. No new package"
+  ],
+  "decisions": [
+    "`id_switch` now comes from linking and no longer from track_problems. The old guess says `probably the same player` about any two tracks that end and start nearby. In a trial for this plan on both clips' saved detections, most of those pairs were already joined by linking, and most of the rest were different people according to the unreviewed drafts. Keeping both would list doubts twice and contradict the joins",
+    "The kind keeps its name, `id_switch`: it means the same to whoever reads the queue",
+    "`unavailable` for a tracklet joined to none, even without a doubt. PRD principle 1 and CLAUDE.md forbid presenting an unlinked tracklet as a whole player. The number is still filled in, so T212 can group by player_id without a special case",
+    "The player's number is its first tracklet's, as link_tracklets returns. `P` in the overlay tells it from the tracklet's `#`",
+    "Two tables, because a doubt is about a pair and a player number about one tracklet. Stages talk through tables, so review can't get the doubts any other way",
+    "The full run at every frame, and not the saved 5 looks a second of T210: `scout run` refuses fewer looks, and the breaks differ",
+    "No new ADR: ADR-016 already decides the stage, the table and the queue"
+  ],
+  "test_strategy": [
+    "RED scenario, tried for this plan with conftest's video (25 frames, 10 fps) and default settings: a person box 30x80 at x=100 in frames 0 to 9, nobody in 10 to 13, and at x=140 from 14 on. ByteTrack gives tracklets 0 and 1, and the rule joins them. With two people from 14 on, at x=50 and x=150, there are three tracklets and two ties",
+    "Read ids and times from the saved `tracklets` table instead of writing them by hand: ByteTrack confirms a track on its second frame, and its numbers aren't ours",
+    "The missing colour and the clash of teams are tested in the rule (tests/test_linking.py). Here only their text in the queue needs a test, with a hand-made link_doubts table",
+    "C5 depends on the user's footage, so it is evidence and not a test"
+  ],
+  "edge_cases": [
+    "A game with nobody tracked: both tables are saved empty, with their columns, and the later stages run",
+    "A tracklet whose torsos are all empty: mean_colour gives None, and the rule returns a no_colour doubt",
+    "Three or more tracklets in one player: all have the first one's number",
+    "Tracklet 0 is a valid number, so never test a number for truth",
+    "One tracklet in several doubts: one row for each pair"
+  ],
+  "invariants": [
+    "tracklet_players has exactly the tracklets of tracklet_teams, once each",
+    "`tracklets`, `tracklet_teams`, `ball`, `possessions` and `events` don't change, and neither do their stages' versions",
+    "`scout attacks` runs the same stages as before",
+    "The detection cache is untouched"
+  ],
+  "out_of_scope": [
+    "Possession and events by player, and the overlay's top line: T212",
+    "Scoring the joins, or changing the linking settings: T213 and T214",
+    "Giving an uncertain tracklet the team of the player it was joined to",
+    "Ordering the queue by importance, or grouping the doubts of one tie: T403",
+    "Player counts in summary.json"
+  ],
+  "risks": [
+    "Pairs of one person that the rule refuses outright no longer reach the queue. The drafts say a few of them exist on both clips. Say so in the evidence, for T214",
+    "A game's config.yaml with a `review.switch_...` setting would now be refused. None of the games in data/ has one",
+    "The tracklet numbers of a run on this CPU may differ from those on the user's GPU. The list of T213 has to be written from the user's own run",
+    "If the full detection can't finish in the session, use the saved 5 looks a second, as T210 did, and say in the evidence that the clips were not run at every frame. C5 is then only partly met",
+    "In the sandbox, 4 tests fail and 12 can't start at the initial commit: test_attacks.py (3), test_labels.py (1) and test_clip_review.py (12). They need the video encoder or a local port. Leave them alone",
+    "The prompt cites docs/ENGINEERING-STANDARDS.md of the project, which doesn't exist here. CLAUDE.md and AGENTS.md hold the local rules"
+  ]
+}
