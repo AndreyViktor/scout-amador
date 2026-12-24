@@ -114,6 +114,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | [016](decisions/016-tracklet-linking.md) | Linking tracklets offline | Accepted, partly built |
 | [017](decisions/017-flexus.md) | Flexus does the coding tasks | Accepted |
 | [018](decisions/018-ball-box.md) | One fixed square box around each ball label | Accepted |
+| [019](decisions/019-ball-tracker-next.md) | Improve the ball tracker before the attack clips' rule | Accepted |
 
 ## Where later features plug in
 

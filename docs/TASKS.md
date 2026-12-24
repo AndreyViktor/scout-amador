@@ -25,7 +25,7 @@ The last two steps of [the plan](plans/attack-clips.md#steps).
 | T001 | DONE | – | A command that scores a game's clips against a list of its goals and shots: which have a clip, which don't, and how much is left to watch. It sets the format of the list, and allows for approximate times | On go010934 it agrees with [the evidence](evidence/2026-12-attack-clips.md#one-full-half) for the goals on the scoreboard. A bad list is refused, with the line. [Evidências](evidence/T001.md) |
 | T002 | DONE | – | Bring a second full game, ideally from another venue, and mark its goals. Write down its goals and shots with approximate times, in any format, without looking at the clips | The video and the list are on the data drive. [Evidências](evidence/T003.md#method) |
 | T003 | DONE | T001, T002 | Run `scout attacks` on that game and score it. Check that the camera stays in place | Evidence says what was missed, next to [the targets](plans/attack-clips.md#how-we-judge-it). [Evidências](evidence/T003.md) |
-| T004 | BLOCKED | T003 | [AGUARDA_HUMANO] Decide with those numbers: good enough, change the rule, or start on the ball tracker | The decision is in an ADR |
+| T004 | DONE | T003 | Decide with those numbers: good enough, change the rule, or start on the ball tracker | The decision is in an ADR. [Evidências](decisions/019-ball-tracker-next.md) |
 
 ## M1 Data
 
@@ -33,7 +33,7 @@ The last two steps of [the plan](plans/attack-clips.md#steps).
 |---|---|---|---|---|
 | T101 | DONE | – | A game in several files. `scout games add` takes them in order, and detection, goal marking and the overlay read them as one timeline | A video cut in two gives the same tables as the whole one. [Evidências](evidence/T101.md) |
 | T102 | DONE | T101 | Attack clips and label frames from a game in several files, including a clip that starts in one file and ends in the next | The frames of that clip are the expected source frames, with sound. [Evidências](evidence/T102.md) |
-| T103 | BLOCKED | – | [AGUARDA_HUMANO] Say which games clip01, tabela and longer_video come from. `rclone` is installed and signed in, read-only, and go010934 is the second file of the game of 2026-12-09 | `rclone lsf` lists the games |
+| T103 | DONE | – | Install `rclone`, sign in to OneDrive, and say which games clip01, tabela, longer_video and go010934 come from | `rclone lsf` lists the games. [Evidências](evidence/README.md#where-the-clips-come-from) |
 | T104 | TODO | T103 | Try cutting a clip through `rclone serve http`, without downloading the game: time, bytes read, and whether the frames are right | The numbers are in evidence, and [ADR-009](decisions/009-storage.md) says which way we cut |
 | T105 | TODO | T101, T104 | The storage interface, with local files and OneDrive. The tests use a fake `rclone` | A game in OneDrive can be added and fetched. A fetch that is cut off never leaves a file that looks whole |
 | T106 | TODO | T105 | On a full-game run, the fetched copy goes away once every detect chunk is saved | Tests show that it does, and that the user's own files are never removed |
