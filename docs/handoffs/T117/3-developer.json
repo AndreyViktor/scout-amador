@@ -1,0 +1,93 @@
+{
+  "version": "0.3.0",
+  "task": "T117",
+  "role": "developer",
+  "summary": "`scout speed <game>` times reading, the detect stage's own loop, and the detector in batches, in half precision and with TensorRT, and writes benchmark/speed.csv. It ran on a copy of tabela on the CPU. Half precision on a GPU and the TensorRT build were not run in this session.",
+  "evidence": [
+    "docs/evidence/T117.md"
+  ],
+  "decisions": [
+    "The engine row runs detect_chunk over the whole video, and the timing wrapper ends it when `seconds` have passed. The plan would have timed one frame to choose a number of frames, but the start of a read would make that guess wrong on a fast GPU",
+    "Because of that, `frames` in the engine row counts the detector's calls, not the rows detect_chunk returns: they are lost when the loop is ended. With detect.every above 1, both rows count only analysed frames",
+    "The decode row reads for `seconds` or to the end of the video, so it can cover more frames than the engine row. Both are per frame. It also runs first, so the engine row reads from a warm file cache",
+    "wait_ms is a lower bound for the GPU's idle time, because the detector's own time includes work on the CPU. The docs say so",
+    "The packages TensorRT needs are checked before the export: tensorrt, polygraphy, onnx and onnxconverter_common. The note names the missing ones and gives the install command",
+    "The tester's test was kept as it was. New tests were added to the same file"
+  ],
+  "deviations": [],
+  "components": [
+    {
+      "path": "src/scout_amador/pipeline/speed.py",
+      "symbols": [
+        "run_speed"
+      ]
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "speed"
+      ]
+    },
+    {
+      "path": "src/scout_amador/detection/base.py",
+      "symbols": [
+        "Unsupported",
+        "Detector",
+        "CropTop"
+      ]
+    },
+    {
+      "path": "src/scout_amador/detection/rfdetr.py",
+      "symbols": [
+        "RfdetrDetector",
+        "device_name",
+        "TENSORRT_PACKAGES"
+      ]
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "SpeedConfig"
+      ]
+    },
+    {
+      "path": "src/scout_amador/core/schemas.py",
+      "symbols": [
+        "SCHEMAS"
+      ]
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_speed.py",
+      "symbols": [
+        "test_the_wait_is_the_time_outside_the_detector",
+        "test_each_measurement_stops_after_the_batch_that_crosses_the_limit",
+        "test_a_limit_shorter_than_one_batch_still_measures_one",
+        "test_the_engine_row_ends_with_the_video",
+        "test_a_batch_larger_than_the_video_repeats_its_frames",
+        "test_skipped_frames_are_not_counted",
+        "test_what_the_machine_cannot_do_is_a_note_and_the_rest_goes_on",
+        "test_a_crash_keeps_the_rows_measured_before_it",
+        "test_a_batch_gives_one_result_per_image_in_order_at_the_engine_size",
+        "test_half_precision_runs_under_autocast_only_when_asked_for",
+        "test_half_precision_on_the_cpu_is_refused",
+        "test_only_running_out_of_memory_becomes_a_reason",
+        "test_tensorrt_says_which_of_the_two_is_missing",
+        "test_tensorrt_builds_and_runs_an_engine_of_the_engine_size",
+        "test_the_roof_crop_applies_to_batches_and_tensorrt",
+        "test_the_real_model_runs_a_batch_in_half_precision_on_this_gpu"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_speed.py",
+      "reason": "Adds tests for C2 to C5 and their imports. The tester's RED test and its fake detector are unchanged"
+    },
+    {
+      "path": "tests/test_config.py",
+      "reason": "Adds three wrong `speed` settings to test_wrong_settings_are_refused. The existing cases are unchanged"
+    }
+  ]
+}

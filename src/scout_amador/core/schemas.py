@@ -99,6 +99,18 @@ SCHEMAS: dict[str, dict[str, pl.DataType | type[pl.DataType]]] = {
         "source": pl.String,
         "state": pl.String,
     },
+    "speed": {
+        "device": pl.String,
+        "measure": pl.String,
+        "runtime": pl.String,
+        "precision": pl.String,
+        "batch": pl.Int64,
+        "frames": pl.Int64,
+        "ms_per_frame": pl.Float64,
+        "wait_ms": pl.Float64,
+        "setup_s": pl.Float64,
+        "note": pl.String,
+    },
 }
 
 

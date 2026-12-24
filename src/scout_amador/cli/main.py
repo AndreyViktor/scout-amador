@@ -312,6 +312,35 @@ def bench(
 
 
 @app.command()
+def speed(game: GameId, config: ConfigFile = None) -> None:
+    """Time the detector on this machine: batches, half precision, TensorRT, and the wait for frames."""
+    import polars as pl
+
+    from scout_amador.pipeline.speed import FILE, run_speed
+
+    ws, settings = _open(game, config)
+    df = run_speed(ws, settings, typer.echo)
+    with pl.Config(
+        tbl_formatting="ASCII_MARKDOWN",
+        tbl_hide_column_data_types=True,
+        tbl_hide_dataframe_shape=True,
+        tbl_rows=-1,
+        tbl_cols=-1,
+        tbl_width_chars=1000,
+        fmt_str_lengths=300,
+        float_precision=1,
+    ):
+        typer.echo(str(df))
+    engine = df.row(by_predicate=pl.col("measure") == "engine", named=True)
+    typer.echo(
+        f"in the engine's loop, the detector waits {engine['wait_ms'] / engine['ms_per_frame']:.0%} "
+        "of the time for frames: "
+        f"{engine['wait_ms']:.1f} of {engine['ms_per_frame']:.1f} ms per frame\n"
+        f"wrote {ws.benchmark_dir / FILE}"
+    )
+
+
+@app.command()
 def inspect(
     game: GameId,
     table: Annotated[str | None, typer.Argument(help="Table to show; leave out to list them.")] = None,

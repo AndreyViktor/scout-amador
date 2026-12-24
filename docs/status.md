@@ -44,11 +44,15 @@
 
 - `scout clean` lists the run folders that no current run uses, and removes them only with `--remove`: [check](evidence/T901.md). It hasn't removed anything in `data/` yet.
 
+## Done for the GPU (M1)
+
+- `scout speed` times batches, half precision and TensorRT, and how long the detector waits for frames: [check](evidence/T117.md). It has only run on this Mac's CPU. TensorRT has never been built.
+
 ## Next step
 
 - **The user:** T004, deciding from [T003's numbers](evidence/T003.md): good enough, change the rule, or start on the ball tracker.
 - **Claude:** T204, putting the path search in the `ball` stage, the next step of the ball tracker. It doesn't depend on T004. For linking, T211 comes next: the stage and its table. [Flexus](flexus.md) does the coding tasks.
-- **The user, for M1:** T112, allowing a few test drafts on the Claude subscription. [The command](evidence/T111.md#for-t112) needs another `--name`.
+- **The user, for M1:** T118, renting an L4 for [the speed test](evidence/T117.md#for-t118). And T112, allowing a few test drafts on the Claude subscription. [The command](evidence/T111.md#for-t112) needs another `--name`.
 
 ## Pending decisions
 

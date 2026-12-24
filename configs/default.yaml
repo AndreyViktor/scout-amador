@@ -160,3 +160,10 @@ export:
   # Side of the square box written around each ball label, in pixels at 1080p; scaled to the real frame height.
   # Labels hold no size, so every ball gets the same one (ADR-018).
   ball_box_px: 16
+
+# Only `scout speed` reads this. No stage does. The model, device and crop come from `detect`.
+speed:
+  # Each measurement stops soon after this long. There are three, plus two for each batch size.
+  seconds: 20
+  # Images given to the detector at once. TensorRT is measured with the largest only.
+  batches: [1, 4, 8]

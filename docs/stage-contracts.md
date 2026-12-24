@@ -96,6 +96,29 @@ Runs with `scout attacks`, not with `scout run`.
 
 Going back to the settings of a removed folder means running its stage again. For `detect`, that needs the footage.
 
+### Speed test
+
+`scout speed <game>` times the detector on this machine and writes [one table](data-model.md#speed-test), `benchmark/speed.csv`. It needs only the video, changes no run, and saves no detections. The model, the device and the crop come from the game's `detect` settings. **Settings:** `speed`, which no stage reads.
+
+| Row | What is timed |
+|---|---|
+| `decode` | Reading the video, and nothing else |
+| `engine` | The detect stage's own loop, one frame at a time in full precision. `wait_ms` is what it spends outside the detector: reading, motion and colours |
+| `detector`, `pytorch` | The same frames from memory, for each batch size, in full and in half precision |
+| `detector`, `tensorrt` | The same in half precision, with the largest batch only, because each size needs its own build |
+
+- **Time:** each row stops after the batch that crosses `speed.seconds`. Loading, building and the first call of each kind come on top, in `setup_s`.
+- **What the machine can't do** is a row with a note instead of a time: half precision on the CPU, too little memory, or TensorRT without an NVIDIA GPU or its packages. Any other error stops the command, and the rows so far stay in the table.
+- **`wait_ms` is the least the GPU waits.** The detector's own time includes preparing the image and reading the result, and part of that is also the CPU's work.
+- **It says nothing about quality.** Whether detections stay as good in half precision or with TensorRT is not checked.
+
+TensorRT's packages exist for Linux only and aren't in the lockfile. On the rented machine, install them by hand and stop uv from removing them. Not tried yet:
+
+```bash
+uv pip install "rfdetr[tensorrt]==1.13.2"     # the version in pyproject.toml
+uv run --no-sync scout speed <game>
+```
+
 ### Drafting
 
 `scout draft <clip>...` lets Claude draft the ball labels of one or more clips, on the user's subscription ([ADR-015](decisions/015-opus-drafts.md)). Full games are refused. **Settings:** `draft`, which no stage reads. They come from the defaults and `--config`, not from a game's own `config.yaml`. `--name` changes the name the drafts are saved under.

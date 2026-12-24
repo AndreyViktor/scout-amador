@@ -39,7 +39,7 @@ data/games/<id>/
   labels/              ball.parquet, meta.json, drafts/<name>.parquet; from scout draft also <name>.csv and <name>.json,
                        what Claude wrote and replied, kept even if the draft was refused.
                        A good place for possession.csv and players.csv, which a person writes: see Labels
-  benchmark/           results.json, candidates_<model>.parquet
+  benchmark/           results.json, candidates_<model>.parquet; speed.csv, from the last scout speed
   export/coco/         copies of the reviewed frames, <id>-<n>.jpg, and _annotations.coco.json, from scout export;
                        replaced whole each time
   export/wasb/<id>/<first frame>/   the same frames for WASB, from scout export --format wasb: one folder for each stretch
@@ -179,6 +179,23 @@ tracklet,player
 **The list is for one run.** When players are tracked again, the numbers can mean other people. The command only notices if a number is missing or doesn't exist, so write the list again.
 
 In both files, capitals in teams and players don't matter, nor do spaces around a value. Extra columns, blank lines, quotes and bad lines work as in the list of goals and shots.
+
+## Speed test
+
+**`benchmark/speed.csv`** (`speed`), from `scout speed`: one row per measurement. Each run replaces it. Cells are empty where they don't apply. [What is measured](stage-contracts.md#speed-test).
+
+| Column | Type | Meaning |
+|---|---|---|
+| `device` | string | The device and its hardware, such as `cuda (Tesla L4)` or `mps (arm64)` |
+| `measure` | string | `decode` (reading the video alone), `engine` (the detect stage's own loop) or `detector` |
+| `runtime` | string | `pytorch` or `tensorrt` |
+| `precision` | string | `full` or `half` |
+| `batch` | int | Images given to the detector at once |
+| `frames` | int | Frames done in the time measured |
+| `ms_per_frame` | float | Total time over `frames`. Empty if this machine can't do it: `note` says why |
+| `wait_ms` | float | `engine` only: the part of `ms_per_frame` spent outside the detector |
+| `setup_s` | float | Loading or building, and the first call. Not part of `ms_per_frame` |
+| `note` | string | Why there is no time |
 
 ## Manifest
 

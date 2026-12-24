@@ -156,6 +156,11 @@ class ExportConfig(Section):
     ball_box_px: float = Field(gt=0, allow_inf_nan=False)
 
 
+class SpeedConfig(Section):
+    seconds: float = Field(gt=0, allow_inf_nan=False)
+    batches: list[Annotated[int, Field(ge=1)]] = Field(min_length=1)
+
+
 class EngineConfig(Section):
     pitch: PitchConfig
     detect: DetectConfig
@@ -171,6 +176,7 @@ class EngineConfig(Section):
     scoring: ScoringConfig
     draft: DraftConfig
     export: ExportConfig
+    speed: SpeedConfig
 
 
 def default_config_path() -> Path:

@@ -15,6 +15,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, task-evidence, progress, lint, format, test. No session writes in `data/`.
 
-**State:** the RED is written in `tests/test_speed.py`. It fails with an ImportError, because `pipeline/speed.py` doesn't exist yet. Next is the developer's implementation, starting with the settings and the table.
+**State:** implemented, and waiting for the review. The command ran from start to finish on a temporary copy of tabela, on the CPU: [evidence](evidence/T117.md).
 
-**Blockers:** none. The sandbox has no GPU, so the real run there is on the CPU. TensorRT is first tried in T118.
+**Blockers:** none. The sandbox has no GPU, so half precision on the Mac's GPU was not run in the session. TensorRT is first tried in T118.

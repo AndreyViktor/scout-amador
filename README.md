@@ -76,6 +76,7 @@ A full game takes over an hour on an M1: [first results](docs/evidence/2026-12-a
 | `scout import-draft <clip> <csv> --name <model>` | Check and add a model's ball draft |
 | `scout export <clip>` | Write the reviewed ball labels and their frames as COCO, to train a box detector. `--format wasb` writes them for WASB |
 | `scout bench <clip> --model rfdetr-small@1280` | Score a ball detector, and the tracker on what it finds, on a labelled clip |
+| `scout speed <game>` | Time the detector on this machine: batches, half precision, TensorRT, and the wait for frames. [What it measures](docs/stage-contracts.md#speed-test) |
 
 ## More
 
