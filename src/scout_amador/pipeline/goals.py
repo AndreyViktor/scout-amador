@@ -22,9 +22,7 @@ def open_goals(ws: Workspace, config: EngineConfig, at_s: float) -> GoalSession:
     n = round(at_s * info.fps)
     if not 0 <= n < info.frames:
         raise ScoutError(f"--at must be between 0 and {info.frames / info.fps:.0f} seconds")
-    still = next(read_frames(ws.video(), n, n + 1), None)
-    if still is None:
-        raise ScoutError(f"cannot read frame {n} of {ws.id!r}")
-    jpeg = cv2.imencode(".jpg", still[1], [cv2.IMWRITE_JPEG_QUALITY, 92])[1].tobytes()
+    _, still = next(read_frames(ws.videos(), n, n + 1))  # raises if the frame can't be read
+    jpeg = cv2.imencode(".jpg", still, [cv2.IMWRITE_JPEG_QUALITY, 92])[1].tobytes()
     marked = {goal: [list(p) for p in polygon] for goal, polygon in config.attacks.goals.items()}
     return GoalSession(ws.id, jpeg, info.width, info.height, marked, lambda goals: save_goals(ws, goals))

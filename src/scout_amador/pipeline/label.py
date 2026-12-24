@@ -32,6 +32,7 @@ def _positions(df: pl.DataFrame, n: int) -> list[list[float] | None]:
 
 
 def open_session(ws: Workspace, start_from: str | None, say: Callable[[str], None]) -> LabelSession:
+    ws.require_one_file()
     store, meta = LabelStore(ws.labels_dir), label_meta(ws)
     if len(list(ws.frames_dir.glob("*.jpg"))) != meta.frames:
         say(f"extracting {meta.frames} frames")

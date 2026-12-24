@@ -30,7 +30,7 @@ An S3-compatible store comes later. Which one is DP-04 in [CLAUDE.md](../../CLAU
 - A game has to be fetched before it can be analysed.
 
 ### Neutral
-- Until M1, the engine reads a single local file per game.
+- Until the storage interface exists (T105), the engine reads local files only. Clips and label frames still need a game in one file (T102).
 
 ## Alternatives considered
 

@@ -20,4 +20,4 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Blockers:** none.
 
-**State:** RED written in `tests/test_several_files.py`: C1 and C2 fail at `games add` with two files. C3 to C6 have no test yet, and C7 is evidence. Next: the developer.
+**State:** implemented. C1 to C6 have tests in `tests/test_several_files.py`, and C7 is in [the evidence](evidence/T101.md). Next: the review.

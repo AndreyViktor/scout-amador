@@ -89,15 +89,31 @@ class Workspace:
         self.dir.mkdir(parents=True, exist_ok=True)
         self._info_path.write_text(info.model_dump_json(indent=2) + "\n")
 
+    def videos(self) -> list[tuple[Path, int]]:
+        """The source files in playing order, each with its number of frames, as `read_frames` takes them.
+
+        Only the detect stage, rendering and frame extraction may need them.
+        """
+        # An absolute path replaces the folder.
+        found = [(self.dir / f.path, f.frames) for f in self.info.files]
+        for path, _ in found:
+            if not path.exists():
+                raise ScoutError(f"the source video of {self.id!r} isn't here: {path}")
+        return found
+
+    def require_one_file(self) -> None:
+        """Refuse a game in several files, for what can't read them yet."""
+        n = len(self.info.files)
+        if n != 1:
+            raise ScoutError(
+                f"{self.id!r} is in {n} files; clips and label frames from several files "
+                "aren't supported yet (task T102)"
+            )
+
     def video(self) -> Path:
-        """The source video. Only the detect stage, rendering and frame extraction may need it."""
-        files = self.info.files
-        if len(files) != 1:
-            raise ScoutError("games split over several files aren't supported yet (roadmap M1)")
-        path = self.dir / files[0].path  # an absolute path replaces the folder
-        if not path.exists():
-            raise ScoutError(f"the source video of {self.id!r} isn't here: {path}")
-        return path
+        """The only source file, for clips and label frames."""
+        self.require_one_file()
+        return self.videos()[0][0]
 
     @property
     def config_path(self) -> Path | None:

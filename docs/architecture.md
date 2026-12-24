@@ -42,7 +42,7 @@ What each stage reads, writes and does is in [stage-contracts.md](stage-contract
 
 ## How caching works
 
-- **Key.** A stage's run folder is named by a hash of its name and version, the settings it declares, and the keys of the stages it reads. `detect` also includes the video's fingerprint, saved when the game was added, so the video itself isn't needed to check.
+- **Key.** A stage's run folder is named by a hash of its name and version, the settings it declares, and the keys of the stages it reads. `detect` also includes the fingerprints of the video's files, in order, saved when the game was added, so the files themselves aren't needed to check.
 - **Run id.** Each time a stage really runs, its manifest gets a new run id and records the run ids it was built from.
 - **Up to date** means three things: the manifest exists, every output file is there, and the recorded run ids are still the current ones.
 - **So:** changing `teams` re-runs `teams` and what follows it. Deleting an output re-runs its stage and what follows it. Going back to earlier settings is free, because the old folder is still there.
@@ -71,7 +71,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | `evaluation/` | Ball scoring by zone, attack clips against a list | Player and event metrics |
 | `render/` | Drawing on frames | |
 | `storage/` | Game workspaces | Storage interface and OneDrive adapter (M1) |
-| `pipeline/` | Stages, runner, benchmark, adding games, overlay, attack clips and their score | Games split over several files (M1) |
+| `pipeline/` | Stages, runner, benchmark, adding games, overlay, attack clips and their score | Clips and label frames from several files (T102) |
 | `cli/` | The `scout` command | `clip`, `draft` and `export` (M1) |
 
 ## Stack

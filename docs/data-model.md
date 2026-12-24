@@ -5,7 +5,7 @@ The schemas in code are in [`core/schemas.py`](../src/scout_amador/core/schemas.
 ## Conventions
 
 - **Coordinates** are pixels of the source video. The origin is the top left, and y grows downwards.
-- **Frames** count from 0. `time_s` is frame ÷ fps, in seconds. Sources must have a constant frame rate, so the two always agree.
+- **Frames** count from 0. `time_s` is frame ÷ fps, in seconds. Sources must have a constant frame rate, so the two always agree. In a game in several files, both count from the start of the game, not of each file.
 - **Boxes** are `x1, y1` (top left) and `x2, y2` (bottom right).
 - **Scores** go from 0 to 1. They rank candidates of one source and are not probabilities.
 - **Null** means there is no value. It is never written as 0 or an empty string.
@@ -23,10 +23,10 @@ The schemas in code are in [`core/schemas.py`](../src/scout_amador/core/schemas.
 
 ```
 data/games/<id>/
-  game.json            what the source is: files, frames, fps, size, fingerprint
+  game.json            what the source is: files in playing order, each with its frames and fingerprint; fps and size
   config.yaml          settings for this game, on top of configs/default.yaml
   goals.yaml           goal regions, written by scout mark-goals; they win over config.yaml
-  source.mp4           the video, if it was copied in
+  source.mp4           the video, if it was copied in; several files are source-1.mp4, source-2.mp4 and so on
   runs/<stage>/<key>/  the stage's tables and manifest.json
   runs/latest.json     which run folder of each stage is current
   runs/latest-attacks.json   the same, for scout attacks

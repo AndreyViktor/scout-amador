@@ -16,7 +16,7 @@ from scout_amador.detection.base import Detector
 from scout_amador.detection.registry import make_detector
 from scout_amador.motion.candidates import motion_candidates, to_gray
 from scout_amador.teams.color import torso_histogram
-from scout_amador.video.reader import read_frames
+from scout_amador.video.reader import Video, read_frames
 
 from .stage import Context, write_table
 
@@ -28,7 +28,7 @@ IDS_PER_FRAME = 1000
 Window = tuple[int, np.ndarray, np.ndarray | None, np.ndarray, np.ndarray | None]
 
 
-def windows(video: Path, start: int, stop: int, lag: int) -> Iterator[Window]:
+def windows(video: Video, start: int, stop: int, lag: int) -> Iterator[Window]:
     """Yield (frame, image, gray lag frames before, gray, gray lag frames after) for start to stop - 1.
 
     Reads lag frames past both ends, so results don't depend on where chunks begin.
@@ -54,7 +54,7 @@ def windows(video: Path, start: int, stop: int, lag: int) -> Iterator[Window]:
 
 
 def detect_chunk(
-    video: Path, start: int, stop: int, fps: float, detector: Detector, c: DetectConfig
+    video: Video, start: int, stop: int, fps: float, detector: Detector, c: DetectConfig
 ) -> dict[str, list[dict]]:
     rows: dict[str, list[dict]] = {name: [] for name in TABLES}
     if c.motion.enabled:
@@ -107,7 +107,7 @@ def run_detect(ctx: Context) -> None:
     ctx.notes["chunks"] = {"total": len(chunks), "run": len(todo)}
     if not todo:
         return
-    video = ctx.workspace.video()
+    video = ctx.workspace.videos()
     detector = make_detector(c.model, c.device, c.crop_top)
     ctx.notes["detector"] = detector.describe()
     for i, start, stop in todo:
@@ -115,7 +115,7 @@ def run_detect(ctx: Context) -> None:
         rows = detect_chunk(video, start, stop, info.fps, detector, c)
         got, expected = len(rows["frames"]), sum(n % c.every == 0 for n in range(start, stop))
         if got != expected:
-            raise ScoutError(f"chunk {i}: expected {expected} frames from {video}, got {got}")
+            raise ScoutError(f"chunk {i}: expected {expected} frames of {info.id!r}, got {got}")
         for name in TABLES:
             write_table(part(name, i), name, table(name, rows[name]))
         rate = got / (time.perf_counter() - t0)

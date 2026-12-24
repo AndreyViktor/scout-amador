@@ -54,14 +54,19 @@ def games_list() -> None:
 @games.command("add")
 def games_add(
     game: GameId,
-    video: Path,
+    videos: Annotated[
+        list[Path],
+        typer.Argument(
+            metavar="VIDEO", help="The video. If it is in several files, all of them, in playing order."
+        ),
+    ],
     clip: Annotated[bool, typer.Option("--clip", help="A short sample, not a full game.")] = False,
-    copy: Annotated[bool, typer.Option("--copy", help="Copy the video into the data folder.")] = False,
+    copy: Annotated[bool, typer.Option("--copy", help="Copy the files into the data folder.")] = False,
 ) -> None:
-    """Add a constant-frame-rate video."""
+    """Add a constant-frame-rate video, in one file or several."""
     from scout_amador.pipeline.register import register
 
-    ws = register(data_root(), game, video, "clip" if clip else "game", copy)
+    ws = register(data_root(), game, videos, "clip" if clip else "game", copy)
     typer.echo(f"added {ws.dir}")
 
 

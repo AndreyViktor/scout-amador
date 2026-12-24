@@ -1,0 +1,53 @@
+{
+  "version": "0.3.0",
+  "task": "T101",
+  "role": "developer",
+  "summary": "scout games add takes a game's files in playing order. Detection, goal marking and the overlay read them as one timeline. Sets that don't belong together are refused, and a missing or short file is an error. On part of tabela with the real detector, the cut video gives the same tables as the whole one. scout attacks and scout label refuse such a game until T102.",
+  "evidence": ["docs/evidence/T101.md"],
+  "decisions": [
+    "read_frames raises for a short file only when it gets a list with recorded frame counts. With one Path it still just stops, as before",
+    "Games in one file go through the same list, so a file that got shorter now gives the reader's error, which names the file and frame. open_goals lost its own check for that",
+    "Workspace.require_one_file holds the refusal, shared by video(), find_attacks and open_session",
+    "The frame count check in run_detect stays as a guard, and its message names the game instead of a file",
+    "find_attacks refuses several files before it asks for goals, so nobody marks goals for clips they can't get yet"
+  ],
+  "deviations": [
+    {
+      "reason": "C6: without a check at the start, open_session writes labels/meta.json and says it is extracting frames before it refuses",
+      "paths": ["src/scout_amador/pipeline/label.py"]
+    }
+  ],
+  "components": [
+    {"path": "src/scout_amador/video/reader.py", "symbols": ["Video", "read_frames", "_read_file"]},
+    {"path": "src/scout_amador/storage/workspace.py", "symbols": ["Workspace.videos", "Workspace.require_one_file", "Workspace.video"]},
+    {"path": "src/scout_amador/pipeline/register.py", "symbols": ["register", "_check"]},
+    {"path": "src/scout_amador/pipeline/detect.py", "symbols": ["run_detect", "windows", "detect_chunk"]},
+    {"path": "src/scout_amador/pipeline/goals.py", "symbols": ["open_goals"]},
+    {"path": "src/scout_amador/pipeline/overlay.py", "symbols": ["render_overlay"]},
+    {"path": "src/scout_amador/pipeline/attacks.py", "symbols": ["find_attacks"]},
+    {"path": "src/scout_amador/pipeline/label.py", "symbols": ["open_session"]},
+    {"path": "src/scout_amador/cli/main.py", "symbols": ["games_add"]}
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_several_files.py",
+      "symbols": [
+        "test_copies_get_a_name_each_and_keep_their_fingerprint",
+        "test_one_copied_file_keeps_its_plain_name",
+        "test_any_range_has_the_numbers_of_the_game",
+        "test_goal_marking_shows_a_frame_of_a_later_file",
+        "test_the_overlay_is_the_same_over_several_files",
+        "test_files_that_do_not_belong_together_are_refused",
+        "test_a_missing_file_is_named",
+        "test_a_file_shorter_than_recorded_is_an_error_and_not_a_shift",
+        "test_clips_and_label_frames_refuse_several_files_before_any_work"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_several_files.py",
+      "reason": "Adds the tests for C3 to C6, and more for C1 and C2, to the file the plan names, with their imports and helpers. The module's docstring is wider. The tester's tests and fixtures are unchanged."
+    }
+  ]
+}

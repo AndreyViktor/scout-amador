@@ -18,6 +18,10 @@
 - `scout score-attacks`, which scores a game's clips against a list of its goals and shots: [check](evidence/T001.md).
 - Decided from that half: mark only the goal mouths, not the area in front of them.
 
+## Done for games in several files
+
+- `scout games add` takes a game's files in playing order. Detection, goal marking and the overlay read them as one timeline: [check](evidence/T101.md).
+
 ## Next step
 
 - **The user:** T002, a second game with such a list, ideally from another venue. Without it we don't know what the clips miss.
@@ -32,7 +36,8 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 | Gap | Task |
 |---|---|
 | Attack clips have been tried on one half, and missed goals and shots aren't measured. The command to measure them exists, but not a list that covers a whole game | T002, T003 |
-| A game must be one local file | T101, T102, T105 |
+| `scout attacks` and `scout label` refuse a game in several files | T102 |
+| Footage must be on this Mac: no OneDrive yet | T105 |
 | Not in the CLI yet: `clip`, `draft`, `export` | T108, T111, T115, T116 |
 | Nothing has run on Linux or CUDA. The lockfile covers it, untested | T118 |
 | The ball baseline picks the strongest candidate in each frame, without looking around it | T203, T204 |

@@ -4,11 +4,11 @@ What each stage reads, writes and does. Columns are in [data-model.md](data-mode
 
 ## detect
 
-- **Reads:** the source video. **Settings:** `detect`, except the device.
+- **Reads:** the source video. Several files are read as one timeline, in the order they were added. **Settings:** `detect`, except the device.
 - **Writes, in parts:** `persons`, `ball_candidates`, `frames`.
 - **Does:** runs the detector on every frame, saves the torso histogram of each person, and finds small moving blobs. A pixel counts as moving when it differs from both an earlier and a later frame. With `every` above 1, it analyses only the frames that number divides. With `crop_top`, the detector doesn't see the top of the frame. Motion always sees all of it.
 - **Resumes** at the first chunk with a missing part.
-- **Limits:** the stock model finds few balls. Motion also finds feet, shadows and reflections. The first and last frames of a video have no motion candidates. One file per game for now.
+- **Limits:** the stock model finds few balls. Motion also finds feet, shadows and reflections. The first and last frames of a video have no motion candidates. Time that wasn't recorded between two files isn't represented. A file with fewer frames than when it was added stops the stage with an error.
 
 ## players
 
@@ -71,7 +71,7 @@ Runs with `scout attacks`, not with `scout run`.
 
 ### Attack clips
 
-`scout attacks <game>` runs `detect`, `ball` and `attacks`, looking at the ball `looks_per_second` times a second and without motion candidates. It has its own detection run, so it neither reuses nor replaces the one from `scout run`. Then it cuts the clips into `attacks/`. Only clips it made itself are ever replaced or removed. `attacks.csv` is rewritten every time, so keep notes elsewhere.
+`scout attacks <game>` runs `detect`, `ball` and `attacks`, looking at the ball `looks_per_second` times a second and without motion candidates. It has its own detection run, so it neither reuses nor replaces the one from `scout run`. Then it cuts the clips into `attacks/`. Only clips it made itself are ever replaced or removed. `attacks.csv` is rewritten every time, so keep notes elsewhere. A game in several files is refused before any detection, until T102.
 
 `scout mark-goals <game>` opens a page, on this computer only, to click the corners of each goal mouth. `--at` picks the second to show.
 
@@ -100,7 +100,7 @@ Anything else is rejected, with the reasons. Nothing is repaired silently.
 
 ### Label tool
 
-`scout label <clip>` opens the browser tool on this computer only. It starts from the saved labels, or from a draft if there are none. Every change is saved and logged at once. "Next unreviewed" goes to interpolated positions first.
+`scout label <clip>` opens the browser tool on this computer only. It starts from the saved labels, or from a draft if there are none. Every change is saved and logged at once. "Next unreviewed" goes to interpolated positions first. A clip in several files is refused, until T102.
 
 ### Overlay
 

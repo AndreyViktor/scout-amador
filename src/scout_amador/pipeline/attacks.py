@@ -33,7 +33,9 @@ def clip_name(clip: dict) -> str:
 
 
 def find_attacks(ws: Workspace, config: EngineConfig, say: Callable[[str], None]) -> pl.DataFrame:
-    if not config.attacks.goals:  # said now, not after an hour of detection
+    # Both said now, not after an hour of detection.
+    ws.require_one_file()
+    if not config.attacks.goals:
         raise ScoutError(f"no goals marked; use `scout mark-goals {ws.id}`")
     done = run_pipeline(ATTACK_STAGES, ws, attack_config(config, ws.info.fps), say, RECORD)
     return read_table(done["attacks"].dir, "attack_clips")

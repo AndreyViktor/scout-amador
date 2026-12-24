@@ -40,7 +40,7 @@ def render_overlay(
     trail: list[tuple[float, float, float]] = []
     out.parent.mkdir(parents=True, exist_ok=True)
     with H264Writer(out, info.width, info.height, info.fps) as writer:
-        for n, image in read_frames(ws.video(), start, stop):
+        for n, image in read_frames(ws.videos(), start, stop):
             t, ball = n / info.fps, balls.get(n)
             ball = ball if ball and ball["x"] is not None else None
             if ball:

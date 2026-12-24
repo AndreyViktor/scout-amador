@@ -31,7 +31,7 @@ The last two steps of [the plan](plans/attack-clips.md#steps).
 
 | ID | State | Depends on | Delivery | Done when |
 |---|---|---|---|---|
-| T101 | IN_PROGRESS | – | A game in several files. `scout games add` takes them in order, and detection, goal marking and the overlay read them as one timeline | A video cut in two gives the same tables as the whole one |
+| T101 | IN_PROGRESS | – | A game in several files. `scout games add` takes them in order, and detection, goal marking and the overlay read them as one timeline | A video cut in two gives the same tables as the whole one. [Evidências](evidence/T101.md) |
 | T102 | TODO | T101 | Attack clips and label frames from a game in several files, including a clip that starts in one file and ends in the next | The frames of that clip are the expected source frames, with sound |
 | T103 | BLOCKED | – | [AGUARDA_HUMANO] Install `rclone`, sign in to OneDrive, and say which games clip01, tabela, longer_video and go010934 come from | `rclone lsf` lists the games |
 | T104 | TODO | T103 | Try cutting a clip through `rclone serve http`, without downloading the game: time, bytes read, and whether the frames are right | The numbers are in evidence, and [ADR-009](decisions/009-storage.md) says which way we cut |

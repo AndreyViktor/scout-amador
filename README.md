@@ -25,6 +25,14 @@ uv run scout inspect friday                                # list the tables
 uv run scout inspect friday events
 ```
 
+If the camera split the recording, give all its files in playing order:
+
+```bash
+uv run scout games add friday-game ~/Videos/part1.mp4 ~/Videos/part2.mp4
+```
+
+They become one game with one timeline. The order you give is the order used, and the files need the same size and frame rate. `scout attacks` and `scout label` can't use such a game yet.
+
 The video needs a constant frame rate. Set the vest colours of each game in `data/games/<id>/config.yaml`:
 
 ```yaml
@@ -54,7 +62,7 @@ A full game takes over an hour on an M1: [first results](docs/evidence/2026-12-a
 
 | Command | Does |
 |---|---|
-| `scout games add`, `scout games list` | Add a video; list what is there |
+| `scout games add`, `scout games list` | Add a video, in one file or several; list what is there |
 | `scout run <game>` | Analyse it, skipping what is already done |
 | `scout mark-goals <game>` | Mark the two goals in the browser |
 | `scout attacks <game>` | Cut a clip each time the ball gets near a goal |
