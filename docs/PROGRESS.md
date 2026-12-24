@@ -15,6 +15,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, task-evidence, progress, lint, format, test. No session writes in `data/`.
 
-**State:** planned. Next: the failing test.
+**State:** RED confirmed for C1 in `tests/test_clip.py`: `scout clip` does not exist yet (exit code 2, "No such command 'clip'"). Next: the developer writes the command and the cut, then the tests of C2 to C6.
 
 **Blockers:** none.

@@ -1,0 +1,28 @@
+{
+  "version": "0.4.0",
+  "task": "T108",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "tests/test_clip.py::test_clip_starts_on_the_first_frame_at_or_after_the_time[0.1-1]",
+    "cause": "AssertionError: Usage: root [OPTIONS] COMMAND [ARGS]..."
+  },
+  "tests": [
+    {
+      "path": "tests/test_clip.py",
+      "symbols": ["test_clip_starts_on_the_first_frame_at_or_after_the_time"],
+      "criteria": ["C1"]
+    }
+  ],
+  "fixtures": [
+    {"path": "tests/conftest.py", "symbols": ["video"]}
+  ],
+  "limitations": [
+    "Only C1 has a test, and only its first frame, frame count and the existence of frames/0.jpg to frames/14.jpg (15 frames at 30 fps for 0.5 s). C2 (30 fps and the exact count over a 29.97 fps source, sound), C3 (cut_from in game.json), C4 (a join across two files), C5 (refusals and the existing clip), and C6 (the GoPro recording) have no test or evidence yet. The developer writes them.",
+    "The RED fails at the command, before any cutting, so it does not show the cut itself. The frame numbers 1 and 2 come from the planner's rule ceil(t x fps - 0.001) and have not been run against a cut yet.",
+    "The test reads only frame 0 of the new clip, through the brightness of the corner. It does not check that frames 1 to 14 follow in order, nor that each source frame repeats three times at 10 fps to 30 fps.",
+    "The test uses the 10 fps fixture, so it does not exercise a 29.97 fps source, where the fps filter's rounding matters (C2).",
+    "No libx264 fixture: the planned cut always uses libx264 (as to_constant_rate does), so the test runs the cut's real encoder path. The Mac's hardware encoder is not involved.",
+    "Only tests/test_clip.py was run. The full pytest run also includes the sandbox failures named in AGENTS.md (test_attacks.py), which this RED does not depend on."
+  ]
+}
