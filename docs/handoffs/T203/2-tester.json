@@ -1,0 +1,29 @@
+{
+  "version": "0.3.0",
+  "task": "T203",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_a_steady_weak_ball_beats_stronger_candidates_that_jump",
+    "cause": "ModuleNotFoundError: No module named 'scout_amador.tracking.ball_path'"
+  },
+  "tests": [
+    {
+      "path": "tests/test_ball_path.py",
+      "symbols": ["test_a_steady_weak_ball_beats_stronger_candidates_that_jump", "candidates"],
+      "criteria": ["C1"]
+    }
+  ],
+  "fixtures": [],
+  "limitations": [
+    "The RED covers C1 only: a steady weak ball (score 0.2, 10 looks a second, frame height 1000) against a candidate of score 0.5 that jumps between three corners. It asserts state, x, y, size, score and source of best_path, and the x of strongest_candidate on the same table",
+    "The RED fails at the import, so it does not yet run best_path, load_config().ball_path or the settings. The values 0.2 and 0.5 are chosen so that the planned start_cost (0.5) and the corner jumps (faster than max_speed) keep the other candidate out of the path; this is the planner's prototype, not checked in code yet",
+    "C2 (a short gap filled as inferred without size, score or source; a long gap unavailable with the path resuming; a lone weak candidate and an empty candidate table unavailable) has no test yet. The developer adds them to tests/test_ball_path.py",
+    "C3 (best_path equals a plain loop of the rule on random tables with a fixed seed; a bad ball_path value is refused in tests/test_config.py; DEFAULT_STAGES and ATTACK_STAGES unchanged) has no test yet",
+    "C4 (clip01's recall, precision, unavailable and the longest runs in docs/evidence/T203.md) is a measurement, not a test",
+    "The candidates helper is a copy of the one in tests/test_ball_tracking.py, kept local so that this file does not import another test module. It can be merged later if the duplication is judged a problem",
+    "The sandbox fails tests/test_attacks.py (video encoder), tests/test_labels.py and tests/test_clip_review.py (local port, PermissionError). They failed before this RED and are not changed by it",
+    "The full suite was run inside the sandbox: 286 passed, plus the RED and the sandbox failures above"
+  ],
+  "test_changes": []
+}

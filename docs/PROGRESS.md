@@ -15,6 +15,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, lint, format, test. No session writes in `data/`.
 
-**State:** planned. Next is the failing test.
+**State:** the RED is written. `tests/test_ball_path.py::test_a_steady_weak_ball_beats_stronger_candidates_that_jump` fails with `ModuleNotFoundError: No module named 'scout_amador.tracking.ball_path'`. Next is the developer's implementation, which must also add the tests for C2 and C3.
 
 **Blockers:** none.
