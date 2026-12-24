@@ -1,0 +1,95 @@
+{
+  "version": "0.3.0",
+  "task": "T111",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "C1 to C7 are proven with a fake claude; the real one was not run here either. Checked here: I broke a copy of the code in 23 ways and 19 failed tests/test_draft.py. The other four break no criterion today: R1 and R2 cover three, and the fourth is not hiding PWD and OLDPWD. An empty CSV, one with a NUL byte and one with a missing field are refused, and the batch goes on. The lab's three run.json files have is_error false and subtype success, as the code expects. The official docs say a failed run exits with a non-zero code, and the one budget stop found captured on the web had exit code 1 and is_error true, so it would stop the batch. The suite in the sandbox has the 4 failures and 12 errors the evidence gives. The RED failed because the command was missing, which is what C3 asks for.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_draft.py::test_claude_gets_the_command_that_worked_and_only_the_frames. It fails with links instead of copies, without --safe-mode, without the prompt on standard input, or when CLAUDECODE, ANTHROPIC_API_KEY or SCOUT_DATA is passed on. The expected arguments match docs/evidence/2026-12-opus-drafting.md."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_draft.py::test_the_prompt_states_the_format_for_this_clip and test_the_example_rows_in_the_prompt_pass_the_importer. The first fails when one source value is left out. I also read the prompt against the 'Draft import' section and _check_row in labels/importer.py: they agree."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "tests/test_draft.py::test_a_good_draft_is_saved_as_a_draft_of_the_clip, the tester's RED, unchanged since. draft_clips saves only what read_draft returns."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "tests/test_draft.py::test_a_refused_draft_is_kept_and_the_next_clip_still_drafted, with a missing row and with no CSV. It fails when a refusal stops the batch or the kept CSV differs from what the fake wrote."
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "tests/test_draft.py::test_a_run_that_stops_ends_the_batch_and_the_next_call_goes_on, seven replies, each after a complete CSV. It fails when the exit code is ignored or a missing is_error counts as success. test_a_refused_clip_is_named_when_a_later_run_stops covers the clips left."
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "The second and third calls in the first test of C5, and tests/test_draft.py::test_a_draft_with_another_name_does_not_count. They fail when nothing is skipped, or when a draft of any name counts."
+    },
+    {
+      "criterion": "C7",
+      "status": "proven",
+      "evidence": "tests/test_draft.py::test_what_is_wrong_beforehand_is_refused_before_any_run, with a good clip first in every case, and test_claude_that_is_not_installed_is_an_error. They fail without the check of the kind, of the name, or of the missing video."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "note",
+      "category": "missing_coverage",
+      "origin": "implementation",
+      "criterion": "C4",
+      "file": "tests/test_draft.py",
+      "problem": "No test covers a run that writes no CSV when an older <name>.csv is there. The code is right: I tried a stopped run that left a complete CSV, then a run without one, and the second was refused. But if _run returned the older file, all 23 tests would still pass, and C5 would be broken on the next call.",
+      "correction": "A test with those two runs, expecting no draft and the older CSV unchanged.",
+      "cause": {
+        "description": "The case without a CSV starts from an empty drafts folder",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R2",
+      "severity": "note",
+      "category": "missing_coverage",
+      "origin": "implementation",
+      "criterion": null,
+      "file": "tests/test_draft.py",
+      "problem": "Two things the plan's steps ask for can break unnoticed: the folder of sys.executable first on the PATH, which gives Claude a python with OpenCV, and time_s with 3 decimals in the prompt. Both are right in the code.",
+      "correction": "Check the first PATH entry in the logged environment, and the time_s line in the prompt test.",
+      "cause": {
+        "description": "The tests follow the criteria, which name neither",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R3",
+      "severity": "note",
+      "category": "incorrect_documentation",
+      "origin": "implementation",
+      "criterion": null,
+      "file": "src/scout_amador/labels/drafting.py",
+      "problem": "The comment on _HIDDEN says the SCOUT_, PWD and OLDPWD variables are dropped because they would tell the model where the labels are. The environment still shows the repo: the PATH entry of .venv/bin is needed, and VIRTUAL_ENV passes too. Its data link leads to the labels. The docs are honest that only the prompt keeps the run in its folder.",
+      "correction": "Say in the comment that this only removes the direct hints. T112 has to check the transcript anyway, as docs/evidence/T111.md says.",
+      "cause": {
+        "description": "The comment covers only the variables it removes",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_draft.py",
+      "approved": true,
+      "reason": "The tester's test is unchanged in 8c24a58..f72c61d. The fake claude gained a log and a choice of behaviour per run, and its default reply is the same. The clip fixture makes the same clip through a shared function."
+    }
+  ]
+}
