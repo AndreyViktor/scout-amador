@@ -1,0 +1,37 @@
+{
+  "version": "0.3.0",
+  "task": "T901",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_lists_the_old_run_folders_and_removes_nothing",
+    "cause": "AssertionError: Usage: root [OPTIONS] COMMAND [ARGS]..."
+  },
+  "tests": [
+    {
+      "path": "tests/test_clean.py",
+      "symbols": ["test_lists_the_old_run_folders_and_removes_nothing"],
+      "criteria": ["C1"]
+    }
+  ],
+  "fixtures": [
+    {
+      "path": "tests/conftest.py",
+      "symbols": ["workspace", "config"]
+    },
+    {
+      "path": "tests/test_clean.py",
+      "symbols": ["section", "write_one", "stages"]
+    }
+  ],
+  "limitations": [
+    "The RED covers only C1 on a two-run example of the DAG in tests/test_runner.py: run 1 with the default settings, run 2 with teams.min_votes at 9, both with the record latest. The old folders are b and d of run 1; the current ones are a, c, and b and d of run 2",
+    "The RED checks that the output names the two old folders, that no current folder path appears in it, and that the set of paths under runs/ is unchanged. It doesn't check the exact list, the one line per folder, the date, the seconds or the size, or the total line",
+    "The RED fails at the assertion on exit code 2 from the missing command. It imports nothing from pipeline/clean.py, so the developer's module is free in name and shape",
+    "stages, section and write_one repeat the DAG of tests/test_runner.py. They are copied, not imported, because tests/ has no package. Moving them into conftest.py would change an existing test file, so that is left to the developer's decision",
+    "Not covered yet: --remove and that it removes exactly the listed folders (C2); the record cases of latest-attacks.json, no record and a broken latest.json (C3), with a second run after removal; the unfinished folder kept and named (C4); the edge cases in the plan (.DS_Store, links, ._latest.json, a manifest that can't be read, a folder named by a record that is gone, nothing old)",
+    "Full suite in the sandbox: 384 passed, 5 failed, 12 errors. The new RED is one of the 5 failures. The other 4 failures are in test_attacks.py (3) and test_labels.py (1), and the 12 errors are in test_clip_review.py with PermissionError on the local port. They are the sandbox cases the plan lists and were not touched here",
+    "ruff check and ruff format --check pass on tests/test_clean.py"
+  ],
+  "test_changes": []
+}
