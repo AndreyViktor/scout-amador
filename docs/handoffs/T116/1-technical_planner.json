@@ -1,0 +1,224 @@
+{
+  "version": "0.3.0",
+  "task": "T116",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "`scout export <clip> --format wasb` writes games/<id>/export/wasb/<clip>/<first frame>/, with a copy of each exported frame and a Label.csv. WASB's own reader (its Tennis dataset class) opens export/wasb and gives, for every visible ball, the label's position with the image of that frame.",
+      "verification": "tests/test_export.py: the command on the synthetic clip of 12 frames. WASB's Tennis class, kept verbatim in tests/wasb/, reads the folder. In every window of 3 frames, each centre equals the label within 0.01 px, frame = folder number + file number, and the image at the path the window gives is bright at that centre. This is the suggested RED: today `export` has no --format."
+    },
+    {
+      "id": "C2",
+      "criterion": "clip01 exports, and the same reader finds the ball where its labels say, in every frame.",
+      "verification": "tests/test_export.py, marked footage, with the clip01 fixture and an output folder in tmp_path: one frame per label row, every centre within 0.01 px of its label. It is skipped without clip01, so the evidence also records a run where it was not skipped."
+    },
+    {
+      "id": "C3",
+      "criterion": "A frame that is left out never joins its neighbours: each stretch of consecutive exported frames is a clip of its own for WASB, numbered from 0. Every window the reader gives holds consecutive frames of the source.",
+      "verification": "tests/test_export.py: labels with draft rows in the middle. The reader opens the folder (one folder with a gap makes it raise KeyError), gives one clip per stretch with the expected frames, and no window crosses the gap."
+    },
+    {
+      "id": "C4",
+      "criterion": "The same frames are exported as for COCO. A visible ball has visibility 1 and its position. Frames reviewed as hidden or out have visibility 0 and an empty position, even if the label kept one. Draft rows, unknown visibility and visible balls without a position are left out, and the command says how many.",
+      "verification": "tests/test_export.py: labels with one row of each kind. The reader marks exactly the hidden and out frames as not visible, the left-out frames are absent, and the output has the number of images, balls and frames left out by reason."
+    },
+    {
+      "id": "C5",
+      "criterion": "Without --format the command still writes COCO, exactly as before. The two exports live side by side, and writing one leaves the other alone. An unknown format is refused and nothing is written.",
+      "verification": "The COCO tests of T115 pass with their assertions unchanged. A new test exports both formats and compares the files of the first before and after the second, and another passes an unknown format."
+    },
+    {
+      "id": "C6",
+      "criterion": "Refusals and replacement work as for COCO: a clip without labels, or with no frame to export, is refused with a ScoutError that names it and points to `scout label`. A refused or interrupted export leaves the earlier one whole. Exporting again leaves no file of the earlier one, and labels/ and frames/ are not changed.",
+      "verification": "tests/test_export.py: the existing tests of refusal, replacement and interruption also run for wasb, by parameter."
+    }
+  ],
+  "steps": [
+    "tests/wasb/: WASB's reader, verbatim, from github.com/nttcom/WASB-SBDT at commit 923462cacdeb3353b84ddebdedb3f4b7a8553b0f. The files, addresses and SHA-256 are in `dependencies`. Add a ruff.toml with `exclude = [\"*.py\"]` and a .gitattributes with `* -whitespace` there, or the lint and diff-check gates refuse the files. Both were tried in a temporary repository and work.",
+    "tests/wasb_reader.py: loads those files by path under private names, and returns a Tennis object for a root and a clip. It stands in for what isn't installed: omegaconf (only a type name) and pandas (only read_csv(path), then df[column].tolist(), with whole numbers as int and an empty cell as NaN).",
+    "labels/export.py: take the choice of rows out of to_coco into one function that both formats use (reviewed rows, has a ball or not, count left out by reason). Add to_wasb(clip, labels): the CSV text of each stretch, the frame behind each image path, the number of balls and what was left out.",
+    "pipeline/export.py: take the shared part out of export_coco (labels check, no frame to export, extract_missing_frames, missing images, write to <target>.new, _replace) into one function that receives {relative path: frame} and {relative path: text}. export_coco keeps its signature, and export_wasb(ws, target, say) is next to it.",
+    "cli/main.py: `scout export CLIP [--format coco|wasb] [--config]`, coco by default, to export_dir/<format>. For wasb it prints the images, the balls, the stretches and the folder, then the line of frames left out, the same as today.",
+    "With SCOUT_DATA at a temporary copy of clip01 (game.json, config.yaml, labels/ and frames/), run the command and read the folder with the reader. Put the result in docs/evidence/T116.md.",
+    "Update the docs in `files`."
+  ],
+  "files": [
+    {
+      "path": "tests/test_export.py",
+      "symbols": ["_clip", "_relabel", "_export", "test_a_refused_export_leaves_the_earlier_one", "test_exporting_again_replaces_the_earlier_export", "test_an_interrupted_export_leaves_the_earlier_one"],
+      "reason": "RED and coverage of C1 to C6. It already has the synthetic clip and the helpers"
+    },
+    {
+      "path": "tests/wasb_reader.py",
+      "symbols": [],
+      "reason": "Loads WASB's reader without installing anything",
+      "new": true
+    },
+    {
+      "path": "tests/wasb/tennis.py",
+      "symbols": ["Tennis"],
+      "reason": "WASB's src/datasets/tennis.py, verbatim",
+      "new": true
+    },
+    {
+      "path": "tests/wasb/file.py",
+      "symbols": ["load_csv_tennis"],
+      "reason": "WASB's src/utils/file.py, verbatim: it reads Label.csv",
+      "new": true
+    },
+    {
+      "path": "tests/wasb/dataclasses.py",
+      "symbols": ["Center"],
+      "reason": "WASB's src/utils/dataclasses.py, verbatim",
+      "new": true
+    },
+    {
+      "path": "tests/wasb/LICENSE.md",
+      "symbols": [],
+      "reason": "WASB's MIT licence, which has to go with copies of its code. Where the files come from fits in tests/wasb_reader.py",
+      "new": true
+    },
+    {
+      "path": "tests/wasb/ruff.toml",
+      "symbols": [],
+      "reason": "Keeps lint and format off the verbatim files",
+      "new": true
+    },
+    {
+      "path": "tests/wasb/.gitattributes",
+      "symbols": [],
+      "reason": "Keeps `git diff --check` off their trailing spaces",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/labels/export.py",
+      "symbols": ["to_coco", "_why_left_out", "Coco"],
+      "reason": "One choice of rows for both formats, and the content of WASB's"
+    },
+    {
+      "path": "src/scout_amador/pipeline/export.py",
+      "symbols": ["export_coco", "_replace"],
+      "reason": "Shared writing of the folder, and export_wasb"
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": ["export"],
+      "reason": "--format, and the message for WASB"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "The Export section describes COCO only: add the option, WASB's layout, its columns and the stretches"
+    },
+    {
+      "path": "docs/data-model.md",
+      "symbols": [],
+      "reason": "Workspace layout: export/wasb/"
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "Modules table: labels/ still lists WASB export as to come"
+    },
+    {
+      "path": "docs/decisions/011-labels.md",
+      "symbols": [],
+      "reason": "Says that WASB's export is not built. Name the layout chosen and why, in a line or two"
+    },
+    {
+      "path": "README.md",
+      "symbols": [],
+      "reason": "Commands table: --format wasb"
+    },
+    {
+      "path": "docs/evidence/T116.md",
+      "symbols": [],
+      "reason": "What proves each criterion, the clip01 run, and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "WASB export leaves the known gaps"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T116 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/pipeline/export.py: export_coco writes to <target>.new and swaps at the end. The WASB export needs the same, with subfolders",
+    "src/scout_amador/labels/export.py: Coco is a NamedTuple with the content, the frame behind each file name, and what was left out",
+    "tests/test_export.py: the export is read only with somebody else's reader, never with one of ours",
+    "tests/test_export.py: CliRunner with SCOUT_DATA in tmp_path, and new code imported inside the test. A ScoutError arrives as result.exception"
+  ],
+  "constraints": [
+    "The reader turns the file name into a number, so names are digits only: the clip's id can't be in them, as it is for COCO. It goes in the folder above",
+    "The reader sorts names as text and matches the k-th image with annotation number k. So names are zero-padded to 6 digits, every stretch starts at 0, and its numbers have no gaps",
+    "The reader takes everything inside <clip>/ for a clip, so that folder holds only the stretches",
+    "Label.csv header: `file name,visibility,x-coordinate,y-coordinate`. Visibility is a whole number in every row",
+    "No new package: pandas and omegaconf are not installed, and only the user can add them",
+    "Don't edit WASB's files. When loading them, put back sys.modules afterwards (`pandas`, `omegaconf`, `utils`), and never put tests/wasb/ on sys.path: its dataclasses.py would hide Python's",
+    "Never write in data/: use tmp_path, or SCOUT_DATA at a temporary copy. The export holds footage, so no image of it goes into docs/",
+    "labels/ imports core only (tests/test_architecture.py)",
+    "Measured numbers go only in docs/evidence/"
+  ],
+  "dependencies": [
+    "Base address: https://raw.githubusercontent.com/nttcom/WASB-SBDT/923462cacdeb3353b84ddebdedb3f4b7a8553b0f/ followed by the path. This session downloaded the files to /tmp/claude-501/wasb/, with the same paths. Use that copy if it is still there and the SHA-256 matches",
+    "src/datasets/tennis.py: ca9b099d3afe30a0f6719a77c0354996ee167ca3b4038d42e24e924d22a27fc4",
+    "src/utils/file.py: cdb9883af1ce1cc69bd117af1902a04815cb5b903c8b729a6cb27db876da50bc",
+    "src/utils/dataclasses.py: 217bc70355fdd9512c70b1a549f4b894682704bc1ed618079a44108c88914e48",
+    "LICENSE.md: baacee1457206bea9c07ee9e515c2e56b0d6d06773f070718bd019c2e11db652"
+  ],
+  "decisions": [
+    "WASB has no format of its own: it has one reader per public dataset. We write the layout of its tennis reader, because it takes .jpg by setting and has a visibility column. ADR-011 already asks for frame, x, y and visibility",
+    "Its soccer reader was rejected: it needs XML annotations and has .png written into the paths it gives. Badminton's has .png too. Volleyball's marks a missing ball with position 0 0, which our data model forbids",
+    "Using the tennis layout doesn't tie us to tennis weights: in WASB's settings the dataset, the model and the weights are chosen separately",
+    "root = export/wasb, match = the clip's id, clip = the stretch, named by its first frame with 6 digits. So a frame of the source is folder number + file number, and several clips can be put under one root for T305",
+    "Stretches of 1 or 2 frames are written too. WASB takes 3 frames at a time, so it gets no window from them. The contract says so, and no rule about it goes into the code",
+    "Hidden and out both become visibility 0. The reader only asks whether the ball is visible (visible_flags: [1, 2])",
+    "Positions are written as they are, not rounded, and there is no box: export.ball_box_px doesn't apply to WASB",
+    "The option is --format, with coco as the default, so that today's command keeps its meaning",
+    "No new ADR: ADR-011 already decided to export for WASB, and gets the layout"
+  ],
+  "test_strategy": [
+    "The planner ran WASB's Tennis class, unmodified, with the two stand-ins on a synthetic folder: 12, 4 and 2 frames in three stretches gave 12 windows with the right files and centres, and a folder with a gap raised KeyError",
+    "Settings it needs: dataset (root_dir, ext .jpg, csv_filename Label.csv, visible_flags [1, 2], train and test each with matches, num_clip_ratio 1.0 and refine_npz_path None), model (frames_in 3, frames_out 3), detector (step 1), dataloader (train and train_clip true, test and test_clip false)",
+    "`train` holds the windows: `frames` are the image paths, and `annos` the centres in the same order. `train_clip_gts` holds every frame of each stretch, also the short ones",
+    "Suggested RED: C1 through CliRunner. It fails with exit code 2, because `export` has no option --format. The tester also adds tests/wasb/ and tests/wasb_reader.py",
+    "The synthetic clip has ready JPEGs and needs neither ffmpeg nor a local port, so everything runs in the sandbox. The 20 tests of tests/test_export.py pass there at the initial commit"
+  ],
+  "edge_cases": [
+    "More than 10 frames in a stretch: without the padding, 10 would sort before 2",
+    "First or last frames left out, and two gaps in one clip",
+    "A clip whose ball is never visible: every position is empty. It exports, and the reader opens it with NumPy warnings about an empty mean",
+    "A ball at 0, 0 is a real position",
+    "A stretch that disappears when exporting again: its folder goes too"
+  ],
+  "invariants": [
+    "A draft is never exported as a label (ADR-011)",
+    "The COCO folder is byte for byte what T115 wrote",
+    "labels/, frames/ and corrections.jsonl are only read, except that missing frames are extracted as the label tool does",
+    "No stage reads anything new, so nothing in data/ runs again"
+  ],
+  "out_of_scope": [
+    "Running or training WASB, its weights and their licence (T207, T305)",
+    "Several clips in one command, train and test splits, and crops (T305)",
+    "Refusing holdout games: T107",
+    "WASB's settings file for our data: T305 writes it. The contract only names the values the layout needs"
+  ],
+  "risks": [
+    "The reader's code is WASB's own, but pandas.read_csv is replaced by a small stand-in, because pandas isn't installed. The evidence must say so. T305 will be the first run with the real one. If the reviewer or the user wants it now, the user has to add pandas to the dev group",
+    "If a later session can neither download the four files nor find the copy in /tmp, it must stop with [AGUARDA_HUMANO] instead of rewriting the reader from memory",
+    "clip01 is one stretch where every ball is visible, so only the synthetic clip tests gaps, hidden and out",
+    "In the sandbox, tests that need the video encoder or a local port fail (tests/test_attacks.py, tests/test_labels.py, tests/test_clip_review.py), as T115 recorded. Leave them alone",
+    "docs/ENGINEERING-STANDARDS.md, named in the prompt, doesn't exist in this project. CLAUDE.md and AGENTS.md hold the local rules"
+  ]
+}
