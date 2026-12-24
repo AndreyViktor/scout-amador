@@ -1,4 +1,4 @@
-"""A game in several files: adding it, and reading its files as one timeline (T101)."""
+"""A game in several files: adding it, and reading its files as one timeline (T101, T102)."""
 
 import shutil
 import subprocess
@@ -275,3 +275,185 @@ def test_a_clip_across_the_join_has_the_frames_of_the_game(cut_game, libx264, mo
     # The clip runs from 1.1 s to 2.5 s, so it has game frames 11 to 24, across frame 13 where the join is.
     shown = [(n, round(image[10:30, 10:30].mean() / 10)) for n, image in read_frames(clip)]
     assert shown == [(i, 11 + i) for i in range(14)]
+
+
+def shown(clip: Path) -> list[int]:
+    """The number each picture of an encoded clip shows. H.264 blurs the edge of the square."""
+    return [round(image[10:30, 10:30].mean() / 10) for _, image in read_frames(clip)]
+
+
+def segments(source: Path, folder: Path, at: str) -> list[tuple[Path, int]]:
+    """The video cut before the frames in `at`, without re-encoding the pictures."""
+    split = ["-f", "segment", "-segment_frames", at, "-reset_timestamps", 1]
+    ffmpeg("-i", source, "-c", "copy", *split, folder / "short%d.avi")
+    return [(p, probe(p).frames) for p in sorted(folder.glob("short*.avi"))]
+
+
+@pytest.mark.parametrize(
+    ("first", "stop"),
+    [
+        (6, 10),  # inside one file
+        (3, 8),  # across two
+        (3, 14),  # across three
+        (5, 11),  # exactly one file
+        (11, 14),  # starts on a join
+        (8, 11),  # ends on a join
+        (20, 25),  # up to the end of the game, whose last file has one frame
+        (0, 25),
+    ],
+)
+def test_a_cut_of_short_files_has_exactly_the_frames_asked_for(video, tmp_path, libx264, first, stop):
+    from scout_amador.video.encode import cut as cut_clip
+
+    files = segments(video, tmp_path, "5,11,17,24")
+    assert [n for _, n in files] == [5, 6, 6, 7, 1]
+    cut_clip(files, tmp_path / "clip.mp4", first / 10, stop / 10)
+    assert shown(tmp_path / "clip.mp4") == list(range(first, stop))
+
+
+def test_a_time_between_frames_starts_on_the_next_one(cut, tmp_path, libx264):
+    from scout_amador.video.encode import cut as cut_clip
+
+    cut_clip([(cut[0], 13), (cut[1], 12)], tmp_path / "clip.mp4", 1.14, 1.51)
+    assert shown(tmp_path / "clip.mp4") == [12, 13, 14, 15]
+
+
+@pytest.mark.parametrize("rate", ["30000/1001", "30"])
+def test_every_frame_can_start_and_end_a_cut_at_camera_rates(video, tmp_path, libx264, rate):
+    from scout_amador.video.encode import cut as cut_clip
+
+    fast, folder = tmp_path / "fast.avi", tmp_path / "parts"
+    folder.mkdir()
+    ffmpeg("-r", rate, "-i", video, "-c:v", "mjpeg", "-q:v", 2, fast)
+    files, fps = segments(fast, folder, "13"), probe(fast).fps
+    assert [n for _, n in files] == [13, 12]
+    for first in range(24):
+        stop = min(first + 3, 25)
+        cut_clip(files, tmp_path / "clip.mp4", first / fps, stop / fps)
+        assert shown(tmp_path / "clip.mp4") == list(range(first, stop))
+
+
+def test_a_cut_outside_the_game_is_an_error(cut, tmp_path, libx264):
+    from scout_amador.video.encode import cut as cut_clip
+
+    with pytest.raises(ScoutError, match="no frames between"):
+        cut_clip([(cut[0], 13), (cut[1], 12)], tmp_path / "clip.mp4", 2.5, 3)
+    assert not (tmp_path / "clip.mp4").exists()
+
+
+@pytest.fixture
+def rising(video, tmp_path) -> list[tuple[Path, int]]:
+    """The game in two files, with a tone of 400 + 400t Hz at time t."""
+    source, folder = tmp_path / "rising.avi", tmp_path / "sound"
+    folder.mkdir()
+    tone = "aevalsrc='0.5*sin(2*PI*(400*t+200*t*t))':d=2.5:s=48000"
+    ffmpeg("-i", video, "-f", "lavfi", "-i", tone, "-c:v", "copy", "-c:a", "pcm_s16le", source)
+    # Each file is cut by time, so its sound starts and ends with its pictures.
+    for name, span in {"a.avi": ["-t", 1.3], "b.avi": ["-ss", 1.3]}.items():
+        ffmpeg("-i", source, *span, "-c:v", "mjpeg", "-q:v", 2, "-c:a", "pcm_s16le", folder / name)
+    return [(folder / "a.avi", 13), (folder / "b.avi", 12)]
+
+
+def tones(clip: Path) -> list[float | None]:
+    """The strongest frequency in each tenth of a second, or None where it is silent."""
+    cmd = ["ffmpeg", "-loglevel", "error", "-i", str(clip), "-ac", "1", "-ar", "48000", "-f", "s16le", "-"]
+    pcm = np.frombuffer(subprocess.run(cmd, check=True, capture_output=True).stdout, np.int16).astype(float)
+    out: list[float | None] = []
+    for i in range(round(len(pcm) / 4800)):
+        piece = pcm[i * 4800 : (i + 1) * 4800]
+        peak = np.abs(np.fft.rfft(piece * np.hanning(len(piece)), 48000)).argmax()
+        out.append(float(peak) if np.abs(piece).mean() > 100 else None)
+    return out
+
+
+def test_the_sound_of_a_cut_follows_the_game_across_the_join(rising, tmp_path, libx264):
+    from scout_amador.video.encode import cut as cut_clip
+
+    cut_clip(rising, tmp_path / "clip.mp4", 0.8, 2.0)
+    assert shown(tmp_path / "clip.mp4") == list(range(8, 20))
+    # The middle of each tenth. 0.1 s of shift would be 40 Hz.
+    expected = [400 + 400 * (0.85 + i / 10) for i in range(12)]
+    assert tones(tmp_path / "clip.mp4")[:12] == pytest.approx(expected, abs=12)
+
+
+def test_a_part_of_one_frame_keeps_its_length(rising, tmp_path, libx264):
+    from scout_amador.video.encode import cut as cut_clip
+
+    clip = tmp_path / "clip.mp4"
+    cut_clip(rising, clip, 1.2, 2.0)
+    assert shown(clip) == list(range(12, 20))
+    assert tones(clip)[:8] == pytest.approx([400 + 400 * (1.25 + i / 10) for i in range(8)], abs=12)
+    cmd = ["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "frame=pts_time"]
+    times = subprocess.run([*cmd, "-of", "csv=p=0", str(clip)], check=True, capture_output=True, text=True)
+    seconds = [float(line.strip(",")) for line in times.stdout.split()]
+    assert seconds == pytest.approx([i / 10 for i in range(8)], abs=0.001)
+
+
+def test_sound_that_ends_before_the_pictures_does_not_move_the_next_file(rising, tmp_path, libx264):
+    from scout_amador.video.encode import cut as cut_clip
+
+    short, clip = tmp_path / "short.avi", tmp_path / "clip.mp4"
+    ffmpeg("-i", rising[0][0], "-af", "atrim=end=1", "-c:v", "copy", "-c:a", "pcm_s16le", short)
+    cut_clip([(short, 13), rising[1]], clip, 0.8, 2.0)
+    assert tones(clip)[5:12] == pytest.approx([400 + 400 * (1.35 + i / 10) for i in range(7)], abs=12)
+    # A part that lies wholly after the end of its file's sound.
+    cut_clip([(short, 13), rising[1]], clip, 1.1, 2.0)
+    assert shown(clip) == list(range(11, 20))
+    assert tones(clip)[2:9] == pytest.approx([400 + 400 * (1.35 + i / 10) for i in range(7)], abs=12)
+
+
+@pytest.mark.parametrize("silent", [0, 1])
+def test_a_file_without_sound_is_silent_and_moves_nothing(rising, tmp_path, libx264, silent):
+    from scout_amador.video.encode import cut as cut_clip
+
+    mute = tmp_path / "mute.avi"
+    ffmpeg("-i", rising[silent][0], "-an", "-c", "copy", mute)
+    rising[silent] = (mute, rising[silent][1])
+    cut_clip(rising, tmp_path / "clip.mp4", 0.8, 2.0)
+    assert shown(tmp_path / "clip.mp4") == list(range(8, 20))
+    heard = tones(tmp_path / "clip.mp4")[:12]
+    loud = slice(0, 5) if silent else slice(5, 12)
+    # AAC smears a little sound over the join, so the tenth next to it isn't checked for silence.
+    far = heard[6:] if silent else heard[:4]
+    assert far == [None] * len(far)
+    expected = [400 + 400 * (0.85 + i / 10) for i in range(12)]
+    assert heard[loud] == pytest.approx(expected[loud], abs=12)
+
+
+def test_a_cut_of_files_without_sound_has_no_sound(cut, tmp_path, libx264):
+    from scout_amador.video.encode import cut as cut_clip
+    from scout_amador.video.probe import has_sound
+
+    cut_clip([(cut[0], 13), (cut[1], 12)], tmp_path / "clip.mp4", 0.8, 2.0)
+    assert not has_sound(tmp_path / "clip.mp4")
+
+
+def test_label_frames_are_numbered_over_the_whole_clip(whole_game, cut_game):
+    from scout_amador.pipeline.label import open_session
+
+    for ws in (whole_game, cut_game):
+        open_session(ws, None, lambda _: None)
+    whole, parts = (
+        {p.name: p.read_bytes() for p in ws.frames_dir.iterdir()} for ws in (whole_game, cut_game)
+    )
+    assert whole.keys() == {f"{n}.jpg" for n in range(25)}
+    assert parts == whole
+
+
+def test_a_cut_from_a_file_shorter_than_recorded_leaves_no_clip(cut, tmp_path, libx264):
+    from scout_amador.video.encode import cut as cut_clip
+
+    folder = tmp_path / "clips"
+    with pytest.raises(ScoutError, match=r"12 frames instead of 14.*part0\.avi"):
+        cut_clip([(cut[0], 15), (cut[1], 12)], folder / "clip.mp4", 0.5, 1.9)
+    assert list(folder.iterdir()) == []
+
+
+def test_label_frames_from_a_file_shorter_than_recorded_are_an_error(cut, tmp_path):
+    from scout_amador.video.encode import extract_frames
+
+    folder = tmp_path / "frames"
+    folder.mkdir()
+    (folder / "14.jpg").write_bytes(b"from an earlier try")
+    with pytest.raises(ScoutError, match=r"part0\.avi gave 13 frames, but had 15"):
+        extract_frames([(cut[0], 15), (cut[1], 12)], folder)

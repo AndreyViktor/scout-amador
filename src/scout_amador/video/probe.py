@@ -43,3 +43,21 @@ def probe(path: Path) -> VideoInfo:
         frames=frames,
         constant_rate=abs(float(nominal - average)) < 0.01 * float(nominal),
     )
+
+
+def has_sound(path: Path) -> bool:
+    cmd = [
+        "ffprobe",
+        "-v",
+        "error",
+        "-select_streams",
+        "a",
+        "-show_entries",
+        "stream=index",
+        "-of",
+        "csv=p=0",
+    ]
+    done = subprocess.run([*cmd, str(path)], capture_output=True, text=True)
+    if done.returncode:
+        raise ScoutError(f"cannot read the streams of {path}: {done.stderr.strip()}")
+    return bool(done.stdout.strip())

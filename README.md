@@ -31,7 +31,7 @@ If the camera split the recording, give all its files in playing order:
 uv run scout games add friday-game ~/Videos/part1.mp4 ~/Videos/part2.mp4
 ```
 
-They become one game with one timeline. The order you give is the order used, and the files need the same size and frame rate. `scout attacks` and `scout label` can't use such a game yet.
+They become one game with one timeline. The order you give is the order used, and the files need the same size and frame rate. Clips and label frames can cross from one file to the next.
 
 The video needs a constant frame rate. Set the vest colours of each game in `data/games/<id>/config.yaml`:
 

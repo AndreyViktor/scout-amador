@@ -32,11 +32,10 @@ def _positions(df: pl.DataFrame, n: int) -> list[list[float] | None]:
 
 
 def open_session(ws: Workspace, start_from: str | None, say: Callable[[str], None]) -> LabelSession:
-    ws.require_one_file()
     store, meta = LabelStore(ws.labels_dir), label_meta(ws)
     if len(list(ws.frames_dir.glob("*.jpg"))) != meta.frames:
         say(f"extracting {meta.frames} frames")
-        extract_frames(ws.video(), ws.frames_dir)
+        extract_frames(ws.videos(), ws.frames_dir)
     drafts = store.drafts()
     if start_from is not None and start_from not in drafts:
         raise ScoutError(f"no draft {start_from!r}; known: {', '.join(drafts) or 'none'}")

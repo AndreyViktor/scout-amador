@@ -21,6 +21,7 @@
 ## Done for games in several files
 
 - `scout games add` takes a game's files in playing order. Detection, goal marking and the overlay read them as one timeline: [check](evidence/T101.md).
+- Attack clips and label frames too, including a clip that starts in one file and ends in the next: [check](evidence/T102.md).
 
 ## Next step
 
@@ -36,7 +37,6 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 | Gap | Task |
 |---|---|
 | Attack clips have been tried on one half, and missed goals and shots aren't measured. The command to measure them exists, but not a list that covers a whole game | T002, T003 |
-| `scout attacks` and `scout label` refuse a game in several files | T102 |
 | Footage must be on this Mac: no OneDrive yet | T105 |
 | Not in the CLI yet: `clip`, `draft`, `export` | T108, T111, T115, T116 |
 | Nothing has run on Linux or CUDA. The lockfile covers it, untested | T118 |

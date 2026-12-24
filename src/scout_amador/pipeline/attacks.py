@@ -33,9 +33,7 @@ def clip_name(clip: dict) -> str:
 
 
 def find_attacks(ws: Workspace, config: EngineConfig, say: Callable[[str], None]) -> pl.DataFrame:
-    # Both said now, not after an hour of detection.
-    ws.require_one_file()
-    if not config.attacks.goals:
+    if not config.attacks.goals:  # said now, not after an hour of detection
         raise ScoutError(f"no goals marked; use `scout mark-goals {ws.id}`")
     done = run_pipeline(ATTACK_STAGES, ws, attack_config(config, ws.info.fps), say, RECORD)
     return read_table(done["attacks"].dir, "attack_clips")
@@ -66,7 +64,7 @@ def write_clips(ws: Workspace, clips: pl.DataFrame, say: Callable[[str], None]) 
         if made.get(name) != [c["start_s"], c["end_s"]] or not (folder / name).exists()
     }
     for i, (name, c) in enumerate(todo.items(), 1):
-        cut(ws.video(), folder / name, c["start_s"], c["end_s"])
+        cut(ws.videos(), folder / name, c["start_s"], c["end_s"])
         made[name] = [c["start_s"], c["end_s"]]
         save()
         say(f"  clip {i}/{len(todo)}: {name}")

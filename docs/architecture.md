@@ -71,7 +71,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | `evaluation/` | Ball scoring by zone, attack clips against a list | Player and event metrics |
 | `render/` | Drawing on frames | |
 | `storage/` | Game workspaces | Storage interface and OneDrive adapter (M1) |
-| `pipeline/` | Stages, runner, benchmark, adding games, overlay, attack clips and their score | Clips and label frames from several files (T102) |
+| `pipeline/` | Stages, runner, benchmark, adding games, overlay, attack clips and their score | |
 | `cli/` | The `scout` command | `clip`, `draft` and `export` (M1) |
 
 ## Stack

@@ -1,0 +1,46 @@
+{
+  "version": "0.3.0",
+  "task": "T102",
+  "role": "developer",
+  "summary": "scout attacks and scout label work on a game in several files. A clip across the join has the exact source frames, with their sound, also on a recording the GoPro split. A file with fewer frames than recorded is an error and leaves no clip. The full test suite can't pass in the sandbox (encoder and local ports), and the Mac's encoder wasn't tried on a joined clip.",
+  "evidence": ["docs/evidence/T102.md"],
+  "decisions": [
+    "cut and extract_frames turn a single Path into a list of one file with probe, so there is one code path. The plan kept a separate one for a Path",
+    "Pictures and sound are joined by two concat filters, and each part's sound is padded or trimmed to its exact length. With the plan's single concat, a part of one frame moved the sound after the join by 9.7 ms on the GoPro files",
+    "The frame count is checked for every cut, also from one file, and the temporary file is removed after any failure",
+    "extract_frames first removes the images it is about to write, so one left by an earlier try can't hide a missing frame",
+    "A range with no frames in the game is a ScoutError"
+  ],
+  "deviations": [
+    {"reason": "has_sound asks ffprobe whether a file has sound. It sits next to probe, which already holds the ffprobe calls", "paths": ["src/scout_amador/video/probe.py"]}
+  ],
+  "components": [
+    {"path": "src/scout_amador/video/encode.py", "symbols": ["cut", "extract_frames", "_files", "_parts", "_join"]},
+    {"path": "src/scout_amador/video/probe.py", "symbols": ["has_sound"]},
+    {"path": "src/scout_amador/pipeline/attacks.py", "symbols": ["find_attacks", "write_clips"]},
+    {"path": "src/scout_amador/pipeline/label.py", "symbols": ["open_session"]},
+    {"path": "src/scout_amador/storage/workspace.py", "symbols": ["Workspace.videos"]}
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_several_files.py",
+      "symbols": [
+        "test_a_cut_of_short_files_has_exactly_the_frames_asked_for",
+        "test_a_time_between_frames_starts_on_the_next_one",
+        "test_every_frame_can_start_and_end_a_cut_at_camera_rates",
+        "test_a_cut_outside_the_game_is_an_error",
+        "test_the_sound_of_a_cut_follows_the_game_across_the_join",
+        "test_a_part_of_one_frame_keeps_its_length",
+        "test_sound_that_ends_before_the_pictures_does_not_move_the_next_file",
+        "test_a_file_without_sound_is_silent_and_moves_nothing",
+        "test_a_cut_of_files_without_sound_has_no_sound",
+        "test_label_frames_are_numbered_over_the_whole_clip",
+        "test_a_cut_from_a_file_shorter_than_recorded_leaves_no_clip",
+        "test_label_frames_from_a_file_shorter_than_recorded_are_an_error"
+      ]
+    }
+  ],
+  "test_changes": [
+    {"path": "tests/test_several_files.py", "reason": "Adds the tests of C1 to C4 and names T102 in the module docstring. The tests that were there, the tester's included, are unchanged"}
+  ]
+}

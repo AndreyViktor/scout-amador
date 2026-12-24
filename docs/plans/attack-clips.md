@@ -56,7 +56,7 @@ If goals are missed, the ball is the problem, and that is work for M2 and M3. If
 
 - **The camera moves during a game.** The regions would then be wrong. This version assumes it stays put. We check the first game for it.
 - **Low light or a far goal** hides the ball. The first check covers one venue.
-- **GoPro splits long recordings,** and a game can be added in several files. `scout attacks` can't cut clips from such a game until T102: until then, join the files first or add each as its own game.
+- **GoPro splits long recordings,** and a game can be added in several files. A clip can start in one file and end in the next ([check](../evidence/T102.md)). A pause between two files isn't noticed.
 - **`every` is only for the ball.** Player tracking needs every frame, so possession and events aren't run at the lower rate.
 
 ## Not in this version

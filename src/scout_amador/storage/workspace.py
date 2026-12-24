@@ -101,20 +101,6 @@ class Workspace:
                 raise ScoutError(f"the source video of {self.id!r} isn't here: {path}")
         return found
 
-    def require_one_file(self) -> None:
-        """Refuse a game in several files, for what can't read them yet."""
-        n = len(self.info.files)
-        if n != 1:
-            raise ScoutError(
-                f"{self.id!r} is in {n} files; clips and label frames from several files "
-                "aren't supported yet (task T102)"
-            )
-
-    def video(self) -> Path:
-        """The only source file, for clips and label frames."""
-        self.require_one_file()
-        return self.videos()[0][0]
-
     @property
     def config_path(self) -> Path | None:
         path = self.dir / "config.yaml"
