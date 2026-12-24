@@ -22,7 +22,7 @@ flexus run --project-dir "$PWD" --harness claude-code --tasks T001 --dry-run    
 flexus run --project-dir "$PWD" --harness claude-code --tasks T001 --recoveries 1    # uses the Claude subscription
 ```
 
-`--tasks` takes several IDs. `--recoveries 1` lets it repeat one failed session per task. Flexus runs one project at a time: while another is running, it stops with `O runtime está ocupado`.
+`--tasks` takes several IDs. `--recoveries 1` lets it repeat one failed session per task. Each project has one run at a time: a second one here is refused. Runs of other projects don't block it, but they share the usage limit.
 
 **Don't edit or commit here during a run.** It stops when it finds changes it didn't make.
 
@@ -44,6 +44,4 @@ The page only reads, and only this Mac can open it. If the port is taken, add `-
 
 ## After a new version of Flexus
 
-A run refuses any version other than the one in `flexus.yaml`. After a promotion, copy the hash that `flexus status` shows into `runtime`, and commit.
-
-A paused task only continues with the version it started with, so finish or cancel it before promoting.
+A run uses the version in `flexus.yaml`, even after a newer one is promoted. To move to the new one, copy the active hash that `flexus status` shows into `runtime`, and commit. Do it between runs: a paused task continues with the version it started with.
