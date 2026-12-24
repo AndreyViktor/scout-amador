@@ -1,0 +1,131 @@
+{
+  "version": "0.4.0",
+  "task": "T302",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "One `scout bench <clip> --model rfdetr-small@1280 --model rfdetr-small@1280+3tiles` scores the single full-width pass and the tiles, and keeps both: two entries in results.json and two candidates files.",
+      "verification": "Suggested RED, tests/test_bench.py: the command through CliRunner on `_clip`, with scout_amador.detection.rfdetr.RfdetrDetector replaced by a fake that records the image shapes it gets and finds the bright dots in them. make_detector itself is not replaced. Both entries exist, the tiled one ran 3 narrower images per frame, and both hit the ball. Today it fails with the ScoutError `unknown model 'rfdetr-small@1280+3tiles'`."
+    },
+    {
+      "id": "C2",
+      "criterion": "The tiles cover the whole image, have the same size, and neighbours overlap by a tenth of the image's width. Boxes come back in full-frame pixels, with `crop_top` too.",
+      "verification": "tests/test_tiles.py: for 2, 5 and 9 tiles on images 1920 and 2334 px wide, the recorded tiles start at 0, end at the width, are all as wide, and overlap by 0.1 of the width within 1 px. A dot in the first, a middle and the last tile comes back where it was drawn, and also inside CropTop."
+    },
+    {
+      "id": "C3",
+      "criterion": "Something that two tiles see comes back once, and nothing else is removed. A box cut by a tile's inner edge gives way to the whole one from the next tile, even with a better score. Boxes from the same tile, or of different classes, never remove each other.",
+      "verification": "tests/test_tiles.py, with a fake that gives set boxes for each tile: the same ball in two tiles, 2 px apart, gives one box, the one with the better score; a person cut at the edge with score 0.9 loses to the whole one with 0.5; a cut box that no other tile saw stays; two overlapping people in one tile both stay; a ball over a person both stay; no box at all gives empty arrays of the right shapes."
+    },
+    {
+      "id": "C4",
+      "criterion": "The tiles are a full Detector: `scout speed` can time them in batches and with TensorRT, and the manifest says how many tiles and how much overlap.",
+      "verification": "tests/test_tiles.py, like test_the_roof_crop_applies_to_batches_and_tensorrt in tests/test_speed.py: a batch of 2 images with 3 tiles gives the inner detector 6 images of one size and returns 2 results in order, equal to those of one call per image. tensorrt asks the inner detector for 6 images of the tile's size. describe() has the inner detector's keys plus the tiles and the overlap."
+    },
+    {
+      "id": "C5",
+      "criterion": "A bad number of tiles is refused with a ScoutError that says what is allowed, before the model loads. The long side and the weights file still work with tiles.",
+      "verification": "tests/test_tiles.py: +0tiles, +1tiles, +10tiles, +tiles and +3 are refused by parse_spec. `rfdetr-small@1280+5tiles:<file>` and `rfdetr-small+5tiles` give the right three parts."
+    },
+    {
+      "id": "C6",
+      "criterion": "Without tiles nothing changes: the same detector, the same figures, and no saved detection is redone.",
+      "verification": "The existing tests pass unchanged, except tests/test_bench.py, which gains the test of C1. DetectConfig has no new field and the `detect` stage keeps version 2, so its cache keys are the same. In docs/evidence/T302.md, the single pass on the CPU gives the detector's figures of docs/evidence/T202.md, `The run on the CPU`: 60 right, 58 wrong, reachable 37.7%."
+    },
+    {
+      "id": "C7",
+      "criterion": "`scout bench` runs both on clip01 with the real model.",
+      "verification": "docs/evidence/T302.md: one run of the command on a temporary copy of clip01, with rfdetr-small@1280 and rfdetr-small@1280+5tiles. A table by zone for both, the detector and the tracker, with the reachable share at each step, candidates, people and ms per frame. It says that it ran on the CPU and so can't decide between them."
+    }
+  ],
+  "steps": [
+    "detection/registry.py: the spec takes an optional `+<n>tiles` after the long side and before the weights: `rfdetr-small@1280+5tiles:best.pth`. ModelSpec gets `tiles: int | None`. Match any digits and refuse what isn't 2 to 9 with its own message. Update the form in the `unknown model` message.",
+    "detection/registry.py, make_detector: RfdetrDetector, then the tiles around it, then CropTop around both, so the tiles divide what the crop leaves. Its three parameters stay as they are: every caller and fake uses them.",
+    "detection/tiles.py: a class like CropTop. With n tiles on a width W and an overlap of 0.1 W, each tile is round(W * (1 + 0.1 * (n - 1)) / n) wide and starts at round(i * (W - tile) / (n - 1)), over the full height. __call__ runs the inner detector on one tile after the other, shifts the boxes and joins them.",
+    "The join, only among boxes that reach into an overlap: rank whole boxes before cut ones, then by score. A box goes when a better-ranked box of the same class from another tile has an intersection over union of at least 0.3 with it, or, if it is cut, covers at least half of it. A box is cut when it ends within 2 px of an edge of its tile that isn't the image's own. Classes: person, ball, neither.",
+    "Same class: batch(images, half) gives the inner batch all the tiles of all the images and regroups them; tensorrt(batch, height, width) builds the inner engine for batch * n images of the tile's size; describe() adds `tiles` and `tile_overlap` as text.",
+    "pipeline/detect.py: correct the comment on IDS_PER_FRAME. Tiles can give over 1,000 boxes of all classes, but only people get an id. The code doesn't change.",
+    "configs/default.yaml: the comment on detect.model gets the new form, and says that the long side is then each tile's. The value stays.",
+    "Evidence: copy clip01's game.json, config.yaml, frames/ and labels/ to a folder in $TMPDIR, point SCOUT_DATA at it, and run `.venv/bin/scout bench clip01 --model rfdetr-small@1280 --model rfdetr-small@1280+5tiles` in the background. It takes about 17 minutes on the CPU. Remove the copy afterwards.",
+    "Give in the evidence the same command for the user to run on the Mac, where the GPU makes the figures count. Then the docs in `files`."
+  ],
+  "files": [
+    {"path": "tests/test_bench.py", "symbols": ["_clip", "TRUTH"], "reason": "RED of C1. An existing file: say why in test_changes"},
+    {"path": "tests/test_tiles.py", "symbols": [], "reason": "Tests of C2 to C5", "new": true},
+    {"path": "src/scout_amador/detection/tiles.py", "symbols": [], "reason": "Cuts the tiles and joins their boxes", "new": true},
+    {"path": "src/scout_amador/detection/registry.py", "symbols": ["_SPEC", "ModelSpec", "parse_spec", "make_detector"], "reason": "The `+<n>tiles` part of a model name"},
+    {"path": "src/scout_amador/pipeline/detect.py", "symbols": ["IDS_PER_FRAME"], "reason": "Its comment only"},
+    {"path": "configs/default.yaml", "symbols": [], "reason": "The comment on detect.model only"},
+    {"path": "src/scout_amador/cli/main.py", "symbols": ["bench"], "reason": "The help of --model names the tiled form"},
+    {"path": "README.md", "symbols": [], "reason": "Commands table: bench can compare one pass with tiles"},
+    {"path": "docs/stage-contracts.md", "symbols": [], "reason": "In `detect`: what tiles do, what the long side means then, and the limits"},
+    {"path": "docs/evaluation.md", "symbols": [], "reason": "Benchmark procedure: the command that compares the two"},
+    {"path": "docs/architecture.md", "symbols": [], "reason": "Modules table: tiles in detection/"},
+    {"path": "docs/status.md", "symbols": [], "reason": "Tiles exist, not used by default. T304 decides"},
+    {"path": "docs/evidence/T302.md", "symbols": [], "reason": "The run of C7, the check of C6, what checks each criterion, and the limits", "new": true},
+    {"path": "docs/evidence/README.md", "symbols": [], "reason": "A row for T302, as it holds figures by zone"},
+    {"path": "docs/TASKS.md", "symbols": [], "reason": "Evidence link in the T302 row"},
+    {"path": "docs/PROGRESS.md", "symbols": [], "reason": "State of the task while it is in progress"}
+  ],
+  "patterns": [
+    "src/scout_amador/detection/base.py: CropTop wraps a detector, passes on a contiguous copy, shifts the boxes back, and covers batch, tensorrt and describe",
+    "src/scout_amador/pipeline/bench.py: run_benchmark already takes any spec, adds the result under the spec's name and turns its symbols into `_` for the candidates file. It needs no change",
+    "src/scout_amador/detection/rfdetr.py: input_shape already handles an image taller than wide, which a tile is",
+    "tests/test_bench.py: _clip draws dots on the frames, and the tests read results.json after CliRunner",
+    "tests/test_speed.py: test_the_roof_crop_applies_to_batches_and_tensorrt",
+    "docs/evidence/T202.md and docs/evidence/T205.md: a CPU run on a temporary copy, and how to say what it doesn't prove"
+  ],
+  "constraints": [
+    "No session writes in data/ or in the lab. The copy of clip01 is footage: it stays in $TMPDIR, is removed afterwards, and is never committed",
+    "Don't add a setting to DetectConfig. The whole `detect` section is in the stage's cache key, so a new field would redo the detection of every saved game, which takes hours",
+    "Modules import `core` only, and detection/ knows nothing of the pipeline",
+    "New code is imported inside the test function, as AGENTS.md asks",
+    "Measured numbers go in docs/evidence/ only. status.md and stage-contracts.md link to them",
+    "Nothing is chosen from clip01's figures: not the number of tiles, the overlap or the default model"
+  ],
+  "dependencies": [
+    "The stock Small weights are in ~/.cache/roboflow/models, and load in the sandbox without the network",
+    "No new package"
+  ],
+  "decisions": [
+    "Tiles are part of the model's name, not a setting. One bench command can then compare the two, results.json tells them apart, the detect stage's key changes only for who uses them, and T303's weights fit the same form",
+    "One row of tiles over the full height, as in the lab's run. The pitch is wide, and the roof crop already deals with the height. The long side sets how much a tile is enlarged",
+    "The overlap is a constant in detection/tiles.py: 0.1 of the image's width. A share of the width stays the same for any number of tiles and any roof crop. In the saved detections, 98 to 100% of the people with a score of 0.3 or more are narrower than that. Like any code that shapes the output, changing it later means raising the detect stage's version",
+    "At most 9 tiles: from 10 on, a tile's step is smaller than the overlap and tiles overlap beyond their neighbours",
+    "An intersection over union of 0.3, not 0.5. The planner tried both with the real model on ten frames of clip01: at 0.5 more copies of small balls stay, up to 19 pairs in a frame against 8. No cut person was left, and the number of people was close to the single pass's",
+    "The tiles run one after the other, not as a batch: T117 saw no gain from batches on the CPU, and a batch of 5 needs more memory on the Mac",
+    "No ADR: ADR-006 stands, and whether tiles stay is decided after T304"
+  ],
+  "test_strategy": [
+    "Fakes for everything but C7: a detector that finds bright dots for the geometry, and one that returns set boxes per tile for the join",
+    "C1 goes through the command and the real make_detector, so it also covers the order of the wrappers",
+    "The sandbox fails 4 tests and stops 12, in test_attacks.py, test_labels.py and test_clip_review.py. The planner saw 506 pass and 1 skipped before any change"
+  ],
+  "edge_cases": [
+    "A ball on the border between two tiles, and one inside the overlap",
+    "A person wider than the overlap, close to the camera: two cut boxes may stay. Say so in the docs",
+    "A tile with no box, and a frame with none at all",
+    "A width that doesn't divide evenly: all tiles still have the same size, which a batch needs",
+    "Tiles written after the weights, as in `rfdetr-small:best.pth+5tiles`: read as a file name, and refused because it doesn't exist",
+    "No long side: each tile then uses the model's own default size"
+  ],
+  "invariants": [
+    "rfdetr-small@1280 gives the same boxes as before",
+    "The default model, the settings and every stage's version stay the same",
+    "The scores are the model's own: joining never changes a box or a score, it only leaves some out"
+  ],
+  "out_of_scope": [
+    "Deciding between one pass and tiles: T304, on the tune clips with trained weights",
+    "A grid with several rows, tiles of different sizes, or a full-frame pass on top of the tiles",
+    "Separate detectors for people and for the ball",
+    "The roof crop with tiles on clip01. It works through detect.crop_top, and T206 decides on the crop",
+    "Raising ball.max_candidates, though tiles give several times more candidates"
+  ],
+  "risks": [
+    "Each frame costs about 6 times more: the planner measured 3.4 s against 0.6 s on the CPU",
+    "Tiles give about 50 ball candidates per frame against about 11, so ball.max_candidates may cut the right one. The bench shows it in `after the cap`: report it",
+    "The sandbox has no GPU, and on the CPU the single pass fails the parity check. The run proves the command, and the comparison counts only on the Mac",
+    "Joining all pairs of 1,500 boxes took the planner about 65 ms per frame. Looking only at the boxes that reach into an overlap avoids most of it"
+  ]
+}
