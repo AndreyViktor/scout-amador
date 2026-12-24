@@ -1,0 +1,175 @@
+{
+  "version": "0.3.0",
+  "task": "T203",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "A function takes the frames and the filtered candidates of a whole recording, and gives a `ball` table with one row per frame. It follows one path over all the frames, so what comes before and after decides, and not only the score in each frame.",
+      "verification": "tests/test_ball_path.py, suggested RED: a weak ball that moves steadily, next to a stronger candidate that is somewhere else in every frame. best_path returns the steady ball in every frame, as `detected`, with its own size, score and source, while strongest_candidate on the same table returns the other one."
+    },
+    {
+      "id": "C2",
+      "criterion": "It can answer \"unknown\". A gap of up to `ball_path.max_gap_s` between two sightings of one path is filled in a straight line, as `inferred`. A longer gap stays `unavailable`, and the path can go on after it. A few weak candidates that don't make a path are not reported.",
+      "verification": "tests/test_ball_path.py: the same moving ball with a short gap (positions on the line, state `inferred`, no size, score or source) and with a long one (every frame in it `unavailable`, the ball `detected` on both sides). A lone weak candidate gives `unavailable` everywhere, and so does a table without candidates."
+    },
+    {
+      "id": "C3",
+      "criterion": "The search is vectorised with NumPy and gives the same path as the plain rule. Its settings come from configs/default.yaml. The `ball` stage, its cached runs and `scout bench` stay as they are.",
+      "verification": "tests/test_ball_path.py: on small random tables with a fixed seed, best_path gives the same table as a plain-loop version of the rule written in the test. tests/test_config.py: a bad `ball_path` value is refused. The review checks that DEFAULT_STAGES and ATTACK_STAGES didn't change, and that the only Python loops in the search are the one over frames and the walk back."
+    },
+    {
+      "id": "C4",
+      "criterion": "On clip01's saved candidates its recall is in the lab's range for RF-DETR Small @1280, full frame, and long gaps stay open.",
+      "verification": "docs/evidence/T203.md: best_path on candidates_rfdetr-small_1280.parquet after filter_candidates, with the default settings, scored by score_tracker: recall, precision and unavailable, by zone, next to the lab's range and T202's baseline. It also gives the longest filled run, which must be shorter than max_gap_s, and the longest open one, which must be longer. The commands are in the file, so that the review can run them again. Out of the range means not met."
+    }
+  ],
+  "steps": [
+    "core/config.py and configs/default.yaml: add BallPathConfig and the section `ball_path`: max_gap_s 0.5, max_speed 1.16 (frame heights per second), start_cost 0.5, gap_cost_per_s 0.9, move_cost 0.3, sighting_bonus 0.1. These are the lab's constants (G, v, the -0.5, gp, 0.3 and 0.1), turned from frames at 30 fps and pixels at 1160 px into seconds and frame heights. Comment it like `scoring`: no stage reads it yet, T204 will.",
+    "tracking/ball_path.py: best_path(frames, candidates, frame_height, c). It expects candidates that filter_candidates already went through, so don't port the lab's `minc` and `static`. Join the candidates to `frames` for the time, and sort them by frame.",
+    "The rule, for each candidate i: best[i] = score + sighting_bonus + the larger of two. Link: best[j] - gap_cost_per_s * max(dt - step, 0) - move_cost * d / (max_speed * frame_height * dt), over the candidates j at most max_gap_s earlier and within max_speed. Start: the highest best of any earlier frame, or 0 if none is above 0, minus start_cost. `step` is the median time between rows of `frames`. Keep for each i its previous candidate, and whether it was linked or started.",
+    "Vectorise per frame: the candidates in the window are one contiguous slice (np.searchsorted on the times), so each frame is one small matrix, current by previous. Keep a running highest best for the start. Then walk back from the highest best, if it is above 0.",
+    "Build the table: `detected` rows come from the candidate, linked gaps are filled by time as `inferred`, and all other frames are `unavailable`. Finish with conform(\"ball\", ...), as strongest_candidate does.",
+    "Score clip01 with a short script that only reads data/: load_config with the clip's config.yaml, filter_candidates, best_path, score_tracker. Write docs/evidence/T203.md, and update the docs in `files`."
+  ],
+  "files": [
+    {
+      "path": "tests/test_ball_path.py",
+      "symbols": [],
+      "reason": "RED of C1, then C2 and C3",
+      "new": true
+    },
+    {
+      "path": "tests/test_config.py",
+      "symbols": [
+        "test_wrong_settings_are_refused"
+      ],
+      "reason": "C3: one bad ball_path value in the list"
+    },
+    {
+      "path": "src/scout_amador/tracking/ball_path.py",
+      "symbols": [
+        "best_path"
+      ],
+      "reason": "The search. A file of its own, because tracking/ball.py holds the filters and the baseline",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "BallPathConfig",
+        "EngineConfig"
+      ],
+      "reason": "The new section"
+    },
+    {
+      "path": "configs/default.yaml",
+      "symbols": [],
+      "reason": "The defaults of ball_path"
+    },
+    {
+      "path": "src/scout_amador/tracking/ball.py",
+      "symbols": [],
+      "reason": "Only the docstring at the top: the search exists, and T204 puts it in track_ball"
+    },
+    {
+      "path": "docs/decisions/007b-offline-ball-tracking.md",
+      "symbols": [],
+      "reason": "The \"Not built yet\" paragraph: it exists as a function, and the stage still runs the baseline"
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "The row of tracking/ in the modules, the Ball tracking row, and the state of ADR-007b"
+    },
+    {
+      "path": "docs/evidence/T203.md",
+      "symbols": [],
+      "reason": "What proves each criterion, clip01's table and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/evidence/README.md",
+      "symbols": [],
+      "reason": "A row for T203, because it holds a measurement"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "The search is done, and the next step is T204"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T203 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "docs/evidence/2026-12-ball-experiments.md, \"The path search\": the lab's `link`, the starting point",
+    "src/scout_amador/tracking/ball.py: strongest_candidate takes (frames, candidates) and gives one row per frame through conform. best_path has the same shape, so T204 only has to swap the call in track_ball",
+    "src/scout_amador/core/config.py: Section, Field limits, and the `scoring` section, which no stage reads",
+    "tests/test_ball_tracking.py: the `candidates` helper builds a candidates table from short rows",
+    "src/scout_amador/evaluation/ball.py: score_tracker scores any `ball` table"
+  ],
+  "constraints": [
+    "tracking/ imports core only (tests/test_architecture.py)",
+    "Defaults only in configs/default.yaml: best_path takes the config and has no default values of its own",
+    "Durations come from time_s, never from frame counts. `scout attacks` looks only a few times a second, and there frame numbers skip",
+    "Never write in data/ or in the lab. The scoring script and its output go in $TMPDIR",
+    "Measured numbers go only in docs/evidence/, never in tests, handoffs or other docs",
+    "NumPy and polars only. Numba would be a new package, and ADR-007b keeps it for when a full game is too slow",
+    "Import best_path inside the test functions, because the module doesn't exist yet"
+  ],
+  "dependencies": [
+    "T202: score_tracker, and the baseline to compare with"
+  ],
+  "decisions": [
+    "The search can start again after a gap, at start_cost. The lab's code can't: it keeps one chain, and any gap longer than G frames throws away one side of it. In a full game that would leave only one stretch",
+    "\"Unknown\" is not a setting of its own. A stretch is kept only if its sightings are worth more than start_cost. That covers both long gaps and weak, scattered candidates",
+    "One limit for gaps, max_gap_s: the longest time between two sightings that may be linked. What is linked is filled, and nothing else is",
+    "The lab's constants are kept, only in other units. No tuning on clip01: that is for the tune clips (T206)",
+    "The settings get their own section, and not `ball`. The `ball` stage declares the whole `ball` section, so new fields there would redo every cached run for settings the stage doesn't read. T204 adds `ball_path` to the stage's sections",
+    "`inferred` rows have no size, score or source, because no candidate was seen there",
+    "No new ADR: ADR-007b already decided this search"
+  ],
+  "test_strategy": [
+    "Suggested RED: C1. It fails because scout_amador.tracking.ball_path doesn't exist",
+    "For C1's data: the path pays start_cost at every jump it can't link, so the other candidate must jump farther than max_speed allows every time, and score higher than the ball by clearly less than start_cost. This works in the planner's prototype: 10 looks a second, frame height 1000, the ball moving 30 px a look at score 0.2, the other at 0.5 in three far corners in turn",
+    "Get the settings from load_config().ball_path, with overrides through load_config({\"ball_path\": {...}}), so a test doesn't depend on a default that may change",
+    "C3's plain loop follows the rule in `steps`, not the lab's code, which can't start again. Random scores and positions make ties unlikely. Include tables with empty frames and with uneven times",
+    "No test on clip01's figures: they depend on files in data/, and belong in evidence. The planner tried a prototype of the rule on the saved Small candidates with these settings, and its recall falls in the lab's range"
+  ],
+  "edge_cases": [
+    "No candidates, or no frames, or a single frame: `step` has no median there",
+    "A gap of exactly max_gap_s: times are floats, so allow a small tolerance",
+    "Two sightings too far apart to be one ball, in neighbouring frames: no link and nothing filled between them, but the path may start again at start_cost",
+    "Frames looked at only a few times a second: the time between two rows isn't a missed frame, and costs nothing",
+    "Gaps in the frame numbers: fill only the rows that `frames` has",
+    "One candidate with a very high score is worth more than start_cost by itself, and is reported",
+    "Candidates in a frame that `frames` doesn't have are ignored, as in strongest_candidate"
+  ],
+  "invariants": [
+    "One row per frame, in the order of `frames`, with the declared schema",
+    "A `detected` row is always one of the candidates, unchanged. A filled position is never `detected`",
+    "The `ball` stage's table, version and settings, and what `scout bench` gives, don't change"
+  ],
+  "out_of_scope": [
+    "Using it in the `ball` stage, in `scout attacks` or in `scout bench`, and the stage's version (T204)",
+    "Motion candidates, and scores from different sources (T205)",
+    "The roof crop, and choosing better settings (T206)",
+    "The docs of the stage and of the `ball` table: what they say stays true until T204"
+  ],
+  "risks": [
+    "The result depends on the settings, as the lab saw. With a lower start_cost, clip01's recall drops out of the lab's range. The evidence should show a few settings, not only the default, and say that it is one clip of 8 seconds",
+    "The path finds almost no ball in the air on clip01, like the lab's. The detector has hardly any candidate there, so this isn't a bug in the search",
+    "For T204: goal_visits in events/attacks.py needs a score, so `inferred` rows don't count as sightings. The bonus is per sighting, so with few looks a second a short visit pays start_cost with fewer sightings, and may be dropped",
+    "The saved candidates_rfdetr-medium_1280.parquet has no `size` column. C4 is about Small. To score Medium too, add an empty column in the script",
+    "In the sandbox, tests that need the video encoder or a local port fail (tests/test_attacks.py, tests/test_labels.py, tests/test_clip_review.py), as they did in T202. Leave them alone",
+    "docs/ENGINEERING-STANDARDS.md, named in the prompt, doesn't exist in this project. CLAUDE.md and AGENTS.md hold the local rules"
+  ]
+}
