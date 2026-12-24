@@ -1,0 +1,81 @@
+{
+  "version": "0.3.0",
+  "task": "T211",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved. I ran docs/evidence/T211.md's script again on my own temporary copy of both clips, detection included, at every frame on the CPU. Joins, doubts, states, refused pairs and queue counts all came out the same. In overlay stills around four joins and the tie, every readable label has both numbers, and what the page says about those moments holds. I also broke the new code in twelve ways, one at a time, in a scratch copy: the tests caught ten. The two they miss are the notes R1 and R2, and the code is right in both. Nothing in src, tests, configs or the docs still uses the removed review settings or the old guess. All changed files are in the plan. The two joins that look wrong are the rule's, unchanged from T210, and are for T213 and T214 to judge.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_linking_stage.py: the join test and the tie test read the saved table of a full run. The join test fails when player_id, the state or the torso colours are broken. The evidence script also asserts, on both clips, that tracklet_players has exactly the tracklets of tracklet_teams."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_linking_stage.py: the tie gives two id_switch rows with the saved times, and the join gives none. They fail with a wrong start_s or without unsure_links. tests/test_review.py goes through every DoubtReason and fails if two share a text. On longer_video the two doubts are the two id_switch items."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "tests/test_review.py::test_the_overlay_shows_the_player_beside_the_tracklet and tests/test_linking_stage.py::test_the_overlay_gets_the_player_of_each_tracklet. The first fails without the P number, the second if the overlay uses the tracklet's own number. The stills show #18 P6 and #21 P20."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "tests/test_linking_stage.py::test_a_linking_setting_redoes_linking_and_the_review_only fails if the stage doesn't declare `linking`. Review's version is 2 in src/scout_amador/pipeline/dag.py, read in the code (R2). Both tables are in SCHEMAS, so test_round_trip_through_parquet covers them."
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "docs/evidence/T211.md, reproduced in this review: all nine stages and render_overlay finished on tabela and longer_video, at every frame, and the stills of both show the two numbers. As there, libx264 stood in for the Mac's encoder, which the sandbox blocks."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "note",
+      "category": "missing_coverage",
+      "origin": "testing",
+      "criterion": "C1",
+      "file": "src/scout_amador/pipeline/linking.py",
+      "problem": "No test notices if run_linking stops giving the teams to link_tracklets. Players of two known teams could then be joined without a doubt. The code passes them correctly today, and the rule itself is tested in tests/test_linking.py.",
+      "correction": "None needed now. When T212 or T214 touches this stage, a scene with two shirt colours, where the pair must not be joined, would close it.",
+      "cause": {
+        "description": "I passed an empty teams table in a scratch copy, and the full suite had only the sandbox's usual failures. Every torso in the test scene is black, so teams never matter there",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R2",
+      "severity": "note",
+      "category": "missing_coverage",
+      "origin": "testing",
+      "criterion": "C4",
+      "file": "src/scout_amador/pipeline/dag.py",
+      "problem": "No test notices if the review stage's version goes back to 1. It does no harm here: the stage has a new input and fewer settings, so old saved queues aren't reused anyway.",
+      "correction": "None needed. A test of the number alone would add little.",
+      "cause": {
+        "description": "I set the version back to 1 in a scratch copy, and the affected test files still passed",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_detect.py",
+      "approved": true,
+      "reason": "Developer, 7bf981a..ecf3dec: the exact list of redone stages gains `linking`, which reads the teams. The assertion is as strict as before."
+    },
+    {
+      "path": "tests/test_linking_stage.py",
+      "approved": true,
+      "reason": "Developer, 7bf981a..ecf3dec: adds two imports and five tests. The tester's two tests and helpers are unchanged, and the RED failed because the stage didn't exist."
+    },
+    {
+      "path": "tests/test_review.py",
+      "approved": true,
+      "reason": "Developer, 7bf981a..ecf3dec: removes the two tests of the old id_switch guess, which the plan replaces with linking's doubts. Two tests of the doubts take their place, one of which fails if the old guess comes back. A third checks the overlay's label. The short track and ball gap tests are unchanged."
+    }
+  ]
+}
