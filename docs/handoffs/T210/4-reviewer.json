@@ -1,0 +1,81 @@
+{
+  "version": "0.3.0",
+  "task": "T210",
+  "role": "reviewer",
+  "verdict": "changes_requested",
+  "summary": "The code is right, but the tests don't protect the distance, which is one of the reasons this task had to cover (R1). R2 is smaller. No change to linking.py is needed. I compared link_tracklets with a plain-loop version of the plan's rule on 600 random recordings, with moving tracklets, varied heights and teams, missing colours and shuffled rows: same players and same doubts every time. The evidence's script gives every figure of both its tables again, for both clips. Then I broke the rule in a scratch copy, one part at a time. The tests catch the team, colour limit, tie margin, both-sides and chain rules, but not the parts named in R1 and R2. The full suite in the sandbox gives the counts in the evidence, and only the known files fail. I didn't repeat the speed measurement.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "not_proven",
+      "evidence": "The code joins as it should, but no test shows that the distance goes from the last foot of the first tracklet to the first foot of the second, in player heights. In every test the tracklets stand still, all at one height and on one line. See R1."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "test_a_plain_refusal_joins_nothing_and_is_no_doubt, test_a_missing_colour_is_a_doubt, test_red_uncertain_black_joins_none_of_the_three. Removing the team check, the colour limit or the chain cut, or lengthening the gap limit, makes them fail. The refusal for distance has the gap in R1."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "test_a_tie_joins_nothing, test_an_exact_tie_joins_nothing_even_without_a_margin, test_a_clear_winner_is_joined_and_leaves_no_doubt. They fail without the margin, without the check of either side, or when an exact tie counts as clear."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "The tests of C2 and C3 name the pair and the reason of each doubt, and check that plain refusals and a clear winner give none. My comparison found the same doubts for all three reasons. One case has no test: R2."
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "test_wrong_settings_are_refused has the bad linking value, and the two test_mean_colour_... tests fail if the frames aren't weighed the same. git diff from the initial commit shows no change in pipeline/ or core/schemas.py, and no stage reads linking."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "medium",
+      "category": "defective_test",
+      "origin": "testing",
+      "criterion": "C1",
+      "file": "tests/test_linking.py",
+      "problem": "The tests accept a wrong distance. All of them still pass when linking.py measures from the FIRST foot of the earlier tracklet, or to the LAST foot of the later one, or ignores foot_y, or uses a fixed height of 100 px, or only the earlier tracklet's height. The first two are serious: on tabela and longer_video they lose many joins and add wrong ones. The tests can't see it because track() takes one foot_x for the whole tracklet, foot_y depends only on the height, and nobody passes a height other than 100. The plan asked for a helper with the foot at the start and at the end.",
+      "correction": "Tests only. Let the helper move the foot in x and y, and add: (1) a player who runs far in both tracklets, with the end of one near the start of the other, is joined; (2) two tracklets with the same foot_x but far apart in foot_y aren't; (3) the same distance in pixels is joined for tall boxes and refused for short ones; (4) different heights at the end and the start, where only their mean gives the right answer. I tried the first three in a scratch copy: they pass today and catch the matching breaks.",
+      "cause": {
+        "description": "The helper track() can only make people who stand still, and no test uses its height argument",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R2",
+      "severity": "low",
+      "category": "missing_coverage",
+      "origin": "testing",
+      "criterion": "C1",
+      "file": "tests/test_linking.py",
+      "problem": "Four smaller parts of the plan can be broken with every test passing. (a) The tolerance at max_gap_s: test_a_gap_of_exactly_the_limit_is_joined uses times that add up exactly, so it passes without it. (b) The colour difference in the cost: without it, only the limit is tested. (c) Taking the first row by frame: with the rows shuffled and the first row taken as it comes, test_several_pieces_become_one_player_in_any_row_order still passes. (d) No doubt for a pair whose later tracklet got a clear partner: only the earlier side is tested.",
+      "correction": "(a) pair(gap_frames=23) with max_gap_s=2.3 fails without the tolerance: I tried it. (b) Two partners equally near, one with a more similar colour, by more than tie_margin: that one is joined. (c) Shuffle rows where the first row matters, such as the moving player of R1. (d) The clear winner again, with two ends and one start.",
+      "cause": {
+        "description": "The cases chosen give the same answer with and without each of these parts",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_linking.py",
+      "approved": false,
+      "reason": "Developer, 232c3ba..8e3f2cb: the RED test and its assertion are unchanged and nothing was weakened, but the new cases accept a wrong distance (R1) and miss the parts in R2."
+    },
+    {
+      "path": "tests/test_config.py",
+      "approved": true,
+      "reason": "Developer, 232c3ba..8e3f2cb: adds one bad value, linking.tie_margin -0.1, to test_wrong_settings_are_refused. The others are unchanged."
+    },
+    {
+      "path": "tests/test_teams.py",
+      "approved": true,
+      "reason": "Developer, 232c3ba..8e3f2cb: only adds the two tests of mean_colour. The existing ones are unchanged."
+    }
+  ]
+}
