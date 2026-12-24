@@ -109,3 +109,8 @@ attacks:
   # The clip starts and ends this long before and after the visit.
   before_s: 5.0
   after_s: 3.0
+
+# Only `scout score-attacks` reads this. No stage does, so changing it redoes nothing.
+scoring:
+  # A goal or shot outside every clip, but at most this far from one, is "near": a person should check.
+  near_s: 10.0

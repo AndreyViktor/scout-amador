@@ -123,6 +123,10 @@ class AttacksConfig(Section):
     after_s: float = Field(ge=0)
 
 
+class ScoringConfig(Section):
+    near_s: float = Field(ge=0)
+
+
 class EngineConfig(Section):
     pitch: PitchConfig
     detect: DetectConfig
@@ -133,6 +137,7 @@ class EngineConfig(Section):
     events: EventsConfig
     review: ReviewConfig
     attacks: AttacksConfig
+    scoring: ScoringConfig
 
 
 def default_config_path() -> Path:

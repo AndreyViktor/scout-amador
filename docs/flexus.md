@@ -2,7 +2,7 @@
 
 Flexus is the user's own task runner, in `../flexus`. It does the coding tasks in [TASKS.md](TASKS.md), working in this folder. Four Claude Code sessions do each task: one plans it, one writes a test that fails, one writes the code, and one reviews. It runs our checks itself, commits as it goes, and stops when something is off. Why we use it: [ADR-017](decisions/017-flexus.md).
 
-**State:** set up, with no real run yet. T001 is the pilot.
+**State:** in use. T001 was the first task, as a pilot.
 
 | File | What it is for |
 |---|---|

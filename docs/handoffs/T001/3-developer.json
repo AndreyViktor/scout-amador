@@ -1,0 +1,42 @@
+{
+  "version": "0.3.0",
+  "task": "T001",
+  "role": "developer",
+  "summary": "scout score-attacks compares a list of goals and shots with a game's clips: which have a clip, which are only near one, which have none, and how much is left to watch. A bad list is refused with its line. On go010934 it agrees with the evidence for the four scoreboard goals.",
+  "evidence": ["docs/evidence/T001.md"],
+  "decisions": [
+    "read_known also returns the time as written, so the output shows what the person wrote",
+    "In h:mm:ss the minutes need two digits and stay below 60, so 0:5:07 and 0:60:00 are refused",
+    "Distances are rounded to a millisecond, so floating point doesn't push a time over the near_s limit",
+    "The existing clip reader is reused under the name clip_rows, with unchanged behaviour"
+  ],
+  "deviations": [],
+  "components": [
+    {"path": "src/scout_amador/evaluation/attacks.py", "symbols": ["read_known", "match_clips"]},
+    {"path": "src/scout_amador/pipeline/score.py", "symbols": ["score_attacks"]},
+    {"path": "src/scout_amador/pipeline/clip_review.py", "symbols": ["clip_rows"]},
+    {"path": "src/scout_amador/cli/main.py", "symbols": ["score_attacks", "_to_watch"]},
+    {"path": "src/scout_amador/core/config.py", "symbols": ["ScoringConfig"]}
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_attack_score.py",
+      "symbols": [
+        "test_what_is_left_to_watch",
+        "test_a_near_goal_is_counted_apart",
+        "test_no_clips_at_all_is_a_score_but_a_missing_list_of_clips_is_not",
+        "test_a_time_gets_the_nearest_clip_within_reach",
+        "test_between_two_clips_the_nearest_wins_and_the_limit_is_exact",
+        "test_the_list_takes_both_time_forms_and_ignores_the_rest",
+        "test_a_bad_line_is_refused_by_number",
+        "test_an_unusable_list_is_refused"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_attack_score.py",
+      "reason": "Adds the tests for C2 to C5 to the file the plan names, and one import. The tester's test and fixture are unchanged."
+    }
+  ]
+}

@@ -10,7 +10,8 @@ from scout_amador.storage.workspace import Workspace
 COLUMNS = ["file", "start_s", "end_s", "label", "draft"]
 
 
-def _rows(path: Path, needed: set[str]) -> list[dict]:
+def clip_rows(path: Path, needed: set[str]) -> list[dict]:
+    """The rows of a CSV about clips, with their times as numbers. No rows if the file isn't there."""
     if not path.exists():
         return []
     rows = []
@@ -36,11 +37,11 @@ def _key(row: dict) -> tuple[float, float]:
 
 
 def open_clips(ws: Workspace) -> ClipSession:
-    listed = _rows(ws.attacks_dir / "attacks.csv", {"file", "start_s", "end_s"})
+    listed = clip_rows(ws.attacks_dir / "attacks.csv", {"file", "start_s", "end_s"})
     if not listed:
         raise ScoutError(f"no attack clips; run `scout attacks {ws.id}` first")
-    drafts = {_key(r): r for r in _rows(ws.clip_draft_path, {"file", "start_s", "end_s", "label"})}
-    labels = {_key(r): r for r in _rows(ws.clip_labels_path, set(COLUMNS))}
+    drafts = {_key(r): r for r in clip_rows(ws.clip_draft_path, {"file", "start_s", "end_s", "label"})}
+    labels = {_key(r): r for r in clip_rows(ws.clip_labels_path, set(COLUMNS))}
     clips = []
     for row in listed:
         draft, given = drafts.get(_key(row), {}), labels.get(_key(row), {})

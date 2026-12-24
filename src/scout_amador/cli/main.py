@@ -39,6 +39,10 @@ def _serve(server: ThreadingHTTPServer, browser: bool) -> None:
         server.server_close()
 
 
+def _to_watch(clips_s: float, length_s: float) -> str:
+    return f"{clips_s / 60:.1f} of {length_s / 60:.1f} minutes to watch ({clips_s / length_s:.0%})"
+
+
 @games.command("list")
 def games_list() -> None:
     """Show every game and clip in the data folder."""
@@ -123,11 +127,40 @@ def attacks(game: GameId, config: ConfigFile = None) -> None:
     ws, settings = _open(game, config)
     clips = find_attacks(ws, settings, typer.echo)
     cut = write_clips(ws, clips, typer.echo)
-    total, length = float((clips["end_s"] - clips["start_s"]).sum()), ws.info.frames / ws.info.fps
+    total = float((clips["end_s"] - clips["start_s"]).sum())
     typer.echo(
         f"{len(clips)} clips ({cut} new) in {ws.attacks_dir}\n"
-        f"{total / 60:.1f} of {length / 60:.1f} minutes to watch ({total / length:.0%})"
+        f"{_to_watch(total, ws.info.frames / ws.info.fps)}"
     )
+
+
+@app.command("score-attacks")
+def score_attacks(
+    game: GameId,
+    known: Annotated[Path, typer.Argument(metavar="LIST", help="CSV with the columns time and type.")],
+    config: ConfigFile = None,
+) -> None:
+    """Check which goals and shots on a list have a clip."""
+    from scout_amador.evaluation.attacks import TYPES
+    from scout_amador.pipeline import score
+
+    ws, settings = _open(game, config)
+    r = score.score_attacks(ws, known, settings)
+    for row in r["rows"]:
+        clip = {
+            "yes": row["file"],
+            "near": f"near {row['file']}, {row['away_s']} s away: check it",
+            "no": "no clip",
+        }[row["result"]]
+        typer.echo(f"{row['time']:>8}  {row['type']}  {clip}")
+    for kind in TYPES:
+        results = [row["result"] for row in r["rows"] if row["type"] == kind]
+        if not results:
+            typer.echo(f"{kind}s: none on the list")
+            continue
+        near = f", {results.count('near')} near one" if "near" in results else ""
+        typer.echo(f"{kind}s: {results.count('yes')} of {len(results)} have a clip{near}")
+    typer.echo(f"{r['clips']} clips: {_to_watch(r['watch_s'], r['length_s'])}")
 
 
 @app.command("review-clips")

@@ -77,6 +77,8 @@ Runs with `scout attacks`, not with `scout run`.
 
 `scout review-clips <game>` opens a page, on this computer only, that plays each clip and saves one label for it: `goal`, `shot`, `defense`, `out`, `nothing` or `unsure`. If `clip-draft.csv` exists, its labels are shown as suggestions; a suggestion counts only once a person accepts it. A label belongs to the clip's times. It stays when only the clip's number changes, and a clip cut with other times needs a new one. Every change is saved and logged at once.
 
+`scout score-attacks <game> <list.csv>` says which goals and shots on [a list](data-model.md#labels) have a clip, which are only near one, and how much is left to watch: [definitions](evaluation.md#attack-clips). It reads `attacks.csv` and the list, detects nothing and writes nothing. **Setting:** `scoring.near_s`, which no stage reads.
+
 ### Draft import
 
 `scout import-draft <clip> file.csv --name <model>` accepts one format:

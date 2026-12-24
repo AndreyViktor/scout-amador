@@ -1,6 +1,6 @@
 # Plan: attack clips
 
-**Status:** steps 1 to 4 are built and work on two clips ([result](../evidence/2026-12-attack-clips.md#the-built-version)). Step 5 has [a first half, with every clip labelled by the user](../evidence/2026-12-attack-clips.md#what-the-clips-show). What is left of steps 5 and 6 is T001 to T004 in [TASKS.md](../TASKS.md#attack-clips).
+**Status:** steps 1 to 4 are built and work on two clips ([result](../evidence/2026-12-attack-clips.md#the-built-version)). Step 5 has [a first half, with every clip labelled by the user](../evidence/2026-12-attack-clips.md#what-the-clips-show). The command that scores a game against a list is built ([check](../evidence/T001.md)). What is left of steps 5 and 6 is T002 to T004 in [TASKS.md](../TASKS.md#attack-clips).
 
 **What the user gets:** after a game, a folder of short clips, one for each time the ball got near a goal, and a list with the times. Whoever logs the goals watches those instead of the whole game. Why this feature comes first: [ADR-013](../decisions/013-first-deliverable.md).
 
@@ -13,6 +13,7 @@ scout games add 2026-12-10 ~/Videos/game.mp4
 scout mark-goals 2026-12-10      # click the corners of each goal mouth, once per video
 scout attacks 2026-12-10         # writes data/games/2026-12-10/attacks/
 scout review-clips 2026-12-10    # say what each clip shows
+scout score-attacks 2026-12-10 goals.csv   # which goals and shots on a list have a clip
 ```
 
 The folder holds clips named by time and side, such as `0012_18m40s_left.mp4`, and `attacks.csv`.

@@ -28,6 +28,23 @@ Report every ball result by zone, never only as an average. In a labelled clip, 
 
 Recall and precision above are for the strongest candidate per frame. A tracker is scored the same way on its `ball` table, plus the share of frames where it says "unavailable".
 
+## Attack clips
+
+`scout score-attacks` compares a game's clips with [a list of its goals and shots](data-model.md#labels). Goals and shots are counted apart.
+
+| Term | Definition |
+|---|---|
+| **With a clip** | The time on the list is inside a clip, edges included |
+| **Near** | Outside every clip, but at most `scoring.near_s` from one. A person has to look at that clip. It never counts as having a clip |
+| **Without a clip** | Farther than that from every clip |
+| **Left to watch** | The total time of the clips, as a share of the video |
+
+- **Only the time is compared.** An approximate time can fall inside the clip of another play and count as found. The command names the clip, so check it.
+- **The list must not come from the clips.** Goals found by watching the clips can't show what the clips miss.
+- **`near_s` is a choice, not a measurement.** It only decides what a person is asked to check.
+
+The targets are in [the plan](plans/attack-clips.md#how-we-judge-it).
+
 ## Benchmark procedure
 
 ```bash

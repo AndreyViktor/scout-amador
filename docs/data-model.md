@@ -123,6 +123,21 @@ A game and a clip have the same layout. `data/` is never committed. Here it is a
 
 **`corrections.jsonl`**: one line per change, with `at` (UTC), `kind`, what was changed, `before` and `after`. A `ball_label` line names the `frame`. A `clip_label` line names the clip's `file`, `start_s` and `end_s`, and `before` is null for its first label.
 
+**A list of goals and shots**, for `scout score-attacks`: a CSV that a person writes, in any folder. The game's own folder is a good place.
+
+```
+time,type,note
+5:07,goal,header from a corner
+1:02:40,shot,
+```
+
+| Column | Meaning |
+|---|---|
+| `time` | Time in the video, as `m:ss` or `h:mm:ss`. Without hours, minutes may go above 59. It may be approximate, but not after the end of the video |
+| `type` | `goal`, or `shot` for a shot that wasn't a goal. Capitals and spaces around it don't matter |
+
+Other columns are ignored, and so are blank lines. The first bad line is refused by its number, and then nothing is scored.
+
 ## Manifest
 
 Every run folder has a `manifest.json`: `run_id`, `key`, `stage`, `stage_version`, `engine_version`, `game`, `source` (files and fingerprints), `settings`, `inputs` (run ids of the stages before it), `started_at`, `seconds`, `notes` and `outputs` (files and sizes). For `detect`, `notes` holds the model, the SHA-256 of its weights, the library versions and the device.

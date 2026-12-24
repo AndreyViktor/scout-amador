@@ -18,6 +18,8 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** lint, format, test, and the go010934 run against [the evidence](evidence/2026-12-attack-clips.md#one-full-half).
 
-**RED:** `tests/test_attack_score.py::test_each_goal_and_shot_says_which_clip_has_it` fails with `No such command 'score-attacks'`. Only C1 has a test so far.
+**RED:** `tests/test_attack_score.py::test_each_goal_and_shot_says_which_clip_has_it` fails with `No such command 'score-attacks'`. It passes now, and C2 to C5 have tests in the same file.
+
+**Result:** the command is built, and agrees with the evidence on go010934: [T001](evidence/T001.md). Waiting for the review.
 
 **Blockers:** none.
