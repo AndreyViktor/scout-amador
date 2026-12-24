@@ -1,0 +1,62 @@
+{
+  "version": "0.3.0",
+  "task": "T116",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved. On a temporary copy of clip01 I ran both formats and read WASB's folder with a script of my own: 247 frames, 245 windows, every position equal to its label, labels/ and frames/ unchanged. COCO from the code of the initial commit and from this one is identical, file by file. I broke the code in 7 ways in a scratch copy (gaps, zero padding, hidden positions, x and y swapped, wrong frame copied, default format, clean-up of .new): a test failed each time. The SHA-256 of WASB's four files match the plan. The RED fails for the missing --format. The full suite here gives the counts in the evidence. I also tried what the evidence only expected: a .DS_Store in the clip's folder stops the reader with NotADirectoryError. The limit about pandas is real and stated: its stand-in is ours, so T305 is the first run with the real one. One note doesn't block.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_export.py::test_export_wasb_writes_a_folder_wasb_reader_opens, read with WASB's Tennis class. It fails without the zero padding or with x and y swapped. That each image is the right frame is also compared by bytes in test_no_wasb_window_crosses_a_frame_that_was_left_out."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_export.py::test_clip01_exports_to_wasb_with_every_ball_where_its_label_is ran here and wasn't skipped. My own check of the command's output on a copy of clip01 agrees."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "tests/test_export.py::test_no_wasb_window_crosses_a_frame_that_was_left_out: three stretches, one of a single frame, and the exact list of windows. It fails if the frames go into one folder."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "tests/test_export.py::test_wasb_gets_the_same_frames_and_no_position_for_a_ball_that_is_not_visible uses the same rows and the same left-out message as the COCO test, and both formats share _settled. It fails if a hidden ball keeps its position."
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "tests/test_export.py::test_coco_is_the_format_when_none_is_named, test_one_format_leaves_the_other_alone (both orders) and test_an_unknown_format_is_refused. The COCO assertions are unchanged, and my comparison of clip01 before and after the task found no difference."
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "tests/test_export.py::test_a_refused_export_leaves_the_earlier_one, test_a_refused_first_export_writes_nothing and test_an_interrupted_export_leaves_the_earlier_one run for both formats. test_exporting_to_wasb_again_leaves_no_earlier_stretch checks that an old stretch goes, and that labels/ and frames/ keep their bytes."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "note",
+      "category": "implementation_defect",
+      "origin": "implementation",
+      "criterion": null,
+      "file": "src/scout_amador/pipeline/export.py",
+      "problem": "The note R1 of T115 now applies to WASB too. If the computer stops between the two renames, only wasb.old is left. The evidence says to export again, but that run leaves wasb.old there, a second full copy of the footage. I reproduced it: only the export after that one removes it. The new export itself is right.",
+      "correction": "Remove the .old folder in _replace when there is no target too, after the new folder is in place. One change fixes both formats.",
+      "cause": {
+        "description": "_replace, unchanged by this task, returns before the clean-up of the old folder when the target doesn't exist",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_export.py",
+      "approved": true,
+      "reason": "Tester, 9c49f28..0c01209: only adds the C1 test. Developer, 0c01209..aa47840: adds the tests of C2 to C6, runs the refusal and interruption tests for both formats, and moves the rows and the message of the COCO test to constants with the same values. For COCO the assertions are the same: the final count of 12 files is now written as 11 + 1. The RED is unchanged."
+    }
+  ]
+}
