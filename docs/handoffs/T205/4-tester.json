@@ -1,0 +1,33 @@
+{
+  "version": "0.3.0",
+  "task": "T205",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "tests/test_ball_tracking.py::test_motion_blobs_do_not_push_out_the_detectors_candidates",
+    "cause": "assert [] == [300, 400]"
+  },
+  "tests": [
+    {
+      "path": "tests/test_ball_tracking.py",
+      "symbols": ["test_motion_blobs_do_not_push_out_the_detectors_candidates"],
+      "criteria": ["C1"]
+    }
+  ],
+  "fixtures": [
+    {"path": "tests/test_ball_tracking.py", "symbols": ["candidates", "run"]}
+  ],
+  "limitations": [
+    "The RED covers one case of C1: two detector candidates pushed out by three brighter motion blobs at max_candidates 2. It does not cover min_score applied to the detector alone, a blob below min_score staying, or a detector candidate below min_score being dropped",
+    "Not covered yet for C1: blobs firing on one spot in many frames not dropping a detector candidate that passes there in a few (drop_fixtures per source)",
+    "Nothing yet for C2 to C6: motion_worth on the path, the version of the ball stage, the benchmark's sources and caps, and the evidence",
+    "The RED is the planned behaviour, not a regression: on the current code the cap is shared by source, so the detector list is empty",
+    "The full suite was run once: this test fails with the cause above; the other failures are the sandbox ones named in AGENTS.md (test_attacks 3, test_labels 1, test_clip_review 12 errors), not run outside the sandbox"
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_ball_tracking.py",
+      "reason": "Declared as in the refused session: it adds the RED case of C1 and changes no existing test or fixture"
+    }
+  ]
+}
