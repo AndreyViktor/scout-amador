@@ -1,0 +1,87 @@
+{
+  "version": "0.3.0",
+  "task": "T204",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved. I ran the code of the initial commit and the new code on temporary copies of the same saved detections, and got the evidence's figures for the clips, the goals and shots, the undivided price, the filled looks, clip01 by zone and all stages, and the 90 minutes. I didn't recheck its remark on go010934's manifest. In a scratch copy I broke the new behaviour in nine ways, one at a time, and the tests caught all nine: the search, the declared settings, the division, the benchmark's settings, possession, ball_visible, the label tool, unscored rows in a goal, and the frame height. The last one closes the note R1 of T203's review: tests/test_bench.py fails if track_ball passes a fixed height. The two readers of the ball table that still use x, the report's ball_reported_share and the review queue's ball gaps, are right to: a filled stretch is a reported position, and is far shorter than ball_gap_s. All changed files are in the plan.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_ball_tracking.py: the short gap test (state, line, no score, size or source) and the long gap test, both on the saved table of a real run. The first fails if track_ball goes back to strongest_candidate. tests/test_bench.py::test_a_ball_path_setting_reaches_the_tracker fails if the benchmark ignores the clip's settings."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_ball_tracking.py::test_a_ball_path_setting_redoes_the_ball_and_what_follows_but_not_detection fails if the stage stops declaring ball_path, and pins version 3. On a copy of clip01's saved runs, the new code reused detect, players and teams, and redid ball and all after it."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "tests/test_attacks.py: the short visit test and the price test both fail without the division. Only attack_config changes the price, so the full run keeps it. On 2026-11-11 the undivided price loses the three goals that docs/evidence/T204.md names, which I reproduced."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "The tests in tests/test_events.py, test_attacks.py and test_labels.py each fail when their filter is removed. tests/test_review.py draws a ball with no score. I looked for every reader of the ball table in src and found no other that takes a filled position for a seen one."
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "docs/evidence/T204.md, first table. In my run the seven clips labelled as goals in clip-labels.csv come out with the same start and end, and they hold the four goals of reference/goals.csv. The only labelled clip lost is the defense at 23:38, as the evidence says."
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "docs/evidence/T204.md, Speed. I measured the same times for the 90 minutes of repeated clip01 data, with and without motion, and about 0.1 s for each real game's looks. That is seconds, against the minutes allowed."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "note",
+      "category": "missing_coverage",
+      "origin": "testing",
+      "criterion": null,
+      "file": "src/scout_amador/pipeline/dag.py",
+      "problem": "No test notices if the possession stage's version goes back to 1. It does no harm in this delivery: the new version of ball already redoes possession.",
+      "correction": "None needed. Raising it was right by the project's rule, and a test of the number alone would add little.",
+      "cause": {
+        "description": "I set the version back to 1 in a scratch copy, and the six changed test files gave the same result",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_attacks.py",
+      "approved": true,
+      "reason": "Developer, a0d2c69..b2e05ab: adds a fake detector, one import and three tests. The existing tests are unchanged."
+    },
+    {
+      "path": "tests/test_ball_tracking.py",
+      "approved": true,
+      "reason": "Tester, 06f567c..a0d2c69: adds imports, a fake detector and the RED test, which fails for the missing behaviour. Developer, a0d2c69..b2e05ab: adds one stricter assertion to it and two tests. Nothing was weakened."
+    },
+    {
+      "path": "tests/test_bench.py",
+      "approved": true,
+      "reason": "Developer, a0d2c69..b2e05ab: one new test, and start_cost 0 in test_a_lower_minimum_score_reaches_the_tracker. A lone ball at that score can't pay the default price, by design. The expected values are the same, and the test still shows that min_score reaches the tracker."
+    },
+    {
+      "path": "tests/test_events.py",
+      "approved": true,
+      "reason": "Developer, a0d2c69..b2e05ab: adds one test. The existing ones are unchanged."
+    },
+    {
+      "path": "tests/test_labels.py",
+      "approved": true,
+      "reason": "Developer, a0d2c69..b2e05ab: adds imports and one test. The existing ones are unchanged."
+    },
+    {
+      "path": "tests/test_review.py",
+      "approved": true,
+      "reason": "Developer, a0d2c69..b2e05ab: adds imports and one parametrised test of the overlay. The existing ones are unchanged."
+    }
+  ]
+}
