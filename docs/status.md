@@ -19,7 +19,7 @@
 
 ## Next step
 
-- **Claude:** T001, the command that scores clips against a list of goals and shots.
+- **Claude:** T001, the command that scores clips against a list of goals and shots. It is also the pilot for [Flexus](flexus.md), which does the coding tasks from now on. It is set up but hasn't run yet.
 - **The user:** T002, a second game with such a list, ideally from another venue. Without it we don't know what the clips miss.
 
 ## Pending decisions

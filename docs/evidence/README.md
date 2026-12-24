@@ -12,6 +12,7 @@ Don't edit an old result. Add a new file, or a dated section, when something is 
 | [2026-12-opus-drafting.md](2026-12-opus-drafting.md) | Opus 5.6 and Astra 6.3 analysing clips |
 | [2026-12-mac-speed.md](2026-12-mac-speed.md) | Time per step on the M1 Mac |
 | [2026-12-gpu-costs.md](2026-12-gpu-costs.md) | GPU prices and the cost of a game (estimates) |
+| `Txxx.md` | One for each task done with [Flexus](../flexus.md): what was checked, and the limits |
 
 The clips:
 

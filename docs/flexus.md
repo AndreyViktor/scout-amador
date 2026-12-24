@@ -1,0 +1,49 @@
+# Running tasks with Flexus
+
+Flexus is the user's own task runner, in `../flexus`. It does the coding tasks in [TASKS.md](TASKS.md), working in this folder. Four Claude Code sessions do each task: one plans it, one writes a test that fails, one writes the code, and one reviews. It runs our checks itself, commits as it goes, and stops when something is off. Why we use it: [ADR-017](decisions/017-flexus.md).
+
+**State:** set up, with no real run yet. T001 is the pilot.
+
+| File | What it is for |
+|---|---|
+| `flexus.yaml` | The Flexus version, and the model and effort of each role |
+| `quality-gates/project.json` | The checks it runs |
+| `AGENTS.md` | Extra rules for its sessions |
+| `docs/PROGRESS.md`, `docs/handoffs/`, `docs/history/` | Notes the sessions leave for each other |
+
+## Run tasks
+
+From this folder, with everything committed:
+
+```bash
+flexus() { PATH="$HOME/.local/bin:$PATH" ../flexus/.venv/bin/python ../flexus-runtime/scripts/flexus-worktree.py "$@"; }
+
+flexus run --project-dir "$PWD" --harness claude-code --tasks T001 --dry-run         # shows the plan, starts nothing
+flexus run --project-dir "$PWD" --harness claude-code --tasks T001 --recoveries 1    # uses the Claude subscription
+```
+
+`--tasks` takes several IDs. `--recoveries 1` lets it repeat one failed session per task. Flexus runs one project at a time: while another is running, it stops with `O runtime está ocupado`.
+
+**Don't edit or commit here during a run.** It stops when it finds changes it didn't make.
+
+| To | Run |
+|---|---|
+| See how far it is | `flexus status --project-dir "$PWD"` |
+| Follow it in the browser, at http://127.0.0.1:8790 | `(cd ../flexus && .venv/bin/python -B -m panel --project-dir ../scout-amador)` |
+| Pause before the next session | `flexus pause --project-dir "$PWD"` |
+| Continue after a pause, or once the usage limit resets | `flexus run --project-dir "$PWD" --resume` |
+| Give up, keeping the commits | `flexus cancel --project-dir "$PWD" --reason scope` |
+
+The page only reads, and only this Mac can open it. If the port is taken, add `--port 8791`.
+
+## What is left for the user
+
+- **`BLOCKED` tasks.** What to do comes after `[AGUARDA_HUMANO]`.
+- **Tasks that write to `data/` or need a GPU.** Flexus's sessions can read the footage and labels, but the sandbox stops their commands from changing them. Ask a normal Claude session for those.
+- **How strict to be.** In the last column of a task, `[TRIVIAL] reason` skips the plan and the failing test, and `[FLUXO:critical] reason` adds a second reviewer. Only the user may write these.
+
+## After a new version of Flexus
+
+A run refuses any version other than the one in `flexus.yaml`. After a promotion, copy the hash that `flexus status` shows into `runtime`, and commit.
+
+A paused task only continues with the version it started with, so finish or cancel it before promoting.

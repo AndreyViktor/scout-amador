@@ -22,6 +22,7 @@ Each topic has one home. Link to it instead of repeating it.
 | How quality is measured | [docs/evaluation.md](docs/evaluation.md) |
 | Milestones and ball experiments | [docs/roadmap.md](docs/roadmap.md) |
 | Tasks, each sized for one session, and their state | [docs/TASKS.md](docs/TASKS.md) |
+| Running tasks with Flexus, the task runner | [docs/flexus.md](docs/flexus.md) |
 | Plan for the current feature | [docs/plans/attack-clips.md](docs/plans/attack-clips.md) |
 | Current state and next step | [docs/status.md](docs/status.md) |
 | Measured numbers | [docs/evidence/](docs/evidence/README.md) |
@@ -37,7 +38,8 @@ configs/default.yaml   every setting and its default
 src/scout_amador/      the engine; modules are listed in docs/architecture.md
 tests/                 no footage needed
 scripts/import_lab.py  one-off copy of clips and labels from the lab
-data/  models/         footage and weights, never committed
+flexus.yaml            set-up for Flexus, with quality-gates/ and AGENTS.md
+data/  models/         footage and weights, never committed. data links to ../scout-amador-data
 ```
 
 The lab is `../futStAtIstic/`: prototypes and raw results. **Read only.**
@@ -48,6 +50,8 @@ The lab is `../futStAtIstic/`: prototypes and raw results. **Read only.**
 2. For anything bigger than a small fix, present a plan and wait for a yes.
 3. Write the code and its tests. Run `make check`.
 4. Update the docs the change touches, the task's state in `docs/TASKS.md`, and `docs/status.md`.
+
+Flexus, the user's task runner, does the coding tasks. In a session it started, [AGENTS.md](AGENTS.md) changes some of this. In any other session, don't edit anything here while it is running: [how to check](docs/flexus.md#run-tasks).
 
 Agents in `.claude/agents/`: `architect` (plans), `reviewer` (before a commit), `tester` (tests), `debugger` (root causes), `security` (footage, people's data, anything listening on a port).
 

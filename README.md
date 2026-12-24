@@ -68,5 +68,6 @@ A full game takes over an hour on an M1: [first results](docs/evidence/2026-12-a
 - [CLAUDE.md](CLAUDE.md): map of the docs, and the rules for working here
 - [docs/architecture.md](docs/architecture.md): how it fits together
 - [docs/stage-contracts.md](docs/stage-contracts.md): what each step does, and its limits
+- [docs/flexus.md](docs/flexus.md): running the tasks with Flexus, the task runner
 
 **Footage shows real people.** Keep it out of git and out of other services. See [privacy](docs/risks-and-hypotheses.md#privacy).

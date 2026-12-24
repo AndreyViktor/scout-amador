@@ -14,7 +14,7 @@ What each milestone is for is in the [roadmap](roadmap.md). This is how we get t
 | `DONE` | Finished, with a link to what proves it |
 | `DEFERRED` | Only if its condition is met |
 
-Flexus, the user's task runner, can read this file as it is. Keep the columns, the states and the marker.
+[Flexus](flexus.md), the task runner, reads this file. Keep the columns, the states and the marker, and link what proves a `DONE` task as `[Evidências](path)`, with exactly that word.
 
 ## Attack clips
 

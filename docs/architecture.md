@@ -111,6 +111,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | [014](decisions/014-pixel-coordinates.md) | Pixels for now | Accepted |
 | [015](decisions/015-opus-drafts.md) | Opus drafts clips | Accepted, not built |
 | [016](decisions/016-tracklet-linking.md) | Linking tracklets offline | Accepted, not built |
+| [017](decisions/017-flexus.md) | Flexus does the coding tasks | Accepted |
 
 ## Where later features plug in
 

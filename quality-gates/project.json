@@ -1,0 +1,10 @@
+{
+  "version": "0.1.0",
+  "gates": [
+    { "id": "progress", "verifier": "progress", "stages": ["task"] },
+    { "id": "lint", "command": ["uv", "run", "--frozen", "ruff", "check", "."], "stages": ["task"], "timeout": 300 },
+    { "id": "format", "command": ["uv", "run", "--frozen", "ruff", "format", "--check", "."], "stages": ["task"], "timeout": 300 },
+    { "id": "test", "command": ["uv", "run", "--frozen", "pytest", "-q"], "stages": ["task"], "timeout": 900 },
+    { "id": "check", "command": ["make", "check"], "stages": ["feature", "release"], "timeout": 900 }
+  ]
+}

@@ -1,0 +1,15 @@
+# Set-up for Flexus, the task runner. How to use it: docs/flexus.md
+flexus_version: "0.1.0"
+project: scout-amador
+# The exact Flexus version. After a promotion, copy the new one from `flexus status`.
+runtime: "2d5c1be97d742edf7993d3bc441860b1ab3f1134"
+profiles: []
+paths:
+  architecture: docs/architecture.md
+# Claude Code for every role: footage and what comes from it goes to no other model.
+agents:
+  technical_planner: { provider: claude-code, model: reasoning, effort: high }
+  tester: { provider: claude-code, model: efficient, effort: medium }
+  developer: { provider: claude-code, model: coding, effort: low }
+  reviewer: { provider: claude-code, model: reasoning, effort: high }
+  second_reviewer: { provider: claude-code, model: frontier }
