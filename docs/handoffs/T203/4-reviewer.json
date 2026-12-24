@@ -1,0 +1,57 @@
+{
+  "version": "0.3.0",
+  "task": "T203",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved. I ran the evidence's script and got every figure of clip01's table, the settings table, the Medium score, the detected and inferred split, and the longest runs. The lab's own code, run on the same saved candidates, also lands in its published range with its default settings. Beyond the test's 40 tables, I compared best_path with the plain loops on 400 more, with random settings, three frame heights, and even and uneven times: no difference. I broke the function in a scratch copy, once for each part of the rule. The tests caught it, except for the frame height (R1) and two changes that matter only on exact ties or repeated times. The RED fails for the missing module. In the sandbox the full suite gives the counts in the evidence, and only the known files fail. The evidence says openly that the far sideline is below the lab's figure and that other settings leave the range, so C4 holds for the defaults on this one clip and no more.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_ball_path.py::test_a_steady_weak_ball_beats_stronger_candidates_that_jump checks every column of the table, and that strongest_candidate picks the other ball. On clip01 every `detected` row is one of the filtered candidates, with the same position and score."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_ball_path.py: the tests of the short gap, the gap filled by time, the long gap, the two far sightings and the table without a path. They fail if every gap is filled, if none is, if the tolerance at max_gap_s is removed, if the path can't start again, or if a path worth less than nothing is reported."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "tests/test_ball_path.py::test_the_search_gives_the_same_path_as_plain_loops, and my 400 extra tables. The search's only Python loops are the one over frames and the walk back. test_wrong_settings_are_refused has the bad ball_path value. pipeline/, cli/ and evaluation/ have no change since the initial commit, ball.py changed only in its docstring, and no stage declares ball_path, so the cached runs stay valid."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "docs/evidence/T203.md, first table and the gaps under it, which I reproduced with its script. The total recall is inside the lab's range for Small, full frame. The longest filled run is shorter than max_gap_s and the longest open one is longer."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "note",
+      "category": "missing_coverage",
+      "origin": "testing",
+      "criterion": "C3",
+      "file": "tests/test_ball_path.py",
+      "problem": "Every test passes 1000 as the frame height. With frame_height replaced by a fixed 1000 in best_path, all of them still pass, so none shows that max_speed scales with the picture. The code is right today: my comparison at heights 540, 1160 and 2160 found no difference. The risk is a later change, such as T204's call from track_ball, passing the wrong height unnoticed.",
+      "correction": "When T204 touches this, use another frame height in some of the random tables of test_the_search_gives_the_same_path_as_plain_loops, or add a case where the same jump is linked at one height and not at another.",
+      "cause": {
+        "description": "The tests share one round height, and the plan didn't ask for a second one",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_ball_path.py",
+      "approved": true,
+      "reason": "Developer, e723e6c..149b431: only adds imports, helpers and the C2 and C3 tests. The RED test and its assertions are unchanged."
+    },
+    {
+      "path": "tests/test_config.py",
+      "approved": true,
+      "reason": "Developer, e723e6c..149b431: adds one bad value, ball_path.max_speed 0, to test_wrong_settings_are_refused. The other cases are unchanged."
+    }
+  ]
+}
