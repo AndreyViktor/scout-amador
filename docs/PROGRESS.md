@@ -19,3 +19,5 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 **Checks:** lint, format, test, and the run on tabela.
 
 **Blockers:** none.
+
+**State:** RED written in `tests/test_several_files.py`: C1 and C2 fail at `games add` with two files. C3 to C6 have no test yet, and C7 is evidence. Next: the developer.

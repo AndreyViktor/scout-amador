@@ -1,0 +1,36 @@
+{
+  "version": "0.3.0",
+  "task": "T101",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "tests/test_several_files.py::test_a_video_cut_in_two_gives_the_same_tables[1]",
+    "cause": "AssertionError: assert 2 == 0"
+  },
+  "tests": [
+    {
+      "path": "tests/test_several_files.py",
+      "symbols": ["test_games_add_keeps_the_files_in_the_order_given"],
+      "criteria": ["C1"]
+    },
+    {
+      "path": "tests/test_several_files.py",
+      "symbols": ["test_a_video_cut_in_two_gives_the_same_tables"],
+      "criteria": ["C2"]
+    }
+  ],
+  "fixtures": [
+    {"path": "tests/conftest.py", "symbols": ["video"]},
+    {"path": "tests/test_several_files.py", "symbols": ["cut", "FakeDetector", "stage_tables", "SETTINGS"]}
+  ],
+  "limitations": [
+    "Covers C1 and C2 only. C3 to C6 have no test yet: the developer writes each one, and sees it fail first.",
+    "C7, the run on real footage and the real detector, is not tested here. It goes in docs/evidence/T101.md.",
+    "C1 gives the files in reverse order and checks game.json: names, frame counts 12 and 13, and total 25. Fingerprints are not checked.",
+    "C2 cuts tests/conftest.py's video at frame 13 with ffmpeg -c copy, so the pictures are the same. It compares every table of DEFAULT_STAGES at detect.every 1 and 3, with motion on. It uses the same game id in two data folders, so the tables can be compared as they are.",
+    "The tables are compared for equality only. Nothing checks that they are non-empty, so an empty pipeline would pass. The developer should check that the tables have rows.",
+    "FakeDetector and SETTINGS are copied from tests/test_detect.py, not imported from it.",
+    "Needs ffmpeg on PATH. The test runs without the Mac's encoder or a local port.",
+    "The RED was run in the sandbox. Before this change the full suite gave 4 failed, 162 passed and 12 errors, all sandbox-related (the encoder and local ports), as the planner recorded. With this change it gives 7 failed, 162 passed and 12 errors: the same sandbox failures and the 3 new RED cases, which fail at the same line."
+  ]
+}
