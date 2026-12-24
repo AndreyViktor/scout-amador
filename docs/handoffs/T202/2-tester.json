@@ -1,0 +1,33 @@
+{
+  "version": "0.3.0",
+  "task": "T202",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_bench_scores_the_tracker_on_the_clips_own_settings",
+    "cause": "KeyError: 'tracker'"
+  },
+  "tests": [
+    {
+      "path": "tests/test_bench.py",
+      "symbols": ["test_bench_scores_the_tracker_on_the_clips_own_settings"],
+      "criteria": ["C2"]
+    }
+  ],
+  "fixtures": [
+    {
+      "path": "tests/test_bench.py",
+      "symbols": ["_clip", "FakeDetector"]
+    }
+  ],
+  "limitations": [
+    "The RED checks the overall tracker figures only (tp, fp, recall, precision, unavailable). It does not check zones, the printed lines, or the lower ball.min_score run that C2 also asks for",
+    "The RED runs `scout bench` through CliRunner on a 10-frame synthetic clip with a fake detector. It does not run the real detector or clip01",
+    "C1 (score_tracker on a hand-made table, including the all-unavailable case) has no test yet. The developer writes it in tests/test_evaluation.py",
+    "C3 (the benchmark and the ball stage share track_ball, and score_top still counts the spot that the tracker drops) has no test yet",
+    "C4 (clip01's baseline in docs/evidence/T202.md) is a measurement, not a test",
+    "The planner's suggested names for the tracker's keys (tp, fp, recall, precision, unavailable) are the ones the RED asserts. The developer must use the same names, or change this test with a declared reason",
+    "The test fails at the first assertion on the tracker's key, so the hand-worked figures (7 right, 2 wrong, unavailable 1 of 10) are not yet compared with a run. The fake detector reads the frame number from the corner's brightness, as tests/test_detect.py does; that is not checked yet either"
+  ],
+  "test_changes": []
+}

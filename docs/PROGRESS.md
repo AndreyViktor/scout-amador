@@ -15,6 +15,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, lint, format, test. No session writes in `data/`.
 
-**State:** planned. Next is the failing test.
+**State:** the RED is written in `tests/test_bench.py` and fails with `KeyError: 'tracker'`. Next is `score_tracker` and `track_ball`.
 
 **Blockers:** none. The detector runs in the sandbox, on the CPU.
