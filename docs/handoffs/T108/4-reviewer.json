@@ -1,0 +1,76 @@
+{
+  "version": "0.4.0",
+  "task": "T108",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved. I cut 1,152 clips from synthetic games at 12 rates, 23.98 to 240 fps, in one file and in two: each had the right first frame, the exact count and the game's speed. I also ran the evidence's script on the real recording at six other times, and all 1,470 frames matched. Of 13 changes I made to the code in a scratch copy, the tests caught 12; the other is note R2. With frames missing in the middle of a file, the clip repeats the last picture there and keeps the right times. A video track that starts late shifts the clip: finding R1. I didn't open the label page: the sandbox blocks local ports, and this task doesn't change its server. Nothing in data/games changed during my runs.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_clip.py: the RED test runs the command, then open_session, and reads the first picture. It failed because the command didn't exist, which is the requirement. test_every_frame_of_a_camera_rate_game_can_start_a_clip covers 23 starts at 29.97 fps. `scout label` also extracted a new clip's frames, and stopped only at the blocked port."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_clip.py: rate, exact count, no sound, each frame three times from 10 fps, and 450 consecutive frames from 29.97 fps. My sweep over 12 rates found no picture more than one clip frame away from its time."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "tests/test_clip.py: start_s is the frame's time and not the time typed, and a game.json without the field opens. Both saving the typed time and dropping cut_from in register make tests fail. A real clip asked at 333.3 s saved 333.333."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "tests/test_clip.py::test_time_counts_over_all_the_files_of_a_game: across the join, one frame on each side, wholly in the second file, and to the end. In my sweep, starts on each of the three frames around the join were right at every rate."
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "tests/test_clip.py: each refusal checks the message and that no clip was added, with the end of the game tested on both sides. The existing clip keeps its bytes. Removing the check of the start, the length, the end or the final count makes a test fail."
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "docs/evidence/T108.md: 1,020 of 1,020 frames in six clips. I repeated it with its script at six other times, among them the start of the game, a 15 s clip across the join and the last 15 s: 1,470 of 1,470, and open_session gave every picture."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "medium",
+      "category": "implementation_defect",
+      "origin": "planning",
+      "criterion": "C1",
+      "file": "src/scout_amador/video/encode.py",
+      "problem": "In a file whose video track starts later than its sound, a clip starts on an earlier frame than its id says, with no warning. With the video 0.1 s late at 29.97 fps, a clip asked at frame 50 starts on frame 47. The engine numbers frames from the first picture, so the clip's labels would be 3 frames off the game's tables. `cut` did the same before this task. The 101 recordings in data/incoming that can be read all start at 0, so none is affected.",
+      "correction": "Take the start of the video track into account in `_read`, which serves `cut` and `cut_steady`, or refuse such a file when it is added. Test it with a video track that starts 0.1 s after the sound.",
+      "cause": {
+        "description": "_read seeks to first / fps from the start of the file, which is the start of its earliest track and not of the video. I reproduced it in cut_steady, and in cut on the initial commit",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R2",
+      "severity": "note",
+      "category": "unnecessary_code",
+      "origin": "implementation",
+      "criterion": "C2",
+      "file": "src/scout_amador/video/encode.py",
+      "problem": "No test notices if start_time=0 is taken out of the fps filter in cut_steady. The times already start at 0, or a few milliseconds later, which rounds to the first tick at the rates tried.",
+      "correction": "None needed. It is harmless, and states what the clip must do.",
+      "cause": {
+        "description": "setpts already moves the first picture to the start. I removed the option in a scratch copy and tests/test_clip.py passed",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_clip.py",
+      "approved": true,
+      "reason": "Developer, df01905..7941b04: only adds imports, helpers and 13 test functions. The tester's RED test is unchanged. The new tests read the numbers the pictures show, so a shift of one frame fails them."
+    }
+  ]
+}
