@@ -1,0 +1,41 @@
+{
+  "version": "0.3.0",
+  "task": "T116",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_export_wasb_writes_a_folder_wasb_reader_opens",
+    "cause": "AssertionError: Usage: root export [OPTIONS] {clip}"
+  },
+  "tests": [
+    {
+      "path": "tests/test_export.py",
+      "symbols": ["test_export_wasb_writes_a_folder_wasb_reader_opens", "_export"],
+      "criteria": ["C1"]
+    }
+  ],
+  "fixtures": [
+    {
+      "path": "tests/test_export.py",
+      "symbols": ["_clip"]
+    },
+    {
+      "path": "tests/wasb_reader.py",
+      "symbols": ["open_export"]
+    }
+  ],
+  "limitations": [
+    "The RED is the smallest one: only C1 has a test. C2 to C6 have none yet: clip01 with footage, stretches split by a gap, hidden and out counts, the COCO output unchanged by --format, an unknown format, and the refusal, replacement and interruption cases for wasb.",
+    "The cause is the first line of the failure. The underlying reason is the missing option: the same line of the output ends with 'No such option: --format'. The planner's suggested RED is this usage error.",
+    "WASB's reader runs with stand-ins for pandas.read_csv and omegaconf, which aren't installed. The real pandas was not run.",
+    "tests/wasb/ holds WASB's files unchanged: SHA-256 of tennis.py, file.py, dataclasses.py and LICENSE.md checked against the planner's values in this session. They are copies, not an install, so a later change to WASB needs a new copy.",
+    "The RED runs with the synthetic clip of 12 frames, which needs no ffmpeg and no local port. Clip01 is not tested here.",
+    "Full suite on the commit: 261 passed, 5 failed, 12 errors. The one from this task is test_export_wasb_writes_a_folder_wasb_reader_opens. The others are the sandbox failures named in the planner's risks: tests/test_attacks.py (video encoder, Cannot create compression session), and tests/test_labels.py and tests/test_clip_review.py (PermissionError on a local port). This session did not run the suite at the initial commit to compare them."
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_export.py",
+      "reason": "adds the C1 test for the WASB folder and the helper _export after the COCO test. No existing test in the file was changed or removed, which the diff from the initial commit confirms."
+    }
+  ]
+}
