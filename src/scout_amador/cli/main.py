@@ -211,6 +211,20 @@ def import_draft(
 
 
 @app.command()
+def export(clip: GameId, config: ConfigFile = None) -> None:
+    """Write a clip's reviewed ball labels as COCO, to train a box detector."""
+    from scout_amador.pipeline.export import export_coco
+
+    ws, settings = _open(clip, config)
+    folder = ws.export_dir / "coco"
+    done = export_coco(ws, settings.export, folder, typer.echo)
+    typer.echo(f"wrote {len(done.images)} images and {len(done.content['annotations'])} boxes to {folder}")
+    if done.left_out:
+        why = ", ".join(f"{n} {reason}" for reason, n in done.left_out.items())
+        typer.echo(f"left out {sum(done.left_out.values())} frames: {why}")
+
+
+@app.command()
 def bench(
     game: GameId,
     model: Annotated[list[str], typer.Option(help="Such as rfdetr-small@1280. Repeatable.")],

@@ -134,6 +134,10 @@ class DraftConfig(Section):
     max_budget_usd: float = Field(gt=0)
 
 
+class ExportConfig(Section):
+    ball_box_px: float = Field(gt=0, allow_inf_nan=False)
+
+
 class EngineConfig(Section):
     pitch: PitchConfig
     detect: DetectConfig
@@ -146,6 +150,7 @@ class EngineConfig(Section):
     attacks: AttacksConfig
     scoring: ScoringConfig
     draft: DraftConfig
+    export: ExportConfig
 
 
 def default_config_path() -> Path:

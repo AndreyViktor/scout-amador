@@ -68,12 +68,12 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | `teams/` | Torso histogram, colour vote | |
 | `events/` | Possession, candidate events, attacks | |
 | `review/` | Review queue, corrections log, label tool, goal marking, clip review | |
-| `labels/` | Label store, draft importer, drafting with Claude | COCO and WASB export (M1) |
+| `labels/` | Label store, draft importer, drafting with Claude, COCO export | WASB export (M1) |
 | `evaluation/` | Ball scoring by zone, attack clips against a list | Player and event metrics |
 | `render/` | Drawing on frames | |
 | `storage/` | Game workspaces | Storage interface and OneDrive adapter (M1) |
-| `pipeline/` | Stages, runner, benchmark, adding games, overlay, attack clips and their score, drafting clips | |
-| `cli/` | The `scout` command | `clip` and `export` (M1) |
+| `pipeline/` | Stages, runner, benchmark, adding games, overlay, attack clips and their score, drafting clips, exporting labels | |
+| `cli/` | The `scout` command | `clip` (M1) |
 
 ## Stack
 
@@ -113,6 +113,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | [015](decisions/015-opus-drafts.md) | Opus drafts clips | Accepted |
 | [016](decisions/016-tracklet-linking.md) | Linking tracklets offline | Accepted, not built |
 | [017](decisions/017-flexus.md) | Flexus does the coding tasks | Accepted |
+| [018](decisions/018-ball-box.md) | One fixed square box around each ball label | Accepted |
 
 ## Where later features plug in
 

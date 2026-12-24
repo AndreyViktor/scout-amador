@@ -15,7 +15,7 @@ Training the ball detector needs labelled frames from our own games. Models can 
 - **Interpolated positions are not labels** until a person has reviewed them. The tool shows them first.
 - **Training labels** are bursts of about one second spread over every train game. Temporal models need consecutive frames, but neighbours add little variety. Box detectors train on a subsample.
 - **Evaluation clips** are 15 seconds, labelled on every frame.
-- **Export:** COCO for box detectors, and frame, x, y, visibility for WASB. Not built yet (M1).
+- **Export:** COCO for box detectors, and frame, x, y, visibility for WASB. COCO is built, with the box of [ADR-018](018-ball-box.md). WASB is not yet (M1).
 
 ## Consequences
 

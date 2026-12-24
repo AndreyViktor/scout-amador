@@ -144,3 +144,8 @@ class Workspace:
     @property
     def benchmark_dir(self) -> Path:
         return self.dir / "benchmark"
+
+    @property
+    def export_dir(self) -> Path:
+        """Copies of labelled frames to train on, one folder per format. Made again by `scout export`."""
+        return self.dir / "export"

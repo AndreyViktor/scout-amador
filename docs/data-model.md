@@ -39,6 +39,8 @@ data/games/<id>/
   labels/              ball.parquet, meta.json, drafts/<name>.parquet; from scout draft also <name>.csv and <name>.json,
                        what Claude wrote and replied, kept even if the draft was refused
   benchmark/           results.json, candidates_<model>.parquet
+  export/coco/         copies of the reviewed frames, <id>-<n>.jpg, and _annotations.coco.json, from scout export;
+                       replaced whole each time
   reference/           other people's or models' tables, kept to read only
 ```
 

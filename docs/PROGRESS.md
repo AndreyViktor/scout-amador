@@ -16,6 +16,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** lint, format, test. No session writes in `data/`.
 
-**State:** RED written. `tests/test_export.py` has the test for C1, and it fails with `No such command 'export'`. Next is the developer's command, `labels/export.py` and the setting.
+**State:** built. `scout export` writes COCO, clip01 was exported to a temporary folder and read back, and ADR-018 and the docs are written: [evidence](evidence/T115.md). Next is the review.
 
 **Blockers:** none.

@@ -1,0 +1,63 @@
+"""Write a clip's reviewed ball labels, with their frames, as a folder to train on."""
+
+import json
+import shutil
+from collections.abc import Callable
+from pathlib import Path
+
+from scout_amador.core.config import ExportConfig
+from scout_amador.core.errors import ScoutError
+from scout_amador.labels.export import Coco, to_coco
+from scout_amador.labels.store import LabelStore
+from scout_amador.storage.workspace import Workspace
+
+from .label import extract_missing_frames
+
+#: The name RF-DETR looks for, in the same folder as the images.
+COCO_FILE = "_annotations.coco.json"
+
+
+def export_coco(ws: Workspace, config: ExportConfig, target: Path, say: Callable[[str], None]) -> Coco:
+    """Write the images and one COCO file to `target`, replacing an earlier export at the end."""
+    store = LabelStore(ws.labels_dir)
+    labels = store.labels()
+    if labels is None:
+        raise ScoutError(f"{ws.id!r} has no ball labels; use `scout label {ws.id}`")
+    meta = store.meta()
+    coco = to_coco(ws.id, labels, meta, config.ball_box_px)
+    if not coco.images:
+        raise ScoutError(f"{ws.id!r} has no reviewed frame to export; use `scout label {ws.id}`")
+    extract_missing_frames(ws, meta, say)
+    missing = [n for n in coco.images.values() if not (ws.frames_dir / f"{n}.jpg").is_file()]
+    if missing:
+        raise ScoutError(
+            f"{len(missing)} reviewed frames have no image in {ws.frames_dir}, such as {missing[0]}.jpg"
+        )
+
+    new = target.with_name(f"{target.name}.new")
+    shutil.rmtree(new, ignore_errors=True)  # left by a run that was interrupted
+    new.mkdir(parents=True)
+    try:
+        for name, n in coco.images.items():
+            shutil.copyfile(ws.frames_dir / f"{n}.jpg", new / name)
+        (new / COCO_FILE).write_text(json.dumps(coco.content, indent=1) + "\n", encoding="utf-8")
+        _replace(target, new)
+    finally:
+        shutil.rmtree(new, ignore_errors=True)
+    return coco
+
+
+def _replace(target: Path, new: Path) -> None:
+    """Put the folder `new` in the place of `target`. If that fails, `target` is as it was."""
+    if not target.exists():
+        new.rename(target)
+        return
+    old = target.with_name(f"{target.name}.old")
+    shutil.rmtree(old, ignore_errors=True)
+    target.rename(old)
+    try:
+        new.rename(target)
+    except BaseException:
+        old.rename(target)
+        raise
+    shutil.rmtree(old)

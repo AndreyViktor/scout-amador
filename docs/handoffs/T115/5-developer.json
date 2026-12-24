@@ -1,0 +1,45 @@
+{
+  "version": "0.3.0",
+  "task": "T115",
+  "role": "developer",
+  "summary": "`scout export <clip>` writes the reviewed ball labels and their frames to export/coco/, with a fixed square box per visible ball. supervision's COCO reader finds every ball where its label is, on the synthetic clip and on clip01. ADR-018, the docs and tests for C1 to C6 are in place.",
+  "evidence": ["docs/evidence/T115.md"],
+  "decisions": [
+    "export.ball_box_px stays at 16, as planned: the repeated check puts it between the detector's median box on clip01 and in the 1080p games",
+    "A reviewed hidden ball that kept a position is an image without a box",
+    "The new folder is written as coco.new and swapped in by two renames. If the swap fails or is interrupted, the earlier export is put back",
+    "An infinite or NaN box size is refused too, not only 0"
+  ],
+  "deviations": [],
+  "components": [
+    {"path": "src/scout_amador/labels/export.py", "symbols": ["to_coco", "Coco"]},
+    {"path": "src/scout_amador/pipeline/export.py", "symbols": ["export_coco"]},
+    {"path": "src/scout_amador/cli/main.py", "symbols": ["export"]},
+    {"path": "src/scout_amador/core/config.py", "symbols": ["ExportConfig"]},
+    {"path": "src/scout_amador/storage/workspace.py", "symbols": ["Workspace.export_dir"]}
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_export.py",
+      "symbols": [
+        "test_clip01_exports_with_every_ball_where_its_label_is",
+        "test_the_box_is_a_square_scaled_to_the_frame_height",
+        "test_the_box_size_is_a_setting",
+        "test_a_box_without_a_real_size_is_refused",
+        "test_a_box_over_the_edge_keeps_its_centre_on_the_label",
+        "test_only_what_a_person_settled_is_exported",
+        "test_a_clip_whose_ball_is_never_visible_exports_images_only",
+        "test_a_refused_export_leaves_the_earlier_one",
+        "test_a_refused_first_export_writes_nothing",
+        "test_exporting_again_replaces_the_earlier_export",
+        "test_an_interrupted_export_leaves_the_earlier_one"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_export.py",
+      "reason": "Adds the tests for C2 to C6 that the tester left to the developer, with their imports and helpers. The tester's test and its fixture are unchanged"
+    }
+  ]
+}

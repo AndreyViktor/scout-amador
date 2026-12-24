@@ -112,6 +112,18 @@ Anything else is rejected, with the reasons. Nothing is repaired silently.
 
 `scout label <clip>` opens the browser tool on this computer only. It starts from the saved labels, or from a draft if there are none. Every change is saved and logged at once. "Next unreviewed" goes to interpolated positions first. The frames of a clip in several files are numbered over the whole clip.
 
+### Export
+
+`scout export <clip>` writes the clip's reviewed ball labels to `export/coco/`: a copy of each frame, named `<clip>-<frame>.jpg`, and `_annotations.coco.json`, with one class, `ball`. It is the layout RF-DETR reads as a `train/` or `valid/` folder. **Setting:** `export.ball_box_px`, which no stage reads.
+
+- **The box** is a square of one size, centred on the label and scaled to the frame height. At the edge of the image it isn't cut, so it can have negative corners: [ADR-018](decisions/018-ball-box.md).
+- **With a box:** frames reviewed as visible, with a position. **Without one:** frames reviewed as hidden or out, even if the label kept a position.
+- **Left out,** and counted in the output: frames not reviewed, with unknown visibility, or visible without a position.
+- **Refused:** a clip without labels, or with no frame to export.
+- **Exporting again** replaces the whole folder, so keep nothing of your own in it. If it is refused or interrupted, the earlier export stays. Labels are only read. Missing frames are extracted first, as the label tool does.
+
+The folder holds footage, so [the privacy rules](risks-and-hypotheses.md#privacy) apply to every copy of it. The command doesn't check whether a clip comes from a holdout game.
+
 ### Overlay
 
 `scout run <game> --overlay` also draws the results on the video. Use `--start` and `--stop` for a part of it.
