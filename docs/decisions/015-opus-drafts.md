@@ -25,7 +25,7 @@ We look at this again if the subscription ends, its limits get in the way, or a 
 - Clips leave the machine. The players consent to that: [privacy](../risks-and-hypotheses.md#privacy).
 
 ### Neutral
-- `scout draft` is not built yet (M1).
+- `scout draft` does it: [how](../stage-contracts.md#drafting).
 
 ## Alternatives considered
 

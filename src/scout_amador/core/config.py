@@ -127,6 +127,13 @@ class ScoringConfig(Section):
     near_s: float = Field(ge=0)
 
 
+class DraftConfig(Section):
+    name: str
+    model: str = Field(min_length=1)
+    effort: Literal["low", "medium", "high", "xhigh", "max"]
+    max_budget_usd: float = Field(gt=0)
+
+
 class EngineConfig(Section):
     pitch: PitchConfig
     detect: DetectConfig
@@ -138,6 +145,7 @@ class EngineConfig(Section):
     review: ReviewConfig
     attacks: AttacksConfig
     scoring: ScoringConfig
+    draft: DraftConfig
 
 
 def default_config_path() -> Path:

@@ -1,0 +1,86 @@
+{
+  "version": "0.3.0",
+  "task": "T111",
+  "role": "developer",
+  "summary": "scout draft lets Claude draft the ball labels of one or more clips, imports what the importer accepts, and skips clips already drafted. A refused draft doesn't stop the batch; a run that doesn't finish does. All tests use a fake claude: the real one was never run. The full suite can't pass in the sandbox (4 failures and 12 errors from local ports and the video encoder, as before the task).",
+  "evidence": [
+    "docs/evidence/T111.md"
+  ],
+  "decisions": [
+    "A run counts as finished only with exit code 0 and a JSON object where is_error is exactly false. Anything else stops the batch",
+    "SCOUT_* variables, PWD and OLDPWD are also kept from claude, because they show where the data folder is",
+    "Missing frames of every clip still to draft are extracted before the first run, so a missing source video is refused before anything is spent",
+    "The game's own config.yaml isn't read for the draft settings, as the plan says: only the defaults, --config and --name",
+    "A run that writes no CSV leaves an older <name>.csv in place, since a person may be fixing it. A run that writes one replaces it",
+    "claude is only looked for when a clip needs drafting, so a call where every clip is skipped works without it"
+  ],
+  "deviations": [],
+  "components": [
+    {
+      "path": "src/scout_amador/labels/drafting.py",
+      "symbols": [
+        "prompt",
+        "find_claude",
+        "run_claude",
+        "Reply"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/draft.py",
+      "symbols": [
+        "draft_clips"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/label.py",
+      "symbols": [
+        "extract_missing_frames",
+        "open_session"
+      ]
+    },
+    {
+      "path": "src/scout_amador/labels/store.py",
+      "symbols": [
+        "check_draft_name",
+        "LabelStore"
+      ]
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "DraftConfig"
+      ]
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "draft",
+        "import_draft"
+      ]
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_draft.py",
+      "symbols": [
+        "test_claude_gets_the_command_that_worked_and_only_the_frames",
+        "test_the_prompt_states_the_format_for_this_clip",
+        "test_the_example_rows_in_the_prompt_pass_the_importer",
+        "test_a_refused_draft_is_kept_and_the_next_clip_still_drafted",
+        "test_a_run_that_stops_ends_the_batch_and_the_next_call_goes_on",
+        "test_a_refused_clip_is_named_when_a_later_run_stops",
+        "test_a_draft_with_another_name_does_not_count",
+        "test_settings_come_from_the_config_file",
+        "test_what_is_wrong_beforehand_is_refused_before_any_run",
+        "test_claude_that_is_not_installed_is_an_error",
+        "test_an_interrupted_run_leaves_no_draft_and_no_copies"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_draft.py",
+      "reason": "Adds the tests of C1, C2 and C4 to C7. The fake claude now also logs each run and can be told what each one does, and the clip fixture shares its set-up with other clips. The tester's test is unchanged"
+    }
+  ]
+}

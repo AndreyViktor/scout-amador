@@ -182,17 +182,29 @@ def review_clips(
     _serve(make_server(open_clips(ws), port), browser)
 
 
+@app.command()
+def draft(
+    clips: Annotated[list[str], typer.Argument(metavar="CLIP", help="One clip id, or several.")],
+    name: Annotated[str | None, typer.Option(help="Name to save the drafts under.")] = None,
+    config: Annotated[Path | None, typer.Option("--config", help="Settings on top of the defaults.")] = None,
+) -> None:
+    """Let Opus draft ball labels. Clips that already have a draft with this name are skipped."""
+    from scout_amador.pipeline.draft import draft_clips
+
+    settings = load_config(config, {"draft": {"name": name}} if name is not None else None)
+    draft_clips([Workspace.open(data_root(), c) for c in clips], settings.draft, typer.echo)
+
+
 @app.command("import-draft")
 def import_draft(
     game: GameId, csv_file: Path, name: Annotated[str, typer.Option(help="Such as opus56.")]
 ) -> None:
     """Check a model's ball draft and add it to a clip."""
     from scout_amador.labels.importer import read_draft
-    from scout_amador.labels.store import LabelStore
+    from scout_amador.labels.store import LabelStore, check_draft_name
     from scout_amador.pipeline.label import label_meta
 
-    if not name.replace("-", "").replace("_", "").isalnum():
-        raise ScoutError("a draft name may only have letters, digits, - and _")
+    check_draft_name(name)
     ws, _ = _open(game)
     path = LabelStore(ws.labels_dir).save_draft(name, read_draft(csv_file, label_meta(ws)))
     typer.echo(f"imported {path}")

@@ -46,10 +46,17 @@ def state_of(status: str, visibility: str, source: str, has_position: bool) -> s
     return (State.DETECTED if source.endswith("detected") else State.INFERRED).value
 
 
+def check_draft_name(name: str) -> None:
+    """A draft's name becomes a file name, so it must not lead out of the folder."""
+    if not name.replace("-", "").replace("_", "").isalnum():
+        raise ScoutError("a draft name may only have letters, digits, - and _")
+
+
 class LabelStore:
     def __init__(self, folder: Path):
         self.folder = folder
         self.labels_path = folder / "ball.parquet"
+        self.drafts_dir = folder / "drafts"
         self._meta_path = folder / "meta.json"
 
     def meta(self) -> LabelMeta:
@@ -65,10 +72,10 @@ class LabelStore:
         self._meta_path.write_text(meta.model_dump_json(indent=2) + "\n")
 
     def drafts(self) -> dict[str, pl.DataFrame]:
-        return {p.stem: pl.read_parquet(p) for p in sorted((self.folder / "drafts").glob("*.parquet"))}
+        return {p.stem: pl.read_parquet(p) for p in sorted(self.drafts_dir.glob("*.parquet"))}
 
     def save_draft(self, name: str, df: pl.DataFrame) -> Path:
-        return self._write(self.folder / "drafts" / f"{name}.parquet", df)
+        return self._write(self.drafts_dir / f"{name}.parquet", df)
 
     def labels(self) -> pl.DataFrame | None:
         return pl.read_parquet(self.labels_path) if self.labels_path.exists() else None

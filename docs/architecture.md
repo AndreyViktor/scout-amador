@@ -10,7 +10,8 @@ flowchart LR
   engine --> tables[Tables and review queue]
   tables --> person[Reviewer]
   person -->|corrections| ws
-  opus[Opus 5.6 drafts] -->|import-draft| ws
+  ws -->|clip frames| opus[Opus 5.6]
+  opus -->|scout draft| ws
   tables -. later .-> app[App]
 ```
 
@@ -67,12 +68,12 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | `teams/` | Torso histogram, colour vote | |
 | `events/` | Possession, candidate events, attacks | |
 | `review/` | Review queue, corrections log, label tool, goal marking, clip review | |
-| `labels/` | Label store, draft importer | `drafting.py`, COCO and WASB export (M1) |
+| `labels/` | Label store, draft importer, drafting with Claude | COCO and WASB export (M1) |
 | `evaluation/` | Ball scoring by zone, attack clips against a list | Player and event metrics |
 | `render/` | Drawing on frames | |
 | `storage/` | Game workspaces | Storage interface and OneDrive adapter (M1) |
-| `pipeline/` | Stages, runner, benchmark, adding games, overlay, attack clips and their score | |
-| `cli/` | The `scout` command | `clip`, `draft` and `export` (M1) |
+| `pipeline/` | Stages, runner, benchmark, adding games, overlay, attack clips and their score, drafting clips | |
+| `cli/` | The `scout` command | `clip` and `export` (M1) |
 
 ## Stack
 
@@ -109,7 +110,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | [012](decisions/012-evaluation.md) | Held-out games and field zones | Accepted |
 | [013](decisions/013-first-deliverable.md) | Ball and possession first; attack clips as the first feature | Accepted |
 | [014](decisions/014-pixel-coordinates.md) | Pixels for now | Accepted |
-| [015](decisions/015-opus-drafts.md) | Opus drafts clips | Accepted, not built |
+| [015](decisions/015-opus-drafts.md) | Opus drafts clips | Accepted |
 | [016](decisions/016-tracklet-linking.md) | Linking tracklets offline | Accepted, not built |
 | [017](decisions/017-flexus.md) | Flexus does the coding tasks | Accepted |
 

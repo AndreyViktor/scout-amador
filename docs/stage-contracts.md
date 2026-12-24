@@ -79,6 +79,16 @@ Runs with `scout attacks`, not with `scout run`.
 
 `scout score-attacks <game> <list.csv>` says which goals and shots on [a list](data-model.md#labels) have a clip, which are only near one, and how much is left to watch: [definitions](evaluation.md#attack-clips). It reads `attacks.csv` and the list, detects nothing and writes nothing. **Setting:** `scoring.near_s`, which no stage reads.
 
+### Drafting
+
+`scout draft <clip>...` lets Claude draft the ball labels of one or more clips, on the user's subscription ([ADR-015](decisions/015-opus-drafts.md)). Full games are refused. **Settings:** `draft`, which no stage reads. They come from the defaults and `--config`, not from a game's own `config.yaml`. `--name` changes the name the drafts are saved under.
+
+- **What Claude sees:** a temporary folder with copies of the clip's frames, numbered as in the label tool, and a prompt with the format below. Nothing else is put there, and the folder is removed afterwards. The run isn't locked into it: the prompt only asks it to stay there.
+- **Account:** `CLAUDE*` and `ANTHROPIC_*` variables aren't passed on, so an API key is never charged.
+- **Skipped:** a clip that already has a draft with that name. So the same command again drafts only what is missing.
+- **Refused:** a draft that breaks the format, or a run that ends without one. The other clips go on, and the command ends with an error. To use a refused draft, fix `labels/drafts/<name>.csv` and give it to `scout import-draft`. Running `scout draft` again replaces that file.
+- **Stopped:** when a run doesn't finish, such as at a usage limit, nothing from it is imported and no other clip is started. The drafts made before it stay.
+
 ### Draft import
 
 `scout import-draft <clip> file.csv --name <model>` accepts one format:

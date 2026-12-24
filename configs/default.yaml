@@ -114,3 +114,12 @@ attacks:
 scoring:
   # A goal or shot outside every clip, but at most this far from one, is "near": a person should check.
   near_s: 10.0
+
+# Only `scout draft` reads this. No stage does. Change it with --config: a game's own config.yaml doesn't count.
+draft:
+  # Drafts are saved under this name, and a clip that has one is skipped. Use another name with another model.
+  name: opus56
+  model: claude-opus-5-6
+  effort: low
+  # `claude` stops when the list price of one clip's run reaches this. The subscription isn't charged.
+  max_budget_usd: 10

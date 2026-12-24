@@ -70,6 +70,7 @@ A full game takes over an hour on an M1: [first results](docs/evidence/2026-12-a
 | `scout score-attacks <game> <list.csv>` | Check which goals and shots on [a list](docs/data-model.md#labels) have a clip |
 | `scout inspect <game> [table]` | Show a table, or save it with `--csv` |
 | `scout label <clip>` | Review ball labels in the browser |
+| `scout draft <clip>...` | Let Opus draft ball labels, skipping clips already drafted. It sends the frames to Claude and uses your subscription |
 | `scout import-draft <clip> <csv> --name <model>` | Check and add a model's ball draft |
 | `scout bench <clip> --model rfdetr-small@1280` | Score a ball detector on a labelled clip |
 

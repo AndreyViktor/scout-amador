@@ -23,10 +23,15 @@
 - `scout games add` takes a game's files in playing order. Detection, goal marking and the overlay read them as one timeline: [check](evidence/T101.md).
 - Attack clips and label frames too, including a clip that starts in one file and ends in the next: [check](evidence/T102.md).
 
+## Done for training data (M1)
+
+- `scout draft` lets Opus draft the ball labels of clips. Only tried with a fake `claude` so far: [check](evidence/T111.md).
+
 ## Next step
 
 - **The user:** T002, a second game with such a list, ideally from another venue. Without it we don't know what the clips miss.
 - **Claude:** T003, which scores that game, once T002 is done. [Flexus](flexus.md) does the coding tasks; T001 was its pilot.
+- **The user, for M1:** T112, allowing a few test drafts on the Claude subscription. [The command](evidence/T111.md#for-t112) needs another `--name`.
 
 ## Pending decisions
 
@@ -38,7 +43,8 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 |---|---|
 | Attack clips have been tried on one half, and missed goals and shots aren't measured. The command to measure them exists, but not a list that covers a whole game | T002, T003 |
 | Footage must be on this Mac: no OneDrive yet | T105 |
-| Not in the CLI yet: `clip`, `draft`, `export` | T108, T111, T115, T116 |
+| Not in the CLI yet: `clip`, `export` | T108, T115, T116 |
+| `scout draft` has never run the real `claude` | T112 |
 | Nothing has run on Linux or CUDA. The lockfile covers it, untested | T118 |
 | The ball baseline picks the strongest candidate in each frame, without looking around it | T203, T204 |
 | Motion candidates are saved but not used | T205 |

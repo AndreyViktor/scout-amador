@@ -23,6 +23,13 @@ def label_meta(ws: Workspace) -> LabelMeta:
     return store.meta()
 
 
+def extract_missing_frames(ws: Workspace, meta: LabelMeta, say: Callable[[str], None]) -> None:
+    """Fill the clip's frames folder, unless every frame is already there."""
+    if len(list(ws.frames_dir.glob("*.jpg"))) != meta.frames:
+        say(f"extracting {meta.frames} frames")
+        extract_frames(ws.videos(), ws.frames_dir)
+
+
 def _positions(df: pl.DataFrame, n: int) -> list[list[float] | None]:
     out: list[list[float] | None] = [None] * n
     for f, x, y in df.select("frame", "x", "y").iter_rows():
@@ -33,9 +40,7 @@ def _positions(df: pl.DataFrame, n: int) -> list[list[float] | None]:
 
 def open_session(ws: Workspace, start_from: str | None, say: Callable[[str], None]) -> LabelSession:
     store, meta = LabelStore(ws.labels_dir), label_meta(ws)
-    if len(list(ws.frames_dir.glob("*.jpg"))) != meta.frames:
-        say(f"extracting {meta.frames} frames")
-        extract_frames(ws.videos(), ws.frames_dir)
+    extract_missing_frames(ws, meta, say)
     drafts = store.drafts()
     if start_from is not None and start_from not in drafts:
         raise ScoutError(f"no draft {start_from!r}; known: {', '.join(drafts) or 'none'}")

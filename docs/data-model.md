@@ -36,7 +36,8 @@ data/games/<id>/
   overlay.mp4          annotated video, if asked for
   corrections.jsonl    append-only log of what people changed
   frames/<n>.jpg       every frame of a labelled clip
-  labels/              ball.parquet, meta.json, drafts/<name>.parquet
+  labels/              ball.parquet, meta.json, drafts/<name>.parquet; from scout draft also <name>.csv and <name>.json,
+                       what Claude wrote and replied, kept even if the draft was refused
   benchmark/           results.json, candidates_<model>.parquet
   reference/           other people's or models' tables, kept to read only
 ```
