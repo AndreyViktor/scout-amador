@@ -1,0 +1,34 @@
+{
+  "version": "0.4.0",
+  "task": "T302",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_bench_keeps_the_full_width_pass_and_the_tiles_side_by_side",
+    "cause": "AssertionError: rfdetr-small@1280: 10 frames looking for motion"
+  },
+  "tests": [
+    {
+      "path": "tests/test_bench.py",
+      "symbols": ["test_bench_keeps_the_full_width_pass_and_the_tiles_side_by_side"],
+      "criteria": ["C1"]
+    }
+  ],
+  "fixtures": [
+    {"path": "tests/test_bench.py", "symbols": ["_clip", "TRUTH", "FRAMES", "WIDTH"]}
+  ],
+  "limitations": [
+    "The RED fails before any tile exists: parse_spec refuses 'rfdetr-small@1280+3tiles' with ScoutError \"unknown model\". That line is in the Result of the output, while the AssertionError line shows the first model's output.",
+    "The RF-DETR class is a fake that finds one bright dot per frame. It proves the command accepts both specs, keeps both entries and both candidates files, and sends narrower images to the tiled one. It does not test the tile geometry, the join or the full-frame coordinates (C2 to C4).",
+    "The count of images (three per image the single pass got, warm-up included) assumes the bench calls the detector once for the warm-up and once per frame, as it does today.",
+    "The fake sees one ball per frame, so the test does not cover two tiles seeing the same ball.",
+    "The figures of the real model on clip01 are not tested here (C6 and C7).",
+    "Sandbox run: 5 failed and 12 errors. Four failures (test_attacks, test_labels) and the 12 errors (test_clip_review) are the sandbox failures listed in AGENTS.md and the planner's baseline, not changed. The fifth failure is the RED. 506 passed and 1 skipped, as before the change."
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_bench.py",
+      "reason": "adds the RED test of C1 at the end of the file; no existing test is changed or removed"
+    }
+  ]
+}

@@ -232,3 +232,51 @@ def test_a_clip_too_short_for_motion_has_no_blobs(tmp_path: Path):
     frames = sorted(ws.frames_dir.glob("*.jpg"), key=lambda p: int(p.stem))
     assert motion_in_frames(frames[:4], 10.0, c).is_empty()
     assert sorted(motion_in_frames(frames, 10.0, c)["frame"].unique()) == [3, 4, 5, 6]
+
+
+def test_bench_keeps_the_full_width_pass_and_the_tiles_side_by_side(tmp_path: Path, monkeypatch):
+    from scout_amador.detection import rfdetr
+
+    made = []
+
+    class RecordingRfdetr:
+        """Finds the bright dot in each image it gets, and records the size of the images."""
+
+        def __init__(self, size, long_side, weights, device):
+            self.shapes = []
+            made.append(self)
+
+        def __call__(self, rgb):
+            self.shapes.append(rgb.shape)
+            ys, xs = np.nonzero(rgb[..., 0] >= 150)
+            if not len(xs):
+                return Detections(np.zeros((0, 4)), np.zeros(0), np.zeros(0, bool), np.zeros(0, bool))
+            x, y = xs.mean(), ys.mean()
+            box = np.array([[x - 2, y - 2, x + 2, y + 2]], float)
+            return Detections(box, np.array([0.9]), np.zeros(1, bool), np.ones(1, bool))
+
+        def describe(self):
+            return {"model": "recording"}
+
+    # The real make_detector runs; only the RF-DETR class it builds is replaced.
+    monkeypatch.setattr(rfdetr, "RfdetrDetector", RecordingRfdetr)
+    monkeypatch.setenv("SCOUT_DATA", str(tmp_path))
+    ws = _clip(tmp_path, [(n, *TRUTH[n], 200) for n in range(FRAMES - 1)])  # every frame but the hidden one
+
+    result = CliRunner().invoke(
+        app, ["bench", "clip1", "--model", "rfdetr-small@1280", "--model", "rfdetr-small@1280+3tiles"]
+    )
+    output = " ".join(result.output.split())
+    assert result.exit_code == 0, output
+
+    saved = json.loads((ws.benchmark_dir / "results.json").read_text())
+    assert list(saved) == ["rfdetr-small@1280", "rfdetr-small@1280+3tiles"]
+    for name in saved:
+        assert (saved[name]["best"]["tp"], saved[name]["best"]["fp"]) == (FRAMES - 1, 0)
+    assert len(list(ws.benchmark_dir.glob("candidates_*.parquet"))) == 2
+
+    single, tiled = made
+    assert {shape[1] for shape in single.shapes} == {WIDTH}
+    # Three narrower tiles for each image the single pass got, the warm-up included.
+    assert len(tiled.shapes) == 3 * len(single.shapes)
+    assert all(shape[1] < WIDTH for shape in tiled.shapes)
