@@ -1,0 +1,82 @@
+{
+  "version": "0.3.0",
+  "task": "T205",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved. I recomputed clip01's tables from the saved candidates and the frames, and got the evidence's figures by zone, for both caps, for motion_worth, for the raw scores on the initial commit's code, and for the blobs against the video's. The 90 minutes took the same time; I didn't time the cap of 40. In a scratch copy I broke the new code in 16 ways, one at a time: the tests caught 13, and the other three are the note R1. For T206: in my CPU run of the command, the detector alone had a few right balls in the air, and with motion the tracker lost all of them. So blobs can also pull the path off a ball that the detector found, which the evidence's GPU candidates don't show. In the sandbox the full suite has only the 4 failures and 12 errors that the evidence names. All changed files are in the plan.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_ball_tracking.py: the RED test fails with one cap for both sources, the minimum score test fails if it applies to motion, and the fixed spot test fails if fixtures are worked out for both together. I put each of these back in a scratch copy. The RED's cause is the shared cap, which is what the requirement is about."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_ball_path.py: the tests fail if a blob earns its score, or its score times motion_worth, if it is `detected`, or if it keeps its score. The plain-loops test compares the search with motion too. tests/test_config.py refuses a negative worth. On clip01 all 86 positions from blobs are `inferred` with no score, and possession.py reads `detected` only."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "tests/test_bench.py::test_bench_shows_what_motion_adds_by_zone and test_bench_without_motion_has_the_detector_only, and tests/test_evaluation.py::test_reachable_by_zone. I ran `scout bench clip01 --model rfdetr-small@1280` on a temporary copy, and it printed both sources with the four steps and the tracker, by zone."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "tests/test_bench.py::test_bench_shows_what_each_cap_costs, once for each cap. It fails if max_per_frame isn't applied, if `found` is already limited, or if the step after the filters is already capped."
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "docs/evidence/T205.md, by zone and for both caps. My run gave the same figures, and the detector's rows equal docs/evidence/T203.md. It says plainly that the tracker gains little and is wrong much more often, and that the clip favours motion."
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "I ran track_ball of the initial commit and of this one on the six saved detections that the evidence lists: all six tables are equal. ball.sources is still [detector], no older default changed, and the older tests keep their expected values, except the stage's version, now 4."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "note",
+      "category": "missing_coverage",
+      "origin": "testing",
+      "criterion": "C4",
+      "file": "tests/test_bench.py",
+      "problem": "No test notices if the benchmark's tracker gets every blob instead of the saved ones, in run_benchmark or in score_sources, or if as_saved limits the detector's candidates too. The code is right today. If it broke, the reachable steps could stay right while the tracker's score came from blobs that the detect stage never saves.",
+      "correction": "None needed now. If T206 changes these functions, add a case with max_per_frame 1 where the tracker's score depends on the blob that is cut, and one with two detector candidates in a frame.",
+      "cause": {
+        "description": "The cap test checks the reachable steps only, and the fake detector gives at most one ball per frame. I made each of the three changes in a scratch copy, and the four ball and benchmark test files passed",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_ball_path.py",
+      "approved": true,
+      "reason": "Developer, 34db6fc..c8d2302: the plain-loops rule learns motion_worth, and its test also runs with half the candidates as motion. The case without motion has the same candidates and checks as before. Four new tests. Nothing was weakened."
+    },
+    {
+      "path": "tests/test_ball_tracking.py",
+      "approved": true,
+      "reason": "Tester, 74d1518..34db6fc: adds the RED test only. Developer, 34db6fc..c8d2302: adds three tests and one assertion, and leaves the RED as it was. The stage's version goes from 3 to 4, as C6 asks."
+    },
+    {
+      "path": "tests/test_bench.py",
+      "approved": true,
+      "reason": "Developer, 34db6fc..c8d2302: _clip and _bench take optional dots, and draw nothing without them. No expected value of an older test changed. Six new test functions."
+    },
+    {
+      "path": "tests/test_config.py",
+      "approved": true,
+      "reason": "Developer, 34db6fc..c8d2302: adds one refused setting, a negative motion_worth."
+    },
+    {
+      "path": "tests/test_evaluation.py",
+      "approved": true,
+      "reason": "Developer, 34db6fc..c8d2302: adds one test, with an empty table, a hidden ball and a zone without labels. The existing ones are unchanged."
+    }
+  ]
+}
