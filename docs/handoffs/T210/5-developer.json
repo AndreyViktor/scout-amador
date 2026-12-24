@@ -1,0 +1,43 @@
+{
+  "version": "0.3.0",
+  "task": "T210",
+  "role": "developer",
+  "summary": "Tests for both findings of the review. linking.py is unchanged. The helper track() can now move the foot in x and y and change the height. In a scratch copy, each break named in R1 and R2 makes at least one test fail. The list is in the evidence.",
+  "evidence": [
+    "docs/evidence/T210.md"
+  ],
+  "decisions": [
+    "No change to linking.py: the review found it right, and every new test passes on it"
+  ],
+  "deviations": [],
+  "components": [],
+  "tests_added": [
+    {
+      "path": "tests/test_linking.py",
+      "symbols": [
+        "test_a_runner_is_joined_where_the_first_tracklet_ends",
+        "test_being_near_at_another_moment_joins_nothing",
+        "test_the_distance_counts_up_and_down_the_image_too",
+        "test_the_distance_is_measured_in_player_heights",
+        "test_the_height_is_the_mean_of_both_sides_of_the_gap",
+        "test_the_more_similar_colour_wins_between_equally_near_partners"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_linking.py",
+      "reason": "R1 and R2: six new tests, and one more case each in test_a_gap_of_exactly_the_limit_is_joined and test_a_clear_winner_is_joined_and_leaves_no_doubt, which keep their old case. track() takes foot_y, to_x, to_y and to_height. By default the foot stays at y 300, as before. The RED test and the other assertions are unchanged"
+    }
+  ],
+  "resolutions": [
+    {
+      "finding": "R1",
+      "action": "Added the four cases asked for: a runner in x and y, the same foot_x far apart in foot_y, the same pixels with tall and short boxes, and different heights on each side of the gap. Also two tracklets that are near only at another moment, which must stay apart. All five breaks named in R1 now fail a test"
+    },
+    {
+      "finding": "R2",
+      "action": "(a) A gap of 23 frames with max_gap_s 2.3. (b) Two equally near partners, where the more similar colour wins. (c) The runner of R1 again with the rows reversed. (d) The clear winner with two ends and one start. Each matching break now fails a test"
+    }
+  ]
+}

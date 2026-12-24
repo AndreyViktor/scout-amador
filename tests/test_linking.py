@@ -7,24 +7,29 @@ from scout_amador.core.types import State
 from scout_amador.teams.color import BINS
 
 
-def track(tracklet_id, frames, foot_x, height=100.0):
+def track(tracklet_id, frames, foot_x, height=100.0, foot_y=300.0, to_x=None, to_y=None, to_height=None):
     # One box per frame, at 10 looks a second. The foot is the bottom middle of the box.
+    # With to_x, to_y or to_height, that value changes evenly and gets there in the last frame.
+    def values(start, end):
+        return np.linspace(start, start if end is None else end, len(frames)).tolist()
+
+    feet = zip(frames, values(foot_x, to_x), values(foot_y, to_y), values(height, to_height), strict=True)
     return [
         {
             "frame": f,
             "time_s": f / 10,
             "tracklet_id": tracklet_id,
             "det_id": f,
-            "x1": foot_x - 20,
-            "y1": 200.0,
-            "x2": foot_x + 20,
-            "y2": 200.0 + height,
-            "foot_x": foot_x,
-            "foot_y": 200.0 + height,
+            "x1": x - 20,
+            "y1": y - h,
+            "x2": x + 20,
+            "y2": y,
+            "foot_x": x,
+            "foot_y": y,
             "score": 0.9,
             "state": State.DETECTED.value,
         }
-        for f in frames
+        for f, x, y, h in feet
     ]
 
 
@@ -101,6 +106,55 @@ def test_the_reach_grows_with_the_gap():
     assert link(pair(gap_frames=1, away=300), team_of).players == {1: 1, 2: 2}
 
 
+RED = {1: "red", 2: "red"}
+#: Runs 600 px to the right and 400 px down.
+RUNNER = track(1, range(0, 10), 100.0, foot_y=300.0, to_x=700.0, to_y=700.0)
+
+
+@pytest.mark.parametrize("rows_reversed", [False, True])
+def test_a_runner_is_joined_where_the_first_tracklet_ends(rows_reversed):
+    rows = RUNNER + track(2, range(14, 24), 710.0, foot_y=710.0, to_x=1300.0, to_y=300.0)
+    order = list(range(len(rows)))[::-1] if rows_reversed else None
+    assert link(rows, RED, order=order).players == {1: 1, 2: 1}
+
+
+@pytest.mark.parametrize(
+    "second",
+    [
+        pytest.param(track(2, range(14, 24), 100.0, foot_y=300.0), id="starts where the first one started"),
+        pytest.param(
+            track(2, range(14, 24), 1300.0, foot_y=300.0, to_x=700.0, to_y=700.0),
+            id="ends where the first one ended",
+        ),
+    ],
+)
+def test_being_near_at_another_moment_joins_nothing(second):
+    assert link(RUNNER + second, RED).players == {1: 1, 2: 2}
+
+
+@pytest.mark.parametrize(("foot_y", "player"), [(310.0, 1), (600.0, 2)])
+def test_the_distance_counts_up_and_down_the_image_too(foot_y, player):
+    rows = track(1, range(0, 10), 100.0) + track(2, range(14, 24), 100.0, foot_y=foot_y)
+    assert link(rows, RED).players == {1: 1, 2: player}
+
+
+@pytest.mark.parametrize(("height", "player"), [(100.0, 1), (50.0, 2)])
+def test_the_distance_is_measured_in_player_heights(height, player):
+    # The reach after 0.5 s is 2.15 heights: 215 px for the tall boxes, 107 px for the short ones.
+    rows = track(1, range(0, 10), 100.0, height) + track(2, range(14, 24), 250.0, height)
+    assert link(rows, RED).players == {1: 1, 2: player}
+
+
+@pytest.mark.parametrize(("end", "start"), [(50.0, 150.0), (150.0, 50.0)])
+@pytest.mark.parametrize(("away", "player"), [(200.0, 1), (250.0, 2)])
+def test_the_height_is_the_mean_of_both_sides_of_the_gap(end, start, away, player):
+    # The mean is 100 px, so the reach is 215 px. The 300 px boxes, far from the gap, don't count.
+    rows = track(1, range(0, 10), 100.0, 300.0, to_height=end) + track(
+        2, range(14, 24), 100.0 + away, start, to_height=300.0
+    )
+    assert link(rows, RED).players == {1: 1, 2: player}
+
+
 @pytest.mark.parametrize(
     "team_of",
     [
@@ -116,8 +170,10 @@ def test_an_uncertain_team_does_not_forbid_a_join(team_of):
     assert linking.doubts == []
 
 
-def test_a_gap_of_exactly_the_limit_is_joined():
-    assert link(pair(gap_frames=20), {1: "red", 2: "red"}, max_gap_s=2.0).players == {1: 1, 2: 1}
+@pytest.mark.parametrize(("gap_frames", "max_gap_s"), [(20, 2.0), (23, 2.3)])
+def test_a_gap_of_exactly_the_limit_is_joined(gap_frames, max_gap_s):
+    # As floats, 0.9 + 2.3 is a hair less than 3.2, where the second one starts.
+    assert link(pair(gap_frames=gap_frames), RED, max_gap_s=max_gap_s).players == {1: 1, 2: 1}
 
 
 def test_several_pieces_become_one_player_in_any_row_order():
@@ -229,11 +285,32 @@ def test_an_exact_tie_joins_nothing_even_without_a_margin():
     assert link(rows, dict.fromkeys([1, 2, 3], "red"), tie_margin=0).players == {1: 1, 2: 2, 3: 3}
 
 
-def test_a_clear_winner_is_joined_and_leaves_no_doubt():
-    rows = ONE_END + track(2, range(14, 24), 110.0) + track(3, range(14, 24), 250.0)
+@pytest.mark.parametrize(
+    ("rows", "players"),
+    [
+        pytest.param(
+            ONE_END + track(2, range(14, 24), 110.0) + track(3, range(14, 24), 250.0),
+            {1: 1, 2: 1, 3: 3},
+            id="two starts",
+        ),
+        pytest.param(
+            track(1, range(0, 10), 110.0) + track(2, range(0, 10), 250.0) + ONE_START,
+            {1: 1, 2: 2, 3: 1},
+            id="two ends",
+        ),
+    ],
+)
+def test_a_clear_winner_is_joined_and_leaves_no_doubt(rows, players):
     linking = link(rows, dict.fromkeys([1, 2, 3], "red"), tie_margin=0.2)
-    assert linking.players == {1: 1, 2: 1, 3: 3}
+    assert linking.players == players
     assert linking.doubts == []
+
+
+def test_the_more_similar_colour_wins_between_equally_near_partners():
+    rows = ONE_END + track(2, range(14, 24), 110.0) + track(3, range(14, 24), 90.0)
+    # OTHER differs from FLAT by 0.29: under the colour limit, and more than the margin.
+    linking = link(rows, dict.fromkeys([1, 2, 3], "red"), {3: OTHER}, tie_margin=0.2)
+    assert linking.players == {1: 1, 2: 1, 3: 3}
 
 
 def test_no_tracklets_and_a_single_one():

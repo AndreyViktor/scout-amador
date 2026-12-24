@@ -16,6 +16,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, lint, format, test. No session writes in `data/`.
 
-**State:** the rule, its settings, tests and docs are written, and it was tried on both clips: [evidence](evidence/T210.md). The [review](handoffs/T210/4-reviewer.json) found the code right, but asked for tests of how the distance is measured. Next is the developer, with tests only.
+**State:** the rule, its settings, tests and docs are written, and it was tried on both clips: [evidence](evidence/T210.md). The [review](handoffs/T210/4-reviewer.json) found the code right, but asked for tests of how the distance is measured. Those are written, and the code didn't change. Next is a new review.
 
 **Blockers:** none.
