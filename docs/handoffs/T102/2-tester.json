@@ -1,0 +1,34 @@
+{
+  "version": "0.3.0",
+  "task": "T102",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "tests/test_several_files.py::test_a_clip_across_the_join_has_the_frames_of_the_game",
+    "cause": "scout_amador.core.errors.ScoutError: 'dot' is in 2 files; clips and label frames from several files aren't supported yet (task T102)"
+  },
+  "tests": [
+    {
+      "path": "tests/test_several_files.py",
+      "symbols": ["test_a_clip_across_the_join_has_the_frames_of_the_game"],
+      "criteria": ["C1"]
+    }
+  ],
+  "fixtures": [
+    {"path": "tests/test_several_files.py", "symbols": ["cut_game", "cut", "libx264"]}
+  ],
+  "limitations": [
+    "Only C1 has a test. C2 (sound on both sides of the join), C3 (label frames), C4 (a file with fewer frames is an error) and C6 (the GoPro recording) have no test or evidence yet; the developer must cover them before the task is done.",
+    "The RED fails in find_attacks, before any encoding, so it does not show the cut itself. The frame numbers 11 to 24 come from the planner's trial and have not been run against the cut yet.",
+    "The clip test checks the picture numbers only. It does not check the sound, so C2 is not covered.",
+    "The test uses FakeDetector and the goal region of test_attacks.py, not the real detector, and one clip only.",
+    "libx264 replaces the Mac encoder in this test, as the plan asks, so the Mac encoder path is not exercised by this test.",
+    "The existing test that asserted the refusal was replaced. The label refusal (open_session) is no longer checked by any test until C3 has one."
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_several_files.py",
+      "reason": "Replaces test_clips_and_label_frames_refuse_several_files_before_any_work, which asserted the refusal this task removes, with the RED of C1. Adds the libx264 fixture. The other tests in the file are unchanged."
+    }
+  ]
+}

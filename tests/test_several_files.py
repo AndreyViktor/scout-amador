@@ -243,17 +243,35 @@ def test_a_file_shorter_than_recorded_is_an_error_and_not_a_shift(cut, start):
     assert seen == [(n, n) for n in range(start, 13)]
 
 
-def test_clips_and_label_frames_refuse_several_files_before_any_work(cut_game, monkeypatch):
-    from scout_amador.pipeline.attacks import find_attacks
-    from scout_amador.pipeline.label import open_session
+@pytest.fixture
+def libx264(monkeypatch):
+    """The Mac's encoder is blocked in the sandbox, so the clip tests use libx264 everywhere."""
+    from scout_amador.video import encode
 
-    def never(*a):
-        raise AssertionError("the detector was loaded")
+    monkeypatch.setattr(encode, "_h264", lambda: ["-c:v", "libx264", "-crf", "23"])
 
-    monkeypatch.setattr(detect, "make_detector", never)
-    goals = {"left": [[0, 0], [100, 0], [100, 200]], "right": [[200, 0], [319, 0], [319, 200]]}
-    with pytest.raises(ScoutError, match="2 files"):
-        find_attacks(cut_game, load_config({"attacks": {"goals": goals}}), lambda _: None)
-    with pytest.raises(ScoutError, match="2 files"):
-        open_session(cut_game, None, lambda _: None)
-    assert [p.name for p in cut_game.dir.iterdir()] == ["game.json"]
+
+def test_a_clip_across_the_join_has_the_frames_of_the_game(cut_game, libx264, monkeypatch):
+    from scout_amador.pipeline.attacks import find_attacks, write_clips
+
+    monkeypatch.setattr(detect, "make_detector", lambda *a: FakeDetector())
+    goal = [[180, 60], [260, 60], [260, 180], [180, 180]]  # the ball is inside from 1.5 s
+    config = load_config(
+        {
+            "detect": {"chunk_seconds": 1.0},
+            "attacks": {
+                "goals": {"right": goal},
+                "looks_per_second": 5,
+                "max_ball_size": 0.05,
+                "margin": 0,
+                "before_s": 0.5,
+                "after_s": 0.2,
+            },
+        }
+    )
+    clips = find_attacks(cut_game, config, lambda _: None)
+    assert write_clips(cut_game, clips, lambda _: None) == 1
+    clip = cut_game.attacks_dir / "0001_00m01s_right.mp4"
+    # The clip runs from 1.1 s to 2.5 s, so it has game frames 11 to 24, across frame 13 where the join is.
+    shown = [(n, round(image[10:30, 10:30].mean() / 10)) for n, image in read_frames(clip)]
+    assert shown == [(i, 11 + i) for i in range(14)]
