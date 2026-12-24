@@ -8,7 +8,7 @@ Don't edit an old result. Add a new file, or a dated section, when something is 
 | [2026-12-detector-benchmark.md](2026-12-detector-benchmark.md) | Stock detectors on the labelled clip, and parity of this engine with the lab |
 | [2026-12-engine-first-runs.md](2026-12-engine-first-runs.md) | The ported engine on two clips: output, caching and chunks |
 | [2026-12-ball-experiments.md](2026-12-ball-experiments.md) | Roof crop, tiling and offline tracking, without training |
-| [2026-12-attack-clips.md](2026-12-attack-clips.md) | Finding attacks from the ball near a goal, on two clips |
+| [2026-12-attack-clips.md](2026-12-attack-clips.md) | Finding attacks from the ball near a goal, on two clips and one full half |
 | [2026-12-opus-drafting.md](2026-12-opus-drafting.md) | Opus 5.6 and Astra 6.3 analysing clips |
 | [2026-12-mac-speed.md](2026-12-mac-speed.md) | Time per step on the M1 Mac |
 | [2026-12-gpu-costs.md](2026-12-gpu-costs.md) | GPU prices and the cost of a game (estimates) |
@@ -20,3 +20,4 @@ The clips:
 | clip01 | 8.2 s, 247 frames, 30 fps | 2334x1160 | Enlarged screen capture of a 1080p game |
 | tabela | 49.2 s, 1476 frames, 30 fps | 1920x1080 | Cut from a game |
 | longer_video | 54.0 s, uneven frame rate | 2424x1318 | Screen recording; converted to a constant 30 fps for the engine |
+| go010934 | 26 min, 46,838 frames, 29.97 fps | 1920x1080 | One full half of a game, from the file `GO010934.MP4` |

@@ -19,9 +19,9 @@ You report problems with their fix. You don't change code.
 **Credentials**
 - Keys or tokens in code, config, manifests or logs. `rclone` keeps its own config; never copy it here.
 
-**Local pages (label tool, goal marking)**
-- It listens on 127.0.0.1 only, and refuses other hosts and origins.
-- Paths from a URL can't reach files outside the frames folder.
+**Local pages (label tool, goal marking, clip review)**
+- They listen on 127.0.0.1 only, refuse other hosts and origins, and don't let other websites embed a reply.
+- Paths from a URL can't reach files outside the frames and clips folders.
 - Every edit is checked before it is saved.
 
 **Files and commands**

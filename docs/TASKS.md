@@ -1,0 +1,121 @@
+# Tasks
+
+What each milestone is for is in the [roadmap](roadmap.md). This is how we get there, and the only place that says how far each task is.
+
+- **One task, one Claude session.** A task is one command, stage or module with its tests and docs, or one measurement. It ends with something that proves it. If it turns out bigger, split it here before going on.
+- **Order:** top to bottom, once the tasks it depends on are done. The first digit of an ID is the milestone. 0 is attack clips, and 9 is any time.
+- **M3 to M5 are a first cut.** Go over them again when M2's numbers are in.
+
+| State | Meaning |
+|---|---|
+| `TODO` | Waits only for the tasks it depends on |
+| `IN_PROGRESS` | A session is on it |
+| `BLOCKED` | The user has to act. What to do comes after `[AGUARDA_HUMANO]`, "waiting for a person" |
+| `DONE` | Finished, with a link to what proves it |
+| `DEFERRED` | Only if its condition is met |
+
+Flexus, the user's task runner, can read this file as it is. Keep the columns, the states and the marker.
+
+## Attack clips
+
+The last two steps of [the plan](plans/attack-clips.md#steps).
+
+| ID | State | Depends on | Delivery | Done when |
+|---|---|---|---|---|
+| T001 | TODO | – | A command that scores a game's clips against a list of its goals and shots: which have a clip, which don't, and how much is left to watch. It sets the format of the list, and allows for approximate times | On go010934 it agrees with [the evidence](evidence/2026-12-attack-clips.md#one-full-half) for the goals on the scoreboard. A bad list is refused, with the line |
+| T002 | BLOCKED | – | [AGUARDA_HUMANO] Bring a second full game, ideally from another venue, and mark its goals. Write down its goals and shots with approximate times, in any format, without looking at the clips | The video and the list are on this Mac |
+| T003 | TODO | T001, T002 | Run `scout attacks` on that game and score it. Check that the camera stays in place | Evidence says what was missed, next to [the targets](plans/attack-clips.md#how-we-judge-it) |
+| T004 | BLOCKED | T003 | [AGUARDA_HUMANO] Decide with those numbers: good enough, change the rule, or start on the ball tracker | The decision is in an ADR |
+
+## M1 Data
+
+| ID | State | Depends on | Delivery | Done when |
+|---|---|---|---|---|
+| T101 | TODO | – | A game in several files. `scout games add` takes them in order, and detection, goal marking and the overlay read them as one timeline | A video cut in two gives the same tables as the whole one |
+| T102 | TODO | T101 | Attack clips and label frames from a game in several files, including a clip that starts in one file and ends in the next | The frames of that clip are the expected source frames, with sound |
+| T103 | BLOCKED | – | [AGUARDA_HUMANO] Install `rclone`, sign in to OneDrive, and say which games clip01, tabela, longer_video and go010934 come from | `rclone lsf` lists the games |
+| T104 | TODO | T103 | Try cutting a clip through `rclone serve http`, without downloading the game: time, bytes read, and whether the frames are right | The numbers are in evidence, and [ADR-009](decisions/009-storage.md) says which way we cut |
+| T105 | TODO | T101, T104 | The storage interface, with local files and OneDrive. The tests use a fake `rclone` | A game in OneDrive can be added and fetched. A fetch that is cut off never leaves a file that looks whole |
+| T106 | TODO | T105 | On a full-game run, the fetched copy goes away once every detect chunk is saved | Tests show that it does, and that the user's own files are never removed |
+| T107 | TODO | T103 | The game registry: every game, where it is stored, and its place in [the split](evaluation.md#splits). It stays in `data/`, out of git | The split is saved, and commands that tune or train refuse holdout games |
+| T108 | TODO | T102 | `scout clip <game>` cuts a clip for labelling at a constant 30 fps and adds it to `data/`, with its game and start time | The label tool opens it, and its first frame is the one asked for |
+| T109 | TODO | T107, T108 | Choose the moments to label in a game and cut them: one-second bursts in train games, two 15 s clips in tune and holdout games. The choice can't depend on where the detector finds the ball, or the labels would favour easy balls | The same game always gives the same moments, spread over all of it |
+| T110 | TODO | T105, T109 | Run that over the 40 games, fetching and removing one at a time | [The amounts in the roadmap](roadmap.md#m1-data) are cut, and no fetched game is left on the disk |
+| T111 | TODO | – | `scout draft <clip>` runs Opus in an empty workspace, with [the command that worked](evidence/2026-12-opus-drafting.md#the-command-that-worked) and a prompt that states [the format](stage-contracts.md#draft-import), then imports the result. It takes several clips, and skips those already drafted | Tests with a fake `claude` cover a good draft, a bad one, and a run that stops partway |
+| T112 | BLOCKED | T111 | [AGUARDA_HUMANO] Allow a few test drafts on your Claude subscription. Then draft clip01, and see how much of the limit a clip uses | Evidence says how well the draft matches clip01's labels, and what share of the limit it used |
+| T113 | BLOCKED | T110, T112 | [AGUARDA_HUMANO] Draft the training bursts in batches that fit the limit, and review them in `scout label` | Every burst is reviewed |
+| T114 | BLOCKED | T110, T112 | [AGUARDA_HUMANO] Draft and review the holdout clips | Every frame is reviewed, and [the zones](evaluation.md#zones) are named |
+| T115 | TODO | – | `scout export` to COCO, for box detectors. Labels hold the ball's centre but not its size, so settle which box to write | clip01 exports, and a COCO reader finds the ball where the labels say |
+| T116 | TODO | T115 | `scout export` to WASB's format | WASB's own reader finds the ball where the labels say |
+| T117 | TODO | – | A speed test for an L4 that takes about 5 minutes: half precision, batching, TensorRT, and whether the GPU waits for frames | It runs on the Mac with what the Mac supports, and writes one table of results |
+| T118 | BLOCKED | T117 | [AGUARDA_HUMANO] Rent an L4, on Colab or serverless, and run the test and `make check` on it | Evidence has the measured speed and cost, in place of [the estimate](evidence/2026-12-gpu-costs.md), and says whether the tests pass on Linux |
+
+## M2 Tracking without training
+
+E0 to E2 are in [the table of experiments](roadmap.md#ball-experiments). A change goes in only if it passes [the benchmark's rule](evaluation.md#benchmark-procedure).
+
+| ID | State | Depends on | Delivery | Done when |
+|---|---|---|---|---|
+| T201 | BLOCKED | T110, T112 | [AGUARDA_HUMANO] E0: draft and review the tune clips, with hidden frames marked | Every frame is reviewed, and [the zones](evaluation.md#zones) are named |
+| T202 | TODO | – | `scout bench` scores a tracker too, with the share of frames where it says "unavailable" | Today's baseline has a score on clip01, by zone |
+| T203 | TODO | T202 | The offline path search as a function, starting from [the lab's code](evidence/2026-12-ball-experiments.md#the-path-search) and vectorised with NumPy. It can answer "unknown" ([ADR-007b](decisions/007b-offline-ball-tracking.md)) | On clip01's saved candidates its recall is in the lab's range, and long gaps stay open |
+| T204 | TODO | T001, T203 | The `ball` stage uses it. Filled positions are `inferred`, and the stage's version goes up. `scout attacks` uses the same stage with fewer looks per second, so it changes too | On go010934 no goal loses its clip, and a full game's candidates take minutes |
+| T205 | TODO | T204 | E1: motion as a second source of candidates. Its scores can't be compared with the detector's | The benchmark shows what it adds on clip01, by zone, and what the cap costs |
+| T206 | TODO | T201, T205 | Measure E1 on the tune clips, with and without the roof crop. If it wins, change the defaults | Evidence says, by game and zone, whether the gain holds and whether the crop loses high balls |
+| T207 | TODO | T202 | E2: WASB with its published soccer weights, in the benchmark only. Check the licences of the code and the weights first | clip01 has WASB's candidates next to the detector's |
+| T208 | TODO | T206, T207 | Measure E2 on the tune clips | Evidence says what it finds in the air and far away that E1 misses |
+| T209 | DEFERRED | T208 | WASB as a source in the `detect` stage, once E2 or E4 shows it is worth it | The `ball` stage uses it like any other source |
+| T210 | TODO | – | The linking rule in `tracking/linking.py`, starting from the lab's two `link.py` scripts ([ADR-016](decisions/016-tracklet-linking.md)). When unsure, it doesn't join | Tests cover each reason to join, each reason not to, and a tie |
+| T211 | TODO | T210 | The linking stage and its table. Doubtful joins go to the review queue | It runs on tabela and longer_video, and the overlay shows each player's number beside the tracklet's |
+| T212 | TODO | T211 | Possession and events follow linked players instead of tracklets | A broken track that was joined no longer looks like a pass to oneself |
+| T213 | BLOCKED | T211 | [AGUARDA_HUMANO] Say who is who on tabela and longer_video, from the overlay | A list says which tracklets are the same person |
+| T214 | TODO | T213 | Score linking against that list: tracklets per person, and wrong joins | Evidence has both clips |
+| T215 | BLOCKED | T206, T208 | [AGUARDA_HUMANO] Set DP-03, the ball recall that ends M3 | It is in an ADR, and no longer pending in CLAUDE.md |
+
+## M3 Ball model v1
+
+E3 to E6 are in [the table of experiments](roadmap.md#ball-experiments).
+
+| ID | State | Depends on | Delivery | Done when |
+|---|---|---|---|---|
+| T301 | TODO | T115 | A Colab notebook that installs this package and trains RF-DETR Small on crops of the pitch | A run of a few steps gives weights that `scout bench` loads |
+| T302 | TODO | – | Overlapping tiles as a detector, next to the single full-width pass | `scout bench` runs both on clip01 |
+| T303 | BLOCKED | T113, T215, T301 | [AGUARDA_HUMANO] E3: run the training on Colab, and bring the weights back | The weights are in `models/`, with the settings and clips behind them |
+| T304 | TODO | T302, T303 | Measure E3 on the tune clips, after tracking: one pass against tiles | Evidence has it, by game and zone |
+| T305 | TODO | T116, T207 | E4: a Colab notebook that trains WASB on the same clips | A run of a few steps gives weights that `scout bench` loads |
+| T306 | BLOCKED | T113, T305 | [AGUARDA_HUMANO] E4: run the training on Colab, and bring the weights back | The same as for E3 |
+| T307 | TODO | T304, T306 | Measure E4 on the tune clips, against E3 | Evidence has it, by game and zone |
+| T308 | DEFERRED | T307 | E5: train D-FINE-S | Evidence has it, by game and zone |
+| T309 | DEFERRED | T307 | E6: merge the candidates of E3 and E4 | Evidence has it, by game and zone |
+| T310 | TODO | T307 | Make the winner the default model, with an ADR | clip01 runs from start to finish with it |
+| T311 | TODO | – | Score possession, by team and by player, and set the format of its labels | A small example gets the score worked out by hand |
+| T312 | BLOCKED | T114, T311 | [AGUARDA_HUMANO] Label possession on the holdout clips | Every holdout clip has its labels |
+| T313 | TODO | T310, T312 | The final score on the holdout games, once: the ball by zone, and possession | Evidence has it, next to DP-03 |
+
+## M4 Full game
+
+| ID | State | Depends on | Delivery | Done when |
+|---|---|---|---|---|
+| T401 | TODO | T118 | A GPU container that runs `scout run <game>` | It builds, and `make check` passes inside it |
+| T402 | BLOCKED | T106, T310, T401 | [AGUARDA_HUMANO] Rent an L4 and approve the cost. Then run one full game on it, stopped and resumed partway. If that needs shared storage, settle DP-04 first | Evidence has the time and the cost |
+| T403 | TODO | T212 | The review queue puts the doubts that matter most first | Each row says why it ranks where it does, and tests cover the order |
+| T404 | TODO | T212 | Corrections to events and teams: their format, and applying them over the tables | A corrected event is `reviewed`, and stays so when the stages run again |
+| T405 | TODO | T403, T404 | A page that plays the seconds behind each doubt and saves the answer, including "I don't know" | A whole queue can be reviewed without opening the full video |
+| T406 | BLOCKED | T402, T405 | [AGUARDA_HUMANO] Review one full game with it, and time that and today's manual method | Evidence has both times (K08) |
+| T407 | BLOCKED | T406 | [AGUARDA_HUMANO] Decide [gate D2](risks-and-hypotheses.md#investment-gates) | The decision is in an ADR |
+
+## M5 Active learning
+
+| ID | State | Depends on | Delivery | Done when |
+|---|---|---|---|---|
+| T501 | TODO | T313 | The v1 ball model drafts labels in place of Opus | The label tool opens one of its drafts |
+| T502 | TODO | T501 | Pick the uncertain frames, so that people review only those | On a reviewed tune clip, the frames it picks hold most of the draft's errors |
+| T503 | BLOCKED | T502 | [AGUARDA_HUMANO] Review the uncertain frames of new clips from the train games | Those frames are reviewed |
+| T504 | BLOCKED | T503 | [AGUARDA_HUMANO] Train v2 on Colab, and bring the weights back | The weights are in `models/`, with the settings and clips behind them |
+| T505 | TODO | T504 | Measure v2 on the tune clips, against v1 | Evidence has it, by game and zone |
+
+## Any time
+
+| ID | State | Depends on | Delivery | Done when |
+|---|---|---|---|---|
+| T901 | TODO | – | A command that removes old run folders, but never the ones in `latest.json` or `latest-attacks.json` | It lists what it would remove, and removes it only when told to |

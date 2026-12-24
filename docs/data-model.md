@@ -31,6 +31,8 @@ data/games/<id>/
   runs/latest.json     which run folder of each stage is current
   runs/latest-attacks.json   the same, for scout attacks
   attacks/             one clip per attack, attacks.csv, and made.json (the tool's own log)
+  clip-draft.csv       suggested clip labels: file, start_s, end_s, label, sure (yes or no), note
+  clip-labels.csv      what a person said each clip shows, written by scout review-clips: see Labels
   overlay.mp4          annotated video, if asked for
   corrections.jsonl    append-only log of what people changed
   frames/<n>.jpg       every frame of a labelled clip
@@ -110,7 +112,16 @@ A game and a clip have the same layout. `data/` is never committed. `SCOUT_DATA`
 
 **`labels/meta.json`**: frames, fps, size, `hit_px` (the distance that counts as a hit) and `zones` (named time ranges scored apart).
 
-**`corrections.jsonl`**: one line per changed frame, with `at` (UTC), `kind`, `frame`, `before` and `after`.
+**`clip-labels.csv`**: one row per labelled attack clip. A person chose every label in it, so each row counts as `reviewed`.
+
+| Column | Meaning |
+|---|---|
+| `file` | The clip's name when a label was last saved. It holds the clip's number, which can change |
+| `start_s`, `end_s` | The clip's times. These identify it |
+| `label` | `goal`, `shot`, `defense`, `out`, `nothing` or `unsure` |
+| `draft` | The label that was suggested, if any |
+
+**`corrections.jsonl`**: one line per change, with `at` (UTC), `kind`, what was changed, `before` and `after`. A `ball_label` line names the `frame`. A `clip_label` line names the clip's `file`, `start_s` and `end_s`, and `before` is null for its first label.
 
 ## Manifest
 

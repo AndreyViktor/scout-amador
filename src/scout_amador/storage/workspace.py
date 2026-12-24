@@ -114,6 +114,16 @@ class Workspace:
         return self.dir / "attacks"
 
     @property
+    def clip_draft_path(self) -> Path:
+        """Suggested labels for the attack clips. Never treated as the truth."""
+        return self.dir / "clip-draft.csv"
+
+    @property
+    def clip_labels_path(self) -> Path:
+        """What a person said each attack clip shows, written by `scout review-clips`."""
+        return self.dir / "clip-labels.csv"
+
+    @property
     def runs_dir(self) -> Path:
         return self.dir / "runs"
 

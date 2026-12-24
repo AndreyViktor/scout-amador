@@ -130,6 +130,20 @@ def attacks(game: GameId, config: ConfigFile = None) -> None:
     )
 
 
+@app.command("review-clips")
+def review_clips(
+    game: GameId,
+    port: int = 8767,
+    browser: Annotated[bool, typer.Option(help="Open the page.")] = True,
+) -> None:
+    """Say what each attack clip shows, in the browser."""
+    from scout_amador.pipeline.clip_review import open_clips
+    from scout_amador.review.clip_review.server import make_server
+
+    ws, _ = _open(game)
+    _serve(make_server(open_clips(ws), port), browser)
+
+
 @app.command("import-draft")
 def import_draft(
     game: GameId, csv_file: Path, name: Annotated[str, typer.Option(help="Such as opus56.")]

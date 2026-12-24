@@ -9,7 +9,7 @@ Whole games are split before any labelling: **30 train, 5 tune, 5 holdout**.
 - **Train:** training labels come only from these.
 - **Tune:** choosing settings, thresholds and models. All experiments report on these.
 - **Holdout:** scored once, at the end of a milestone. Never used to choose anything.
-- The games that clip01, tabela and longer_video come from are never in the holdout set, because the engine was built while looking at them.
+- The games that clip01, tabela, longer_video and go010934 come from are never in the holdout set, because the engine was built or tuned while looking at them.
 
 ## Zones
 

@@ -1,6 +1,6 @@
 # Roadmap
 
-Milestones in order, without dates: the older week-by-week plan assumed a full-time computer vision developer. Gates D0–D4 are in [risks-and-hypotheses.md](risks-and-hypotheses.md#investment-gates). Where we are now is in [status.md](status.md).
+Milestones in order, without dates: what each one is for, and when it is done. The tasks that get there, each sized for one Claude session, are in [TASKS.md](TASKS.md). Gates D0–D4 are in [risks-and-hypotheses.md](risks-and-hypotheses.md#investment-gates). Where we are now is in [status.md](status.md).
 
 ## M0 Foundation
 
@@ -10,46 +10,37 @@ The repo, the docs, the prototype ported to stages, and tests.
 
 ## First feature: attack clips
 
-Comes before M1. A clip each time the ball gets near a goal, over a full game, with the untrained detector: [the plan](plans/attack-clips.md). The code is built, and so is the clip cutter that M1 also needs.
+Comes before M1. A clip each time the ball gets near a goal, over a full game, with the untrained detector: [the plan](plans/attack-clips.md). The code is built, and so is the clip cutter that M1 also needs. [Tasks](TASKS.md#attack-clips).
 
 **Done when** one full game is scored against its list of goals and shots, and we have decided what to do next with it.
 
 ## M1 Data
 
-- OneDrive adapter and a game registry with the 30/5/5 split, including games in several files.
-- Clips for labelling at a constant 30 fps, with the cutter built for attack clips.
-- `scout draft <clip>`: runs Opus 5.6 in a clean workspace with a prompt that states the import format, then imports the result. **First check:** on clip01 it still matches the labels.
-- Measure how much of the subscription limit one clip uses, before drafting in bulk.
-- A 5-minute speed test on an L4: half precision, batching, TensorRT, and whether the GPU waits for frames.
-- Export to COCO and to WASB's format.
+Labelled frames from our own games: fetch them from OneDrive, split them 30/5/5, cut clips, let Opus draft the labels, review them, and export them for training. The first speed test on an L4 is here too, because the cost of a game is still an estimate. [Tasks](TASKS.md#m1-data).
 
 **Done when** there are about 4,000 labelled training frames, as roughly 130 one-second bursts with at least 4 from each of the 30 train games, and labelled clips for the holdout games.
 
 ## M2 Tracking without training
 
-- Ball experiments E0–E2, below.
-- The linking stage for players.
+How far the ball gets without training, in experiments E0–E2 below, and broken tracks linked into players. [Tasks](TASKS.md#m2-tracking-without-training).
 
 **Done when** the ball tracker's gain holds on the 5 tune games, DP-03 is set from those numbers, and linking is measured on tabela and longer_video.
 
 ## M3 Ball model v1
 
-- Experiments E3 and E4, and E5–E6 only if their conditions are met.
-- A Colab notebook that installs this package and trains with it.
-- One final score on the holdout games, with possession on top.
+A ball detector trained on our labels: experiments E3 and E4, and E5–E6 only if their conditions are met. Then one final score on the holdout games, with possession on top. [Tasks](TASKS.md#m3-ball-model-v1).
 
 **Done when** the holdout score meets DP-03 and possession accuracy is known.
 
 ## M4 Full game
 
-- The GPU container, and one full game from start to finish with time and cost measured, including a run stopped and resumed partway.
-- A review queue for a whole game, with the review time measured (K08).
+One full game from start to finish on a rented GPU, with its time and cost, and its doubts reviewed by a person, with that time measured too (K08). [Tasks](TASKS.md#m4-full-game).
 
 **Done when** gate D2 can be decided.
 
 ## M5 Active learning
 
-The v1 ball model drafts labels in place of Opus, and people review only uncertain frames. Then v2.
+The v1 ball model drafts labels in place of Opus, and people review only uncertain frames. Then v2. [Tasks](TASKS.md#m5-active-learning).
 
 ## Ball experiments
 

@@ -94,7 +94,7 @@ review:
   ball_gap_s: 3.0
 
 attacks:
-  # Image region around each goal, in source pixels: {left: [[x, y], ...], right: [...]}.
+  # Image region of each goal mouth, in source pixels: {left: [[x, y], ...], right: [...]}.
   # Set per video with `scout mark-goals`.
   goals: {}
   # The ball may be this far outside the region, as a share of frame height.

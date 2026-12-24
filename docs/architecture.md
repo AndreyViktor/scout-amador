@@ -66,12 +66,12 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | `tracking/` | Player tracklets, ball candidate filters, ball baseline | Offline ball search and `linking.py` (M2) |
 | `teams/` | Torso histogram, colour vote | |
 | `events/` | Possession, candidate events, attacks | |
-| `review/` | Review queue, corrections log, label tool, goal marking | |
+| `review/` | Review queue, corrections log, label tool, goal marking, clip review | |
 | `labels/` | Label store, draft importer | `drafting.py`, COCO and WASB export (M1) |
 | `evaluation/` | Ball scoring by zone | Player and event metrics |
 | `render/` | Drawing on frames | |
 | `storage/` | Game workspaces | Storage interface and OneDrive adapter (M1) |
-| `pipeline/` | Stages, runner, benchmark, adding games, overlay | Games split over several files (M1) |
+| `pipeline/` | Stages, runner, benchmark, adding games, overlay, attack clips | Games split over several files (M1) |
 | `cli/` | The `scout` command | `clip`, `draft` and `export` (M1) |
 
 ## Stack

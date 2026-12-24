@@ -10,6 +10,11 @@ class LocalHandler(BaseHTTPRequestHandler):
     def log_message(self, *args) -> None:
         pass
 
+    def end_headers(self) -> None:
+        """Stop other websites from embedding a reply: a request for a video or image names no origin."""
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        super().end_headers()
+
     def reply(self, code: int, body: bytes, kind: str, cache: str = "no-store") -> None:
         self.send_response(code)
         self.send_header("Content-Type", kind)

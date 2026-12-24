@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Review the clips</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 12px 16px; background: #16181d; color: #e8eaed; font: 15px/1.45 system-ui, sans-serif; }
+  header, .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  h1 { font-size: 18px; margin: 0 12px 0 0; }
+  video { display: block; width: 100%; max-height: calc(100vh - 290px); background: #000; margin-bottom: 10px; }
+  button { font: inherit; padding: 8px 14px; border: 2px solid #4a505c; border-radius: 6px; background: #262a32; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  #labels button { min-width: 116px; }
+  #labels .draft { border-color: #ffb020; border-style: dashed; }
+  #labels .chosen { background: #1f7a45; border: 2px solid #35b56a; }
+  #clips button { padding: 4px 0; width: 40px; }
+  #clips .done { background: #1f7a45; border-color: #1f7a45; }
+  #clips [aria-current] { border-color: #fff; }
+  kbd { opacity: .65; font: 13px ui-monospace, monospace; margin-right: 4px; }
+  .muted { color: #b9bec7; }
+  #status { color: #ffb020; }
+  p { margin: 0 0 10px; max-width: 95ch; }
+</style>
+<header><h1>Review the clips: <span id="game"></span></h1><span id="progress"></span><span id="status" role="status"></span></header>
+<video id="video" controls playsinline></video>
+<p><b id="title"></b> <span id="note"></span></p>
+<div class="row" id="labels"></div>
+<div class="row" id="clips"></div>
+<p class="muted">The dashed button is Claude's draft, made from still frames. Press Enter to accept it, or 1 to 6 to
+  choose. Each choice is saved and opens the next clip without a label. Space plays or pauses, R replays, and the
+  arrow keys change clip.</p>
+<script>
+const $ = id => document.getElementById(id);
+const TEXT = { goal: "Goal", shot: "Shot, no goal", defense: "Defense", out: "Ball out", nothing: "Not useful", unsure: "Can't tell" };
+let labels = [], clips = [], at = 0, saving = false;
+
+const time = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+function button(text, onclick, key) {
+  const b = document.createElement("button");
+  if (key) { const k = document.createElement("kbd"); k.textContent = key; b.append(k); }
+  b.append(text);
+  b.onclick = onclick;
+  return b;
+}
+
+function draw() {
+  const clip = clips[at];
+  $("title").textContent = `Clip ${at + 1}, ${time(clip.start_s)} to ${time(clip.end_s)}.`;
+  $("note").textContent = clip.draft
+    ? `Draft: ${TEXT[clip.draft]}${clip.sure ? "" : " (not sure)"}. ${clip.note}` : "No draft for this clip.";
+  $("labels").replaceChildren(...labels.map((l, i) => {
+    const b = button(TEXT[l], () => choose(l), i + 1);
+    b.classList.toggle("draft", l === clip.draft);
+    b.classList.toggle("chosen", l === clip.label);
+    b.setAttribute("aria-pressed", l === clip.label);
+    return b;
+  }));
+  $("clips").replaceChildren(...clips.map((c, i) => {
+    const b = button(i + 1, () => open(i));
+    b.classList.toggle("done", !!c.label);
+    b.title = c.label ? TEXT[c.label] : "No label yet";
+    if (i === at) b.setAttribute("aria-current", "true");
+    return b;
+  }));
+  const done = clips.filter(c => c.label).length;
+  $("progress").textContent = done === clips.length ? "All done. You can close this page." : `${done} of ${clips.length} done`;
+}
+
+function open(i) {
+  at = Math.min(Math.max(i, 0), clips.length - 1);
+  $("video").src = "/clips/" + encodeURIComponent(clips[at].file);
+  $("video").play().catch(() => {}); // the browser may wait for a click before it plays sound
+  draw();
+}
+
+async function choose(label) {
+  if (saving) return;
+  saving = true;
+  const clip = clips[at];
+  try {
+    const r = await fetch("/api/label", { method: "POST", body: JSON.stringify({ file: clip.file, label }) });
+    if (!r.ok) throw new Error((await r.json()).error);
+    $("status").textContent = "";
+    clip.label = label;
+    const order = clips.map((_, i) => (at + 1 + i) % clips.length);
+    const next = order.find(i => !clips[i].label);
+    if (next === undefined) draw(); else open(next);
+  } catch (e) {
+    $("status").textContent = "Not saved: " + (e instanceof TypeError ? "the command has stopped." : e.message);
+  } finally { saving = false; }
+}
+
+document.addEventListener("keydown", e => {
+  if (!clips.length || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+  if ((e.key === "Enter" || e.key === " ") && e.target.closest("button")) return; // they press the focused button
+  const v = $("video"), n = Number(e.key);
+  if (n >= 1 && n <= labels.length) choose(labels[n - 1]);
+  else if (e.key === "Enter" && clips[at].draft) choose(clips[at].draft);
+  else if (e.key === " ") v.paused ? v.play() : v.pause();
+  else if (e.key === "r") { v.currentTime = 0; v.play(); }
+  else if (e.key === "ArrowRight") open(at + 1);
+  else if (e.key === "ArrowLeft") open(at - 1);
+  else return;
+  e.preventDefault();
+}, true);
+
+fetch("/api/data").then(r => r.json()).then(d => {
+  ({ labels, clips } = d);
+  $("game").textContent = d.game;
+  open(Math.max(0, clips.findIndex(c => !c.label)));
+}).catch(() => { $("status").textContent = "Can't load the clips: the command has stopped."; });
+</script>
+</html>

@@ -42,8 +42,9 @@ A short clip each time the ball gets near a goal, to watch instead of the whole 
 
 ```bash
 uv run scout games add friday-game ~/Videos/friday-game.mp4
-uv run scout mark-goals friday-game     # click around each goal, once per video
+uv run scout mark-goals friday-game     # click the corners of each goal mouth, once per video
 uv run scout attacks friday-game        # clips and a list in data/games/friday-game/attacks/
+uv run scout review-clips friday-game   # say what each clip shows, one click per clip
 ```
 
 A full game takes over an hour on an M1: [first results](docs/evidence/2026-12-attack-clips.md). You can stop it and start it again; it continues where it was. The camera must stay in one place.
@@ -56,6 +57,7 @@ A full game takes over an hour on an M1: [first results](docs/evidence/2026-12-a
 | `scout run <game>` | Analyse it, skipping what is already done |
 | `scout mark-goals <game>` | Mark the two goals in the browser |
 | `scout attacks <game>` | Cut a clip each time the ball gets near a goal |
+| `scout review-clips <game>` | Label each clip in the browser |
 | `scout inspect <game> [table]` | Show a table, or save it with `--csv` |
 | `scout label <clip>` | Review ball labels in the browser |
 | `scout import-draft <clip> <csv> --name <model>` | Check and add a model's ball draft |

@@ -21,6 +21,7 @@ Each topic has one home. Link to it instead of repeating it.
 | What each stage does, and the draft format | [docs/stage-contracts.md](docs/stage-contracts.md) |
 | How quality is measured | [docs/evaluation.md](docs/evaluation.md) |
 | Milestones and ball experiments | [docs/roadmap.md](docs/roadmap.md) |
+| Tasks, each sized for one session, and their state | [docs/TASKS.md](docs/TASKS.md) |
 | Plan for the current feature | [docs/plans/attack-clips.md](docs/plans/attack-clips.md) |
 | Current state and next step | [docs/status.md](docs/status.md) |
 | Measured numbers | [docs/evidence/](docs/evidence/README.md) |
@@ -43,10 +44,10 @@ The lab is `../futStAtIstic/`: prototypes and raw results. **Read only.**
 
 ## How to work
 
-1. Read `docs/status.md`, then the part of the docs the task touches.
+1. Read `docs/status.md` and the task's row in `docs/TASKS.md`, then the part of the docs it touches. One session does one task.
 2. For anything bigger than a small fix, present a plan and wait for a yes.
 3. Write the code and its tests. Run `make check`.
-4. Update the docs the change touches, and `docs/status.md`.
+4. Update the docs the change touches, the task's state in `docs/TASKS.md`, and `docs/status.md`.
 
 Agents in `.claude/agents/`: `architect` (plans), `reviewer` (before a commit), `tester` (tests), `debugger` (root causes), `security` (footage, people's data, anything listening on a port).
 
@@ -86,6 +87,6 @@ If a task touches one, stop and ask.
 
 - [ ] `make check` passes.
 - [ ] New behaviour has tests, including bad input and missing data.
-- [ ] Docs and `docs/status.md` are up to date.
+- [ ] Docs, `docs/TASKS.md` and `docs/status.md` are up to date.
 - [ ] A new decision has an ADR, listed in `docs/architecture.md`.
 - [ ] A model or tracking change has benchmark results by zone.

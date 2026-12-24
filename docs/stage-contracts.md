@@ -64,7 +64,7 @@ Runs with `scout attacks`, not with `scout run`.
 - **Reads:** `ball`. **Settings:** `attacks`.
 - **Writes:** `attacks`, `attack_clips`.
 - **Does:** counts a sighting when the ball is in a goal region, strong enough, and not so big that it must be close to the camera. Sightings close in time are one visit, and visits with too few are dropped. Each visit gets a clip with some time before and after, and overlapping clips become one.
-- **Set per video:** `attacks.goals`, with `scout mark-goals`.
+- **Set per video:** `attacks.goals`, with `scout mark-goals`. Only the goal mouths: [why](evidence/2026-12-attack-clips.md#one-full-half).
 - **Limits:** a visit is not a shot. The ball being fetched, or a pass near one's own goal, counts too. Sides are the image's left and right, not teams. The camera must not move.
 
 ## Outside the pipeline
@@ -73,7 +73,9 @@ Runs with `scout attacks`, not with `scout run`.
 
 `scout attacks <game>` runs `detect`, `ball` and `attacks`, looking at the ball `looks_per_second` times a second and without motion candidates. It has its own detection run, so it neither reuses nor replaces the one from `scout run`. Then it cuts the clips into `attacks/`. Only clips it made itself are ever replaced or removed. `attacks.csv` is rewritten every time, so keep notes elsewhere.
 
-`scout mark-goals <game>` opens a page, on this computer only, to click around each goal. `--at` picks the second to show.
+`scout mark-goals <game>` opens a page, on this computer only, to click the corners of each goal mouth. `--at` picks the second to show.
+
+`scout review-clips <game>` opens a page, on this computer only, that plays each clip and saves one label for it: `goal`, `shot`, `defense`, `out`, `nothing` or `unsure`. If `clip-draft.csv` exists, its labels are shown as suggestions; a suggestion counts only once a person accepts it. A label belongs to the clip's times. It stays when only the clip's number changes, and a clip cut with other times needs a new one. Every change is saved and logged at once.
 
 ### Draft import
 

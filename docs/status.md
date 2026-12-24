@@ -1,6 +1,6 @@
 # Status
 
-**Milestone:** M0 Foundation, finished on 2026-12-22. Next is the first feature, attack clips ([roadmap](roadmap.md)).
+**Milestone:** the first feature, [attack clips](plans/attack-clips.md). M0 finished on 2026-12-22. Every task and its state is in [TASKS.md](TASKS.md).
 
 ## Done in M0
 
@@ -11,11 +11,16 @@
 - The benchmark matches the lab exactly, and the ported rules match the prototype: [results](evidence/2026-12-detector-benchmark.md#parity-of-this-engine).
 - clip01 runs from start to finish, and resumes after a lost chunk: [first runs](evidence/2026-12-engine-first-runs.md).
 
+## Done for attack clips
+
+- `scout mark-goals`, `scout attacks` and `scout review-clips`: steps 1 to 4 of [the plan](plans/attack-clips.md#steps).
+- One full half of a game, with every clip labelled by the user: [what the clips show](evidence/2026-12-attack-clips.md#what-the-clips-show).
+- Decided from that half: mark only the goal mouths, not the area in front of them.
+
 ## Next step
 
-Attack clips are built (steps 1 to 4 of [the plan](plans/attack-clips.md)). Step 5: run one full game and score it against its list of goals and shots. It waits for the game and the list from the user.
-
-After that, M1 starts with the OneDrive adapter: install `rclone`, and test cutting a clip through `rclone serve http`.
+- **Claude:** T001, the command that scores clips against a list of goals and shots.
+- **The user:** T002, a second game with such a list, ideally from another venue. Without it we don't know what the clips miss.
 
 ## Pending decisions
 
@@ -23,18 +28,19 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 
 ## Known gaps
 
-| Gap | What to do | When |
-|---|---|---|
-| The ball baseline picks the strongest candidate in each frame, without looking around it | Offline search, E1 | M2 |
-| Motion candidates are saved but not used | E1 | M2 |
-| Broken tracks aren't linked, so a player can seem to pass to themselves | Linking stage | M2 |
-| Attack clips have only been tried on two short clips | Score a full game | Now |
-| Not in the CLI yet: `clip`, `draft`, `export` | Build them | M1 |
-| A game must be one local file | Several files per game | M1 |
-| No training notebook yet | Write it once there are labels to train on | M3 |
-| Corrections cover ball labels only | Corrections to events and teams | M4 |
-| Nothing has run on Linux or CUDA. The lockfile covers it, untested | The L4 speed test | M1 |
-| Old run folders are never cleaned up | A command to remove them | When disk space matters |
+| Gap | Task |
+|---|---|
+| Attack clips have been tried on one half, and missed goals and shots aren't measured | T001 to T003 |
+| A game must be one local file | T101, T102, T105 |
+| Not in the CLI yet: `clip`, `draft`, `export` | T108, T111, T115, T116 |
+| Nothing has run on Linux or CUDA. The lockfile covers it, untested | T118 |
+| The ball baseline picks the strongest candidate in each frame, without looking around it | T203, T204 |
+| Motion candidates are saved but not used | T205 |
+| Broken tracks aren't linked, so a player can seem to pass to themselves | T210 to T212 |
+| No training notebook yet | T301, T305 |
+| Corrections cover ball and clip labels only | T404, T405 |
+| Old run folders are never cleaned up | T901 |
+| Only the servers behind the web pages have tests. The pages themselves are checked by hand | None yet |
 
 ## Known problems
 

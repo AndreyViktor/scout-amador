@@ -1,6 +1,6 @@
 # Plan: attack clips
 
-**Status:** steps 1 to 4 are built and work on two clips ([result](../evidence/2026-12-attack-clips.md#the-built-version)). Step 5 waits for a full game.
+**Status:** steps 1 to 4 are built and work on two clips ([result](../evidence/2026-12-attack-clips.md#the-built-version)). Step 5 has [a first half, with every clip labelled by the user](../evidence/2026-12-attack-clips.md#what-the-clips-show). What is left of steps 5 and 6 is T001 to T004 in [TASKS.md](../TASKS.md#attack-clips).
 
 **What the user gets:** after a game, a folder of short clips, one for each time the ball got near a goal, and a list with the times. Whoever logs the goals watches those instead of the whole game. Why this feature comes first: [ADR-013](../decisions/013-first-deliverable.md).
 
@@ -10,8 +10,9 @@
 
 ```bash
 scout games add 2026-12-10 ~/Videos/game.mp4
-scout mark-goals 2026-12-10      # draw a region around each goal, once per video
+scout mark-goals 2026-12-10      # click the corners of each goal mouth, once per video
 scout attacks 2026-12-10         # writes data/games/2026-12-10/attacks/
+scout review-clips 2026-12-10    # say what each clip shows
 ```
 
 The folder holds clips named by time and side, such as `0012_18m40s_left.mp4`, and `attacks.csv`.
@@ -19,7 +20,7 @@ The folder holds clips named by time and side, such as `0012_18m40s_left.mp4`, a
 ## The rule
 
 1. Look at the ball five times a second.
-2. Count a sighting when the ball is inside a goal region and isn't too big. A big ball is close to the camera, not at the far goal.
+2. Count a sighting when the ball is inside a goal region and isn't too big. The region is the goal mouth only: with the area in front of it there was [far more to watch and no more goals](../evidence/2026-12-attack-clips.md#one-full-half). A big ball is close to the camera, not at the far goal.
 3. Join sightings at the same goal that are close in time into one visit. Drop visits with too few sightings.
 4. Cut from a few seconds before to a few seconds after. Clips that overlap become one.
 
@@ -60,8 +61,3 @@ If goals are missed, the ball is the problem, and that is work for M2 and M3. If
 ## Not in this version
 
 Shot or goal detection, team names, a highlights reel with music, sharing outside the group, and the OneDrive adapter. The first game is copied by hand.
-
-## Needed from the user
-
-- One full game file.
-- Its list of goals and, if there is one, of shots, with approximate times.
