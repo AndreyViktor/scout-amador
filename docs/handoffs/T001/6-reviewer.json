@@ -1,0 +1,53 @@
+{
+  "version": "0.3.0",
+  "task": "T001",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "R1 is fixed and all six criteria hold. I ran the command on go010934 with the four goals, with bad lists (quotes left open in a row, in a row that meets a later quote, and in the header) and with near and missed times: each answer was right, and the dates of the game's attacks folder and attacks.csv didn't change. In a temporary copy I broke the code in 12 ways, one at a time, including the strict quotes, the line number, the near limit and the near count: this task's tests caught each one. In the sandbox the full suite gives 161 passed, 4 failed and 12 errors, all in other test files; the Runner's test gate passed outside it. Doesn't block: a line with only spaces is refused with its line, while data-model.md says blank lines are ignored. The refusal is clear and hides nothing.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_attack_score.py::test_each_goal_and_shot_says_which_clip_has_it checks the clip on each line and both totals. In my go010934 runs, goals and shots were also counted apart."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_attack_score.py::test_what_is_left_to_watch checks clips, minutes and share, and fails when the sum is broken. In the diff, `scout attacks` builds the same text through _to_watch."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "tests/test_attack_score.py::test_the_list_takes_both_time_forms_and_ignores_the_rest and test_a_closed_quote_is_fine. The columns, time forms, types and quote rule in docs/data-model.md match read_known."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "test_a_time_gets_the_nearest_clip_within_reach, test_between_two_clips_the_nearest_wins_and_the_limit_is_exact and test_a_near_goal_is_counted_apart. They fail when the limit, the rounding, the nearest clip or the near count is broken."
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "test_a_bad_line_is_refused_by_number, test_an_unusable_list_is_refused and test_a_quote_that_does_not_close_on_its_line_is_refused. On go010934, each bad list I tried exited with 1, named the file and the line, and scored nothing."
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "docs/evidence/T001.md, run again in this review with the same output: 4 of 4 goals, in clips 3, 6, 11 and 15, with 23 clips and 15% to watch, as in docs/evidence/2026-12-attack-clips.md."
+    }
+  ],
+  "previous_findings": [
+    {
+      "finding": "R1",
+      "status": "resolved",
+      "reason": "read_known parses each line alone in strict mode. The list from R1 now exits with 1 and names line 2, and so does one whose open quote meets a later quote, which strict mode over the whole file would accept. The new tests fail without strict mode."
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_attack_score.py",
+      "approved": true,
+      "reason": "Compared in both ranges, f76b96b..b0c2833 and d4e2fe9..a04b3c9: the developer only adds tests and one import. No existing line is changed or removed."
+    }
+  ]
+}
