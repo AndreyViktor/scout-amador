@@ -1,0 +1,74 @@
+{
+  "version": "0.3.0",
+  "task": "T102",
+  "role": "reviewer",
+  "verdict": "changes_requested",
+  "summary": "R1 is fixed for a dropped frame, but not for a clip after the last picture when the video has sound: there `scout attacks` still stops, where e08098c finished. The new test for that case uses a video without sound, so it passes. Checked here: old and new cut() on ten made-up one-file videos, the whole attacks flow with the default margins at both commits, and the C6 script in a new folder, with the same result in all nine clips. I broke a copy in 11 ways and each one failed a test, R2's included. Two other files where the new code stops and the old didn't, an AVI with a dropped frame and an MP4 trimmed without re-encoding, don't count: the detector's reader already refuses them. In the sandbox the suite has the 4 failures and 12 errors known from before.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_several_files.py::test_a_clip_across_the_join_has_the_frames_of_the_game, test_a_cut_of_short_files_has_exactly_the_frames_asked_for, test_a_time_between_frames_starts_on_the_next_one and test_every_frame_can_start_and_end_a_cut_at_camera_rates. They fail when the offset between files or the rounding is broken."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_several_files.py::test_the_sound_of_a_cut_follows_the_game_across_the_join, test_sound_that_ends_before_the_pictures_does_not_move_the_next_file, test_a_file_without_sound_is_silent_and_moves_nothing and test_a_cut_of_files_without_sound_has_no_sound. Without the padding, the second one fails."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "tests/test_several_files.py::test_label_frames_are_numbered_over_the_whole_clip fails when the numbering restarts in each file, and test_label_frames_stop_at_the_recorded_number fails without -frames:v."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "tests/test_several_files.py::test_a_cut_from_a_file_shorter_than_recorded_leaves_no_clip, test_a_file_cut_off_after_it_was_added_leaves_no_clip and test_label_frames_from_a_file_shorter_than_recorded_are_an_error. The first two fail without the length check or when the temporary file stays, and the second also when the header is trusted."
+    },
+    {
+      "criterion": "C5",
+      "status": "not_proven",
+      "evidence": "A one-file game with sound and a rate slightly above the nominal one, which `games add` accepts, got all its clips and attacks.csv at e08098c. It now stops with an ffmpeg error when the last clip starts after the last picture (R1). A dropped frame no longer stops it."
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "docs/evidence/T102.md, run again in this review on the current commit in a new folder: 9 clips, every frame matches its source frame, sound within 1 ms, and a second run cuts nothing. It used libx264, as the evidence says."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "medium",
+      "category": "regression",
+      "origin": "implementation",
+      "criterion": "C5",
+      "file": "src/scout_amador/video/encode.py",
+      "problem": "With sound, a clip that starts after the last picture makes cut() raise 'ffmpeg failed: ... Could not open encoder before EOF'. Tried with find_attacks and write_clips, default margins and a fake detector, on a 20-minute video with sound, nominal 30 fps, 0.8% fast: the last clip is 1193.2 to 1200.0 s and the pictures end at 1190.25 s. At e08098c: 2 clips and attacks.csv. Now: the error, no attacks.csv, and the same on every new run. A game of two files whose last one is like this stops too. test_a_clip_after_the_last_timestamp_does_not_stop_the_others misses it because its video has no sound. The evidence ('an empty video, without a warning') and the developer's handoff are wrong for a video with sound.",
+      "correction": "A clip after the last picture doesn't stop the others, with or without sound, in one file or in the last of several, and attacks.csv is written. A file with fewer frames than recorded stays an error that leaves no clip (C4). Give the video of that test a sound track, keep a case without sound, add one with two files, and correct the evidence.",
+      "cause": {
+        "description": "In a filter graph with sound, ffmpeg gets no picture to open the video encoder with and exits with an error. The old command mapped the streams directly, and the same range then exits with 0",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "previous_findings": [
+    {
+      "finding": "R1",
+      "status": "persists",
+      "reason": "Solved for a dropped frame and for clips whose count is off by a few frames. Not solved for a clip after the last picture in a video with sound, which still stops write_clips before attacks.csv."
+    },
+    {
+      "finding": "R2",
+      "status": "resolved",
+      "reason": "test_label_frames_stop_at_the_recorded_number fails when -frames:v is removed."
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_several_files.py",
+      "approved": true,
+      "reason": "The three ranges compared. b712104..c4b800c replaces the test of the refusal, which this task removes, with the RED of C1. c4b800c..3b1c0f4 and a7b5a16..1ee8afa only add tests, helpers and imports. No assertion was weakened or removed. The missing sound in one new test is part of R1."
+    }
+  ]
+}
