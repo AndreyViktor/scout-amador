@@ -24,6 +24,8 @@ flexus run --project-dir "$PWD" --harness claude-code --tasks T001 --recoveries 
 
 `--tasks` takes several IDs. `--recoveries 1` lets it repeat one failed session per task. Each project has one run at a time: a second one here is refused. Runs of other projects don't block it, but they share the usage limit.
 
+When the usage limit runs out, the run stops, and Flexus's scheduler on this Mac continues it after the reset, up to 5 times per run. `--auto-resume N` changes the 5, and 0 turns it off.
+
 **Don't edit or commit here during a run.** It stops when it finds changes it didn't make.
 
 | To | Run |
@@ -31,7 +33,7 @@ flexus run --project-dir "$PWD" --harness claude-code --tasks T001 --recoveries 
 | See how far it is | `flexus status --project-dir "$PWD"` |
 | Follow it in the browser, at http://127.0.0.1:8790 | `(cd ../flexus && .venv/bin/python -B -m panel --project-dir ../scout-amador)` |
 | Pause before the next session | `flexus pause --project-dir "$PWD"` |
-| Continue after a pause, or once the usage limit resets | `flexus run --project-dir "$PWD" --resume` |
+| Continue after a pause | `flexus run --project-dir "$PWD" --resume` |
 | Give up, keeping the commits | `flexus cancel --project-dir "$PWD" --reason scope` |
 
 The page only reads, and only this Mac can open it. If the port is taken, add `--port 8791`.
