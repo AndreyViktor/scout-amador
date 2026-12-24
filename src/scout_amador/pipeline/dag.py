@@ -34,7 +34,8 @@ def _players(ctx: Context) -> None:
 def _ball(ctx: Context) -> None:
     c, info = ctx.config, ctx.workspace.info
     frames, candidates = ctx.read("detect", "frames"), ctx.read("detect", "ball_candidates")
-    ball = track_ball(frames, candidates, info.height, c.ball, c.pitch.polygon, c.pitch.ball_margin)
+    pitch = c.pitch
+    ball = track_ball(frames, candidates, info.height, c.ball, pitch.polygon, pitch.ball_margin, c.ball_path)
     ctx.write("ball", ball)
 
 
@@ -72,8 +73,8 @@ DEFAULT_STAGES = (
     Stage("detect", 2, (), _detect_settings, run_detect, resumable=True, reads_video=True),
     Stage("players", 1, ("detect",), _sections("players", "pitch"), _players),
     Stage("teams", 1, ("detect", "players"), _sections("teams"), run_teams),
-    Stage("ball", 2, ("detect",), _sections("ball", "pitch"), _ball),
-    Stage("possession", 1, ("players", "teams", "ball"), _sections("possession"), _possession),
+    Stage("ball", 3, ("detect",), _sections("ball", "ball_path", "pitch"), _ball),
+    Stage("possession", 2, ("players", "teams", "ball"), _sections("possession"), _possession),
     Stage("events", 1, ("possession",), _sections("events"), _events),
     Stage("review", 1, ("events", "players", "ball"), _sections("review"), _review),
     Stage("report", 2, ("teams", "ball", "possession", "events", "review"), _detect_settings, run_report),

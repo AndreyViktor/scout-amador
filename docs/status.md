@@ -33,7 +33,8 @@
 ## Done for the ball tracker (M2)
 
 - `scout bench` scores the tracker too, with the share of frames where it says "unavailable". Today's baseline has [a score on clip01](evidence/T202.md).
-- The offline path search exists as a function, `best_path`. On clip01 it beats the baseline, except in the air: [check](evidence/T203.md). The `ball` stage doesn't use it yet.
+- The offline path search exists as a function, `best_path`. On clip01 it beats the baseline, except in the air: [check](evidence/T203.md).
+- The `ball` stage uses it, and so do `scout bench` and `scout attacks`. Short gaps are filled and marked `inferred`, and a filled position gives nobody possession. **The attack clips didn't get better:** the game of 2026-11-11 has as many goals and shots with a clip as before, and at a few looks per second the search chooses almost the same balls as the baseline: [check](evidence/T204.md).
 - The rule that links broken tracks exists as a function, `link_tracklets`: [a rough check](evidence/T210.md). No stage uses it yet.
 
 ## Done for the final score (M3)
@@ -50,7 +51,7 @@
 
 ## Next step
 
-- **Claude:** T204, putting the path search in the `ball` stage, the first step of [improving the ball tracker](decisions/019-ball-tracker-next.md). Then the game of 2026-11-11 is scored again. For linking, T211 comes next: the stage and its table. [Flexus](flexus.md) does the coding tasks.
+- **Claude:** T205, motion as a second source of ball candidates, the next step of [improving the ball tracker](decisions/019-ball-tracker-next.md). The path search can only choose among the candidates it gets, so better clips have to come from better candidates. For linking, T211 comes next: the stage and its table. [Flexus](flexus.md) does the coding tasks.
 - **The user, for M1:** T118, renting an L4 for [the speed test](evidence/T117.md#for-t118). And T112, allowing a few test drafts on the Claude subscription. [The command](evidence/T111.md#for-t112) needs another `--name`.
 
 ## Pending decisions
@@ -61,14 +62,14 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 
 | Gap | Task |
 |---|---|
-| Attack clips miss some goals and more than half of the listed shots: [numbers](evidence/T003.md) | T204 |
+| Attack clips miss some goals and more than half of the listed shots: [numbers](evidence/T003.md). The path search [didn't change that](evidence/T204.md) | T205, T206, then training: T303 |
 | Attack clips have only been tried on full games at one venue. The game of 2026-09-09 is at another one, by its picture | None yet |
 | Footage must be on a local drive. The 2026 games were copied from OneDrive by hand | T105 |
 | The labels have no backup: the only copy is on the external drive | None yet |
 | Not in the CLI yet: `clip` | T108 |
 | `scout draft` has never run the real `claude` | T112 |
 | Nothing has run on Linux or CUDA. The lockfile covers it, untested | T118 |
-| The `ball` stage still picks the strongest candidate in each frame, without looking around it | T204 |
+| At a few looks per second the path search fills no gaps, and mostly picks the strongest candidate: [why](evidence/T204.md#what-the-divided-price-does) | None yet |
 | Motion candidates are saved but not used | T205 |
 | Broken tracks aren't linked, so a player can seem to pass to themselves. The rule exists, but no stage uses it | T211, T212 |
 | No training notebook yet | T301, T305 |

@@ -5,9 +5,15 @@ import urllib.request
 
 import pytest
 
+from scout_amador.core.config import load_config
 from scout_amador.core.errors import ScoutError
+from scout_amador.core.schemas import table
 from scout_amador.labels.importer import read_draft
 from scout_amador.labels.store import LabelMeta, LabelStore, blank_labels, for_tool
+from scout_amador.pipeline.label import open_session
+from scout_amador.pipeline.register import register
+from scout_amador.pipeline.runner import run_pipeline
+from scout_amador.pipeline.stage import Stage
 from scout_amador.review import corrections
 from scout_amador.review.label_server.server import LabelSession, make_server
 
@@ -79,6 +85,17 @@ def test_an_edit_is_saved_and_logged_once(session, tmp_path):
     assert for_tool(saved) == s.labels
     log = corrections.read(tmp_path / "log.jsonl")
     assert [(c["frame"], c["before"]["x"], c["after"]["x"]) for c in log] == [(1, 12.5, 50.0)]
+
+
+def test_the_tool_does_not_show_filled_positions_as_the_detectors(video, tmp_path):
+    game = register(tmp_path / "data", "dot", video, "clip")
+    row = {"y": 20.0, "score": 0.5, "source": "detector", "state": "detected"}
+    filled = {"y": 20.0, "state": "inferred"}
+    rows = [{"frame": n, "time_s": n / 10, "x": 10.0 + n, **(filled if n == 1 else row)} for n in range(3)]
+    run_pipeline([Stage("ball", 1, (), lambda c: {}, lambda ctx: ctx.write("ball", table("ball", rows)))],
+                 game, load_config())  # fmt: skip
+    session = open_session(game, None, lambda _: None)
+    assert session.static["detector"][:4] == [[10.0, 20.0], None, [12.0, 20.0], None]
 
 
 @pytest.mark.parametrize("change", [{"frame": 9}, {"x": ""}, {"visibility": "maybe"}, {"status": "done"}])

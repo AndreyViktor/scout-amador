@@ -4,7 +4,7 @@ Each sighting on the path earns its score plus a bonus. Linking two sightings co
 and the farther the jump. Where no link is allowed, or none is worth it, the path can stop and start again
 later for a fixed price. So a few weak candidates that lead nowhere are left out, and long gaps stay open.
 
-No stage uses it yet: T204 puts it in track_ball.
+The `ball` stage runs it through track_ball, in ball.py.
 """
 
 from itertools import pairwise

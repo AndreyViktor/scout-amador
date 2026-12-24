@@ -1,16 +1,17 @@
 """From many ball candidates per frame to one ball position, or none.
 
-track_ball is what the `ball` stage runs and `scout bench` scores. Today it is the baseline: the
-strongest candidate wins, frame by frame. The search over the whole game (ADR-007b) is best_path, in
-ball_path.py. T204 puts it here in place of strongest_candidate; filter_candidates stays.
+track_ball is what the `ball` stage runs and `scout bench` scores: the filters here, then the search over
+the whole recording in ball_path.py (ADR-007b).
 """
 
 import polars as pl
 
-from scout_amador.core.config import BallConfig, Polygon
+from scout_amador.core.config import BallConfig, BallPathConfig, Polygon
 from scout_amador.core.geometry import inside
 from scout_amador.core.schemas import conform
 from scout_amador.core.types import State
+
+from .ball_path import best_path
 
 
 def drop_fixtures(candidates: pl.DataFrame, frame_count: int, max_share: float, cell_px: int) -> pl.DataFrame:
@@ -51,7 +52,10 @@ def filter_candidates(
 
 
 def strongest_candidate(frames: pl.DataFrame, candidates: pl.DataFrame) -> pl.DataFrame:
-    """The ball table: one row per frame, with state "unavailable" where nothing was found."""
+    """The ball table of the baseline: the strongest candidate in each frame, or "unavailable".
+
+    No stage uses it. Tests and evidence compare the path search with it.
+    """
     best = (
         candidates.sort(["frame", "score"], descending=[False, True], maintain_order=True)
         .group_by("frame", maintain_order=True)
@@ -65,8 +69,8 @@ def strongest_candidate(frames: pl.DataFrame, candidates: pl.DataFrame) -> pl.Da
 
 def track_ball(
     frames: pl.DataFrame, candidates: pl.DataFrame, frame_height: int, c: BallConfig, polygon: Polygon | None,
-    ball_margin: float,
+    ball_margin: float, path: BallPathConfig,
 ) -> pl.DataFrame:  # fmt: skip
-    """The ball table from every candidate of the frames: the filters, then the tracker."""
+    """The ball table from every candidate of the frames: the filters, then the path search."""
     kept = filter_candidates(candidates, len(frames), frame_height, c, polygon, ball_margin)
-    return strongest_candidate(frames, kept)
+    return best_path(frames, kept, frame_height, path)

@@ -77,9 +77,9 @@ A game and a clip have the same layout. `data/` is never committed. Here it is a
 | `basis` | string | `colour`, `keeper_zone` or `none` |
 | `state` | string | `inferred`, or `unavailable` when uncertain |
 
-**`ball`** (ball): one row per frame. `frame`, `time_s`, `x`, `y`, `size`, `score`, `source`, `state`. All but the first two and the state are null when the state is `unavailable`.
+**`ball`** (ball): one row per frame. `frame`, `time_s`, `x`, `y`, `size`, `score`, `source`, `state`. The state is `detected`, `inferred` or `unavailable`. An `inferred` row is a short gap that was filled: it has `x` and `y`, but no `size`, `score` or `source`. An `unavailable` row has none of them.
 
-**`possession_frames`** (possession): one row per frame. `frame`, `time_s`, `tracklet_id` (null if nobody has the ball), `ball_visible`.
+**`possession_frames`** (possession): one row per frame. `frame`, `time_s`, `tracklet_id` (null if nobody has the ball), `ball_visible` (true only where the ball was `detected`).
 
 **`possessions`** (possession): `start_s`, `end_s`, `tracklet_id`, `team`, `frames`, `state`.
 

@@ -71,8 +71,11 @@ def run_benchmark(
 
     numbers = [int(p.stem) for p in frames]
     seen = table("frames", [{"frame": n, "time_s": n / meta.fps} for n in numbers])
-    # With the clip's own ball settings, as the `ball` stage does. MIN_SCORE is only for the figures above.
-    tracked = track_ball(seen, candidates, meta.height, config.ball, pitch.polygon, pitch.ball_margin)
+    # With the clip's own `ball` and `ball_path` settings, as the `ball` stage does.
+    # MIN_SCORE is only for the figures above.
+    tracked = track_ball(
+        seen, candidates, meta.height, config.ball, pitch.polygon, pitch.ball_margin, config.ball_path
+    )
 
     result |= {
         "tracker": score_tracker(tracked, labels, meta.hit_px, meta.fps, meta.zones),

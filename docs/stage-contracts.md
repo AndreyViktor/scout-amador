@@ -27,16 +27,16 @@ What each stage reads, writes and does. Columns are in [data-model.md](data-mode
 
 ## ball
 
-- **Reads:** `frames`, `ball_candidates`. **Settings:** `ball`, `pitch`.
+- **Reads:** `frames`, `ball_candidates`. **Settings:** `ball`, `ball_path`, `pitch`.
 - **Writes:** `ball`.
-- **Does:** keeps candidates from the chosen sources, above the minimum score and on or near the pitch. Drops spots that fire in too many frames, then caps the list per frame. The strongest one left is the ball.
-- **Limits:** this is the baseline. It ignores the frames before and after, so it can jump to a knee or a head. Motion candidates are saved but not used until experiment E1. In a short clip, a ball that lies still for more than `static_max_share` of the time is dropped as a fixture.
+- **Does:** keeps candidates from the chosen sources, above the minimum score and on or near the pitch. Drops spots that fire in too many frames, then caps the list per frame. Then it searches for the best path through what is left, over the whole recording ([ADR-007b](decisions/007b-offline-ball-tracking.md)). A candidate counts for more when others before and after lead to it. A short gap between two linked sightings is filled in a straight line and marked `inferred`. A longer one stays `unavailable`.
+- **Limits:** it can only choose among the candidates, so a steady wrong one, such as a head, can still win. A ball seen once, with a low score, isn't reported. Motion candidates are saved but not used until experiment E1. In a short clip, a ball that lies still for more than `static_max_share` of the time is dropped as a fixture.
 
 ## possession
 
 - **Reads:** `tracklets`, `tracklet_teams`, `ball`. **Settings:** `possession`.
 - **Writes:** `possession_frames`, `possessions`.
-- **Does:** the player whose feet are nearest to the ball has it, if they are within `max_distance` player heights. Short losses don't end a possession, and very short possessions are dropped.
+- **Does:** the player whose feet are nearest to the ball has it, if they are within `max_distance` player heights. Only a `detected` ball counts: a filled position gives nobody the ball. Short losses don't end a possession, and very short possessions are dropped.
 - **Limits:** a ball flying past a player counts as near them. No ball means no possession.
 
 ## events
@@ -63,7 +63,7 @@ Runs with `scout attacks`, not with `scout run`.
 
 - **Reads:** `ball`. **Settings:** `attacks`.
 - **Writes:** `attacks`, `attack_clips`.
-- **Does:** counts a sighting when the ball is in a goal region, strong enough, and not so big that it must be close to the camera. Sightings close in time are one visit, and visits with too few are dropped. Each visit gets a clip with some time before and after, and overlapping clips become one.
+- **Does:** counts a sighting when the ball is in a goal region, strong enough, and not so big that it must be close to the camera. A filled position has no score, so it never counts. Sightings close in time are one visit, and visits with too few are dropped. Each visit gets a clip with some time before and after, and overlapping clips become one.
 - **Set per video:** `attacks.goals`, with `scout mark-goals`. Only the goal mouths: [why](evidence/2026-12-attack-clips.md#one-full-half).
 - **Limits:** a visit is not a shot. The ball being fetched, or a pass near one's own goal, counts too. Sides are the image's left and right, not teams. The camera must not move.
 
@@ -71,7 +71,7 @@ Runs with `scout attacks`, not with `scout run`.
 
 ### Attack clips
 
-`scout attacks <game>` runs `detect`, `ball` and `attacks`, looking at the ball `looks_per_second` times a second and without motion candidates. It has its own detection run, so it neither reuses nor replaces the one from `scout run`. Then it cuts the clips into `attacks/`. Only clips it made itself are ever replaced or removed. `attacks.csv` is rewritten every time, so keep notes elsewhere. A clip holds the frames from `start_s` up to, but not including, `end_s`, with their sound, also when it goes from one file of the game to the next. A file without sound is silent in it. If a file has fewer frames than when the game was added, the cut is an error and leaves no clip. In a file with a slightly uneven frame rate, a clip can have a few frames more or less, and one after its last picture has none.
+`scout attacks <game>` runs `detect`, `ball` and `attacks`, looking at the ball `looks_per_second` times a second and without motion candidates. With fewer looks, a short visit to a goal earns less, so the price of starting a ball path (`ball_path.start_cost`) is divided by the number of frames from one look to the next. The other prices stay, and at the default settings that means no gap is filled here: [check](evidence/T204.md#what-the-divided-price-does). It has its own detection run, so it neither reuses nor replaces the one from `scout run`. Then it cuts the clips into `attacks/`. Only clips it made itself are ever replaced or removed. `attacks.csv` is rewritten every time, so keep notes elsewhere. A clip holds the frames from `start_s` up to, but not including, `end_s`, with their sound, also when it goes from one file of the game to the next. A file without sound is silent in it. If a file has fewer frames than when the game was added, the cut is an error and leaves no clip. In a file with a slightly uneven frame rate, a clip can have a few frames more or less, and one after its last picture has none.
 
 `scout mark-goals <game>` opens a page, on this computer only, to click the corners of each goal mouth. `--at` picks the second to show.
 

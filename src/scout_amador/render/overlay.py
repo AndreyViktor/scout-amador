@@ -45,8 +45,11 @@ def draw(
     if ball:
         x, y = int(ball["x"]), int(ball["y"])
         cv2.circle(image, (x, y), 10, BALL_COLOUR, 2)
-        cv2.putText(image, f"ball {ball['score']:.2f}", (x + 12, y - 8), _FONT, 0.45, BALL_COLOUR, 1)
+        # A filled position has no score: nobody saw the ball there.
+        note = "inferred" if ball["score"] is None else f"{ball['score']:.2f}"
+        cv2.putText(image, f"ball {note}", (x + 12, y - 8), _FONT, 0.45, BALL_COLOUR, 1)
+    found = "NO" if not ball else "inferred" if ball["score"] is None else "yes"
     has = f"#{possessor}" if possessor is not None else "-"
-    hud = f"t={time_s:6.2f}s  players={len(players)}  ball={'yes' if ball else 'NO'}  possession={has}"
+    hud = f"t={time_s:6.2f}s  players={len(players)}  ball={found}  possession={has}"
     cv2.rectangle(image, (0, 0), (image.shape[1], 30), (0, 0, 0), -1)
     cv2.putText(image, hud, (10, 21), _FONT, 0.6, (255, 255, 255), 1)

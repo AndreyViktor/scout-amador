@@ -11,8 +11,12 @@ from scout_amador.core.types import UNCERTAIN, State
 
 
 def possession_by_frame(tracklets: pl.DataFrame, ball: pl.DataFrame, c: PossessionConfig) -> pl.DataFrame:
-    """One row per frame: the tracklet with the ball (or null), and whether the ball was seen."""
-    seen = ball.filter(pl.col("x").is_not_null()).select("frame", bx="x", by="y")
+    """One row per frame: the tracklet with the ball (or null), and whether the ball was seen.
+
+    Only a detected ball counts. An inferred position is a guess, so it gives nobody the ball.
+    """
+    detected = pl.col("state").eq_missing(State.DETECTED.value)
+    seen = ball.filter(detected).select("frame", bx="x", by="y")
     height = (pl.col("y2") - pl.col("y1")).clip(lower_bound=1.0)
     dx, dy = pl.col("bx") - pl.col("foot_x"), pl.col("by") - pl.col("foot_y")
     in_box = pl.col("bx").is_between(pl.col("x1"), pl.col("x2")) & pl.col("by").is_between(
@@ -30,7 +34,7 @@ def possession_by_frame(tracklets: pl.DataFrame, ball: pl.DataFrame, c: Possessi
         .first()
         .select("frame", "tracklet_id")
     )
-    out = ball.select("frame", "time_s", ball_visible=pl.col("x").is_not_null())
+    out = ball.select("frame", "time_s", ball_visible=detected)
     return conform("possession_frames", out.join(nearest, on="frame", how="left", maintain_order="left"))
 
 

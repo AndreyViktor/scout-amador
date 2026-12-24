@@ -66,6 +66,13 @@ def test_the_nearest_feet_have_the_ball(ball, holder, config):
     assert out["ball_visible"] == (ball[0] is not None)
 
 
+def test_a_filled_position_gives_nobody_the_ball(config):
+    at_the_feet = {"frame": 0, "time_s": 0.0, "x": 100, "y": 200, "state": "inferred"}
+    players = table("tracklets", [_player(1, 100)])
+    out = possession_by_frame(players, table("ball", [at_the_feet]), config.possession).row(0, named=True)
+    assert (out["tracklet_id"], out["ball_visible"]) == (None, False)
+
+
 def test_visibility_matches_a_direct_count():
     df = by_frame([None] * 30, hidden={4, 5, 6, 20})
     v = BallVisibility(df)

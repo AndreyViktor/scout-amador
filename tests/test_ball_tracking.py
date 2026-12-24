@@ -85,3 +85,24 @@ def test_a_short_gap_between_two_sightings_is_filled_and_marked_inferred(video, 
     ball = read_table(latest_runs(game)["ball"], "ball")
     assert ball["state"].to_list()[3:7] == ["detected", "inferred", "inferred", "detected"]
     assert ball["x"].to_list()[4:6] == pytest.approx([92.0, 100.0])
+    assert ball[4:6].select("score", "size", "source").null_count().row(0) == (2, 2, 2)
+
+
+def test_a_long_gap_stays_unavailable_in_the_saved_table(video, tmp_path, monkeypatch):
+    monkeypatch.setattr(detect, "make_detector", lambda *a: MissesTwoFrames())
+    game = register(tmp_path / "data", "dot", video, "clip")
+    config = load_config({"ball_path": {"max_gap_s": 0.2}})  # the two missed frames make a gap of 0.3 s
+    run_pipeline([s for s in DEFAULT_STAGES if s.name in ("detect", "ball")], game, config)
+    ball = read_table(latest_runs(game)["ball"], "ball")
+    assert ball["state"].to_list()[3:7] == ["detected", "unavailable", "unavailable", "detected"]
+    assert ball["frame"].to_list() == list(range(25))
+
+
+def test_a_ball_path_setting_redoes_the_ball_and_what_follows_but_not_detection(video, tmp_path, monkeypatch):
+    monkeypatch.setattr(detect, "make_detector", lambda *a: MissesTwoFrames())
+    game = register(tmp_path / "data", "dot", video, "clip")
+    run_pipeline(DEFAULT_STAGES, game, load_config())
+    again = run_pipeline(DEFAULT_STAGES, game, load_config({"ball_path": {"max_gap_s": 0.2}}))
+    redone = [name for name, r in again.items() if not r.cached]
+    assert redone == ["ball", "possession", "events", "review", "report"]
+    assert next(s.version for s in DEFAULT_STAGES if s.name == "ball") == 3

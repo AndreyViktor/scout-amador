@@ -29,7 +29,7 @@ Report every ball result by zone, never only as an average. In a labelled clip, 
 
 `scout bench` gives two scores. The **detector's** takes the strongest candidate per frame, before any filter. The **tracker's** takes the `ball` table, made by the same code as the `ball` stage:
 
-- **Settings:** the clip's own `ball` and `pitch` settings, not the best threshold. The benchmark has the detector's candidates only, from a score of 0.05 up, whatever the settings say.
+- **Settings:** the clip's own `ball`, `ball_path` and `pitch` settings, not the best threshold. The benchmark has the detector's candidates only, from a score of 0.05 up, whatever the settings say.
 - **A reported ball** is any row whose state isn't "unavailable", so a filled position (`inferred`) counts, right or wrong.
 - **Unavailable isn't an error rate.** On a frame where the ball is hidden, it is the right answer. Where the ball is visible, it lowers recall.
 - **By zone:** recall, precision and unavailable, each over the zone's own frames.

@@ -15,7 +15,7 @@ from scout_amador.core.schemas import table
 from scout_amador.detection.base import Detections
 from scout_amador.events.attacks import attack_clips, goal_visits
 from scout_amador.pipeline import detect
-from scout_amador.pipeline.attacks import find_attacks, write_clips
+from scout_amador.pipeline.attacks import attack_config, find_attacks, write_clips
 from scout_amador.pipeline.dag import DEFAULT_STAGES
 from scout_amador.pipeline.goals import open_goals
 from scout_amador.pipeline.register import register
@@ -162,6 +162,44 @@ def test_attacks_look_at_few_frames_and_leave_the_full_run_alone(game):
     assert clips["goals"].to_list() == ["right"]
     assert clips["start_s"][0] == pytest.approx(1.1) and clips["end_s"][0] == pytest.approx(2.5)
     assert latest_runs(game) == full
+
+
+class ThreeSingleLooks:
+    """A ball in the goal on frames 0, 8 and 16 only: too far apart to link, close enough for one visit."""
+
+    def __call__(self, rgb):
+        n = round(rgb[10, 10].mean() / 10)
+        if n not in (0, 8, 16):
+            return Detections(np.zeros((0, 4)), np.zeros(0), np.zeros(0, bool), np.zeros(0, bool))
+        x = 190 + 3 * n
+        return Detections(
+            np.array([[x - 3.0, 116, x + 3, 124]]), np.array([0.3]), np.zeros(1, bool), np.ones(1, bool)
+        )
+
+    def describe(self):
+        return {"model": "three-looks"}
+
+
+def test_a_short_visit_is_not_dropped_for_looking_less_often(game, monkeypatch):
+    # Each look is worth 0.4: less than start_cost (0.5), more than its half, the price at every 2nd frame.
+    monkeypatch.setattr(detect, "make_detector", lambda *a: ThreeSingleLooks())
+    assert find_attacks(game, settings(), quiet)["goals"].to_list() == ["right"]
+
+
+def test_the_price_of_a_start_follows_the_looks_per_second():
+    def cost(looks, start_cost=0.5):
+        c = load_config({"attacks": {"looks_per_second": looks}, "ball_path": {"start_cost": start_cost}})
+        return attack_config(c, 30).ball_path.start_cost
+
+    assert cost(5) == pytest.approx(0.5 / 6)
+    assert cost(30) == cost(60) == 0.5
+    assert cost(5, start_cost=0) == 0
+
+
+def test_filled_positions_in_a_goal_are_not_sightings():
+    guess = {"y": 200.0, "state": "inferred"}
+    rows = [{"frame": n, "time_s": n / 10, "x": 50.0, **guess} for n in range(10)]
+    assert goal_visits(table("ball", rows), 1000, rule()) == []
 
 
 def test_goals_must_be_marked_before_anything_runs(game):

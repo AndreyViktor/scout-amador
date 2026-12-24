@@ -5,6 +5,7 @@ from collections.abc import Callable
 import polars as pl
 
 from scout_amador.core.errors import ScoutError
+from scout_amador.core.types import State
 from scout_amador.labels.store import LabelMeta, LabelStore, blank_labels, default_hit_px, for_tool
 from scout_amador.review.label_server.server import LabelSession
 from scout_amador.storage.workspace import Workspace
@@ -48,7 +49,9 @@ def open_session(ws: Workspace, start_from: str | None, say: Callable[[str], Non
     saved = store.labels()
     labels = for_tool(saved) if saved is not None else blank_labels(meta, drafts.get(first), first or "")
     try:
-        detector = _positions(read_table(latest_runs(ws)["ball"], "ball"), meta.frames)
+        ball = read_table(latest_runs(ws)["ball"], "ball")
+        # Positions the path search filled in aren't the detector's.
+        detector = _positions(ball.filter(pl.col("state") == State.DETECTED.value), meta.frames)
     except ScoutError:
         detector = [None] * meta.frames  # not run yet: the tool just shows no detector marker
     static = {

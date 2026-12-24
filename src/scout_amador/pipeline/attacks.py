@@ -19,12 +19,16 @@ RECORD = "latest-attacks"
 
 
 def attack_config(config: EngineConfig, fps: float) -> EngineConfig:
-    """The same settings, looking for the ball a few times a second and without motion candidates."""
+    """The same settings, looking for the ball a few times a second and without motion candidates.
+
+    A sighting earns its score once per look, but starting a path has one price, set for every frame. So the
+    price is divided by the frames stepped over, or a short visit to a goal couldn't pay for it.
+    """
     every = max(1, round(fps / config.attacks.looks_per_second))
     motion = config.detect.motion.model_copy(update={"enabled": False})
-    return config.model_copy(
-        update={"detect": config.detect.model_copy(update={"every": every, "motion": motion})}
-    )
+    detect = config.detect.model_copy(update={"every": every, "motion": motion})
+    path = config.ball_path.model_copy(update={"start_cost": config.ball_path.start_cost / every})
+    return config.model_copy(update={"detect": detect, "ball_path": path})
 
 
 def clip_name(clip: dict) -> str:

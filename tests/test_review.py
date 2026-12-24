@@ -1,4 +1,8 @@
+import numpy as np
+import pytest
+
 from scout_amador.core.schemas import table
+from scout_amador.render import overlay
 from scout_amador.review import corrections
 from scout_amador.review.flags import review_queue
 
@@ -57,3 +61,15 @@ def test_corrections_are_only_ever_added(tmp_path):
     corrections.append(log, "ball_label", [{"frame": 2}])
     assert log.read_text().startswith(before)
     assert [c["frame"] for c in corrections.read(log)] == [1, 2]
+
+
+@pytest.mark.parametrize(
+    ("score", "texts"), [(0.5, ("0.50", "ball=yes")), (None, ("inferred", "ball=inferred"))]
+)
+def test_the_overlay_says_when_a_position_was_filled_in(monkeypatch, score, texts):
+    written = []
+    monkeypatch.setattr(overlay.cv2, "putText", lambda image, text, *a: written.append(text))
+    image = np.zeros((100, 200, 3), np.uint8)
+    overlay.draw(image, 0.0, [], [], {"x": 50.0, "y": 60.0, "score": score}, None)
+    assert written[0] == f"ball {texts[0]}" and texts[1] in written[1]
+    assert image[60, 40].any()  # the circle around the ball

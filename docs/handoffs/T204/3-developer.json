@@ -1,0 +1,136 @@
+{
+  "version": "0.3.0",
+  "task": "T204",
+  "role": "developer",
+  "summary": "The ball stage, scout bench and scout attacks choose the ball with best_path. Filled gaps are inferred and never count as a seen ball. No goal of go010934 loses its clip, and a full game takes seconds. The attack clips did not get better: 2026-11-11 has the same goals and shots with a clip as before.",
+  "evidence": [
+    "docs/evidence/T204.md"
+  ],
+  "decisions": [
+    "start_cost is divided by `every` in attack_config, as the plan decided. At the defaults this makes a new start cheaper than bridging one missed look, so scout attacks fills no gaps and picks almost the same balls as the baseline. The evidence and status.md say so. No other price was changed: the plan forbids new defaults, and these games were already used to compare rules",
+    "Possession and ball_visible use state == detected, and the possession stage is version 2",
+    "The overlay also writes ball=inferred in its top line, not only next to the ball, so a filled position isn't shown as a plain yes",
+    "strongest_candidate stays as the baseline for tests and evidence. No stage uses it"
+  ],
+  "deviations": [],
+  "components": [
+    {
+      "path": "src/scout_amador/tracking/ball.py",
+      "symbols": [
+        "track_ball",
+        "strongest_candidate"
+      ]
+    },
+    {
+      "path": "src/scout_amador/tracking/ball_path.py",
+      "symbols": [
+        "best_path"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/dag.py",
+      "symbols": [
+        "_ball",
+        "DEFAULT_STAGES"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/bench.py",
+      "symbols": [
+        "run_benchmark"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/attacks.py",
+      "symbols": [
+        "attack_config"
+      ]
+    },
+    {
+      "path": "src/scout_amador/events/possession.py",
+      "symbols": [
+        "possession_by_frame"
+      ]
+    },
+    {
+      "path": "src/scout_amador/render/overlay.py",
+      "symbols": [
+        "draw"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/label.py",
+      "symbols": [
+        "open_session"
+      ]
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_ball_tracking.py",
+      "symbols": [
+        "test_a_long_gap_stays_unavailable_in_the_saved_table",
+        "test_a_ball_path_setting_redoes_the_ball_and_what_follows_but_not_detection"
+      ]
+    },
+    {
+      "path": "tests/test_attacks.py",
+      "symbols": [
+        "ThreeSingleLooks",
+        "test_a_short_visit_is_not_dropped_for_looking_less_often",
+        "test_the_price_of_a_start_follows_the_looks_per_second",
+        "test_filled_positions_in_a_goal_are_not_sightings"
+      ]
+    },
+    {
+      "path": "tests/test_bench.py",
+      "symbols": [
+        "test_a_ball_path_setting_reaches_the_tracker"
+      ]
+    },
+    {
+      "path": "tests/test_events.py",
+      "symbols": [
+        "test_a_filled_position_gives_nobody_the_ball"
+      ]
+    },
+    {
+      "path": "tests/test_labels.py",
+      "symbols": [
+        "test_the_tool_does_not_show_filled_positions_as_the_detectors"
+      ]
+    },
+    {
+      "path": "tests/test_review.py",
+      "symbols": [
+        "test_the_overlay_says_when_a_position_was_filled_in"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_ball_tracking.py",
+      "reason": "adds two tests for C1 and C2, and one assertion to the RED test: filled rows have no score, size or source. Nothing was loosened"
+    },
+    {
+      "path": "tests/test_attacks.py",
+      "reason": "adds three tests for C3 and C4, with a fake detector and one import. The existing tests are untouched"
+    },
+    {
+      "path": "tests/test_bench.py",
+      "reason": "test_a_lower_minimum_score_reaches_the_tracker now sets start_cost 0, because a lone ball at score 0.05 isn't worth the default price. Its expected values are the same. Adds one test for C1"
+    },
+    {
+      "path": "tests/test_events.py",
+      "reason": "adds one test for C4. The existing tests are untouched"
+    },
+    {
+      "path": "tests/test_labels.py",
+      "reason": "adds one test for C4 and its imports. The existing tests are untouched"
+    },
+    {
+      "path": "tests/test_review.py",
+      "reason": "adds one test for C4 and its imports. The existing tests are untouched"
+    }
+  ]
+}

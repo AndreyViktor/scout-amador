@@ -118,7 +118,8 @@ def test_bench_saves_and_prints_the_tracker_by_zone(tmp_path: Path, monkeypatch)
 
 def test_a_lower_minimum_score_reaches_the_tracker(tmp_path: Path, monkeypatch):
     config = tmp_path / "low.yaml"
-    config.write_text("ball: {min_score: 0.05}\n")
+    # Starting is free here: a lone ball this weak isn't worth the default price.
+    config.write_text("ball: {min_score: 0.05}\nball_path: {start_cost: 0}\n")
     saved, _ = _bench(tmp_path, monkeypatch, "--config", str(config))
     tracker = saved["tracker"]
     assert (tracker["tp"], tracker["fp"], tracker["unavailable"]) == (8, 2, 0)
@@ -138,3 +139,11 @@ def test_bench_without_any_candidate(tmp_path: Path, monkeypatch):
     saved, _ = _bench(tmp_path, monkeypatch)
     tracker = saved["tracker"]
     assert (tracker["recall"], tracker["precision"], tracker["unavailable"]) == (0, 0, 1)
+
+
+def test_a_ball_path_setting_reaches_the_tracker(tmp_path: Path, monkeypatch):
+    config = tmp_path / "dear.yaml"
+    config.write_text("ball_path: {start_cost: 100}\n")  # more than the whole clip is worth
+    saved, _ = _bench(tmp_path, monkeypatch, "--config", str(config))
+    tracker = saved["tracker"]
+    assert (tracker["tp"], tracker["fp"], tracker["unavailable"]) == (0, 0, 1)
