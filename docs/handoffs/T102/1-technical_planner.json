@@ -1,0 +1,190 @@
+{
+  "version": "0.3.0",
+  "task": "T102",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "`scout attacks` cuts clips from a game in several files. Each clip, including one that starts in one file and ends in the next, holds exactly the source frames whose time is from start_s up to, but not including, end_s.",
+      "verification": "tests/test_several_files.py: find_attacks and write_clips on the test video cut at frame 13, with the fake detector and a goal the ball reaches at 1.5 s. The clip goes from 1.1 to 2.5 s, and the numbers its pictures show are 11 to 24. Also cut() directly on several short files, over ranges inside one file, across two, across three, and starting or ending exactly on a join. Fails today because find_attacks refuses the game."
+    },
+    {
+      "id": "C2",
+      "criterion": "The clip has the sound of the same moments, on both sides of the join. A clip from files without sound has none, and one where only some files have sound is still cut.",
+      "verification": "tests/test_several_files.py: a video whose tone rises with time, cut in files. In a clip across the join, the tone in each tenth of a second is the one the game has at that moment. The same with no sound in any file (no audio stream) and in one file (silence for that part, the right tone after it)."
+    },
+    {
+      "id": "C3",
+      "criterion": "`scout label` extracts the frames of a clip in several files as <n>.jpg, with n counted over the whole clip.",
+      "verification": "tests/test_several_files.py: open_session on the whole and on the cut game. frames/ holds 0.jpg to 24.jpg in both, and each file has the same bytes. Fails today because open_session refuses the game."
+    },
+    {
+      "id": "C4",
+      "criterion": "A file with fewer frames than recorded is a ScoutError, for clips and for label frames, and never a short clip or a shift in the frame numbers.",
+      "verification": "tests/test_several_files.py: cut() and extract_frames() on [(part0, 15), (part1, 12)], where part0 has 13 frames, both raise. cut() leaves no file at the clip's final name."
+    },
+    {
+      "id": "C5",
+      "criterion": "Games in one file work as before, and clips already made are not cut again.",
+      "verification": "The existing tests in tests/test_attacks.py and tests/test_footage.py pass unchanged. Two of them need the Mac's encoder, so only the Runner's test gate can run them."
+    },
+    {
+      "id": "C6",
+      "criterion": "On a recording the GoPro itself split, a clip across the join has the expected source frames and sound.",
+      "verification": "docs/evidence/T102.md: GOPR0927.MP4 and GO010927.MP4 of 2026-11-11 added as one game in a temporary SCOUT_DATA, and write_clips run on a small table of clips around the join at 2082.08 s. Each clip's frames are matched to the source frames, and its sound is compared with the source's. Commands written down so the reviewer can repeat them."
+    }
+  ],
+  "steps": [
+    "video/encode.py, cut: accept the reader's `Video` type. A Path works as today. For a list, turn the times into game frame numbers, first = ceil(start_s * fps - 0.001) and stop = ceil(end_s * fps - 0.001), and find the part of each file in that range, the way read_frames walks its list. Take fps from probe() of the first file; register already made them all equal.",
+    "Give ffmpeg one input per part, `-ss max(0, a/fps - 0.001) -t (b - a)/fps -i file`, where a and b are frame numbers in that file, and join them with the filter `[0:v:0][0:a:0][1:v:0][1:a:0]concat=n=2:v=1:a=1[v][a]`. Keep _h264(), _PLAYABLE's options, the audio codec and the temporary name. -vf can't be used on the output of a complex filter, so the even-size crop goes into the filter graph.",
+    "Sound: ask ffprobe which parts have an audio stream. If none has, use a=0. If only some have, give the others silence with an extra `-f lavfi -t <length> -i anullsrc` input, because the filter fails when a stream is missing.",
+    "For a list, compare probe(tmp).frames with the expected count before the rename, and raise ScoutError that names the source files if it differs. Remove the temporary file then.",
+    "video/encode.py, extract_frames: accept `Video` too. For a list, run ffmpeg once per file with `-start_number <offset> -frames:v <recorded frames>`, and raise ScoutError naming the file if fewer images came out.",
+    "pipeline/attacks.py: drop the refusal in find_attacks, and pass ws.videos() to cut. pipeline/label.py: the same in open_session, with extract_frames.",
+    "storage/workspace.py: remove require_one_file and video(), which nobody uses any more.",
+    "Do C6, write docs/evidence/T102.md, and update the docs in `files`."
+  ],
+  "files": [
+    {
+      "path": "tests/test_several_files.py",
+      "symbols": [
+        "test_clips_and_label_frames_refuse_several_files_before_any_work"
+      ],
+      "reason": "RED and coverage of C1 to C4. The named test asserts the refusal this task removes, so the tester replaces it and justifies that in test_changes"
+    },
+    {
+      "path": "src/scout_amador/video/encode.py",
+      "symbols": [
+        "cut",
+        "extract_frames"
+      ],
+      "reason": "Read a list of files as one timeline"
+    },
+    {
+      "path": "src/scout_amador/pipeline/attacks.py",
+      "symbols": [
+        "find_attacks",
+        "write_clips"
+      ],
+      "reason": "Stop refusing, and cut from videos()"
+    },
+    {
+      "path": "src/scout_amador/pipeline/label.py",
+      "symbols": [
+        "open_session"
+      ],
+      "reason": "Stop refusing, and extract from videos()"
+    },
+    {
+      "path": "src/scout_amador/storage/workspace.py",
+      "symbols": [
+        "Workspace.require_one_file",
+        "Workspace.video"
+      ],
+      "reason": "Remove them: write_clips and open_session were the only users"
+    },
+    {
+      "path": "docs/evidence/T102.md",
+      "symbols": [],
+      "reason": "Proof of C6, what checks each criterion, and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "'Attack clips' and 'Label tool' say that several files are refused until T102"
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "Modules table: the pipeline row lists clips and label frames from several files as still to come"
+    },
+    {
+      "path": "docs/decisions/009-storage.md",
+      "symbols": [],
+      "reason": "The neutral consequence says clips and label frames still need a game in one file"
+    },
+    {
+      "path": "docs/plans/attack-clips.md",
+      "symbols": [],
+      "reason": "The risk about GoPro splitting recordings says to join the files first"
+    },
+    {
+      "path": "README.md",
+      "symbols": [],
+      "reason": "Says that scout attacks and scout label can't use a game in several files"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "The known gap goes, and 'Done for games in several files' gains the clips and label frames"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T102 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/video/reader.py: `Video` is the type for one file or a list of (path, recorded frames), and read_frames shows how the offset moves from file to file",
+    "src/scout_amador/video/encode.py: cut writes to a temporary name and renames it, so an interrupted cut never looks finished",
+    "src/scout_amador/pipeline/overlay.py and goals.py: ws.videos() passed straight to video/",
+    "tests/test_several_files.py: the fixtures `cut` (two files, joined at frame 13), `whole_game` and `cut_game`, FakeDetector, ffmpeg() and numbers(). The fixture `cut` has the same name as encode.cut, so import the function under another name",
+    "tests/test_attacks.py: GOALS, FAST and settings() put the ball in the right goal from 1.5 s and give one clip from 1.1 to 2.5 s, which crosses the join. test_a_cut_starts_on_the_right_frame_and_keeps_the_sound reads frame numbers back from an encoded clip"
+  ],
+  "constraints": [
+    "cut(Path, out, start_s, end_s) keeps working: tests/test_attacks.py calls it, and that file doesn't change",
+    "video/ imports core only, so it gets the list and not the Workspace. tests/test_architecture.py checks it",
+    "The sandbox blocks the Mac's encoder. New tests replace encode._h264 with one that returns libx264, so they run both in the sandbox and in the Runner. Do the same in the script for C6, and say so in the evidence",
+    "Import code that doesn't exist yet inside the test function, as AGENTS.md asks",
+    "Never write in data/. For C6 the footage is read where it is, and SCOUT_DATA is a new folder in $TMPDIR. No frame goes into git",
+    "Measured numbers go in docs/evidence/ only. No new package"
+  ],
+  "dependencies": [
+    "T101 is DONE: Workspace.videos() and read_frames on a list are in f9408f2"
+  ],
+  "decisions": [
+    "The concat filter, not the concat demuxer. Each file is cut to its exact length first, so sound that is a little shorter or longer than the picture can't move the next file, and no list file with escaped paths is needed",
+    "Frame numbers, not times rounded to a millisecond, choose the frames of a list. Today's cut can lose the first one: at 30 fps, a start of 1.0667 s becomes `-ss 1.067` and frame 32 is skipped (checked)",
+    "write_clips passes videos() for a game in one file too: one code path, and that fix reaches those games. made.json compares names and times only, so clips already made stay as they are",
+    "Silence, not an error, for a file without sound among files with it: one odd file shouldn't stop the clips of a whole game",
+    "No new ADR: ADR-009 already says that a game is a list of files on one continuous timeline"
+  ],
+  "test_strategy": [
+    "Suggested RED: find_attacks then write_clips on cut_game, and the frame numbers read back from the clip. It fails with ScoutError 'is in 2 files' before anything is encoded, so the cause is the same in the sandbox and in the Runner",
+    "Read back the number of a frame as numbers() does, but average image[10:30, 10:30], because H.264 blurs the edge of the corner square. This gave the right number for every frame in the planner's trial",
+    "Sound: make it with `-f lavfi -i aevalsrc='sin(2*PI*(400*t+200*t*t))':d=2.5:s=48000`, which has 400 + 400t Hz at time t, saved as pcm_s16le in the avi. Decode the clip's sound to PCM and take the FFT peak of each 0.1 s. In the trial every peak was within 5 Hz of the expected one, and a shift of 0.1 s is 40 Hz",
+    "`-segment_frames 5,11,17,24` gives five files of 5, 6, 6, 7 and 1 frames, for clips across three files",
+    "C3 can compare bytes: in the trial, extracting per file gave the same 25 jpegs as the whole video. open_session needs no server"
+  ],
+  "edge_cases": [
+    "A clip that starts exactly on the first frame of the second file, or ends exactly on the last frame of the first: no empty part of the other file is given to ffmpeg",
+    "29.97 fps, where a time from a frame number may come out a hair above or below the frame: that is what the 0.001 in the ceil is for",
+    "A clip across three files, when one is shorter than the clip",
+    "A last clip that ends at the end of the game",
+    "An extraction that was interrupted: the count in frames/ is off, so open_session extracts again, as today"
+  ],
+  "invariants": [
+    "start_s and end_s in the tables, attacks.csv and clip names count from the start of the game",
+    "find_attacks still refuses unmarked goals before any detection",
+    "Only clips this tool made are replaced or removed, and a failed cut is never listed in made.json",
+    "No stage's output changes, so no version goes up and nothing in data/ runs again",
+    "Only detect reads the full video"
+  ],
+  "out_of_scope": [
+    "`scout clip` and constant-rate label clips (T108): to_constant_rate stays as it is",
+    "Time the camera didn't record between two files",
+    "Cutting through rclone (T104) and other storage (T105)",
+    "Joining the user's 2026-11-11-part1 and part2, or cutting their clips again"
+  ],
+  "risks": [
+    "Checked for this plan with a trial of the recipe, using libx264: 11 clips on both sides of the join of GOPR0927 and GO010927 had the expected number of frames, all matching their source frames, and each took about a second. Not checked: the Mac's encoder on a joined clip. If it is only seen in the Runner, say so in the evidence",
+    "At the initial commit, 4 tests fail and 12 have errors in the sandbox because of the video encoder and local ports. Compare with that, and leave them alone",
+    "The prompt cites docs/ENGINEERING-STANDARDS.md of the project, which doesn't exist here. CLAUDE.md and AGENTS.md hold the local rules"
+  ]
+}
