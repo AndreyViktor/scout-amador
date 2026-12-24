@@ -1,0 +1,37 @@
+{
+  "version": "0.3.0",
+  "task": "T101",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_games_add_keeps_the_files_in_the_order_given",
+    "cause": "AssertionError: Usage: root games add [OPTIONS] {game} {video}"
+  },
+  "tests": [
+    {
+      "path": "tests/test_several_files.py",
+      "symbols": ["test_games_add_keeps_the_files_in_the_order_given"],
+      "criteria": ["C1"]
+    },
+    {
+      "path": "tests/test_several_files.py",
+      "symbols": ["test_a_video_cut_in_two_gives_the_same_tables"],
+      "criteria": ["C2"]
+    }
+  ],
+  "fixtures": [
+    {"path": "tests/conftest.py", "symbols": ["video"]},
+    {"path": "tests/test_several_files.py", "symbols": ["cut", "FakeDetector", "stage_tables", "SETTINGS"]}
+  ],
+  "limitations": [
+    "Covers C1 and C2 only. C3 to C6 have no test yet: the developer writes each one and sees it fail first.",
+    "C7, the run on real footage with the real detector, is not tested here. It goes in docs/evidence/T101.md.",
+    "The RED cause is the first line of the pytest failure. Typer's own reason, 'Got unexpected extra argument(s)' for the second file, is in the box below it in the output.",
+    "C1 checks the order (the reverse of the names given), the frame counts 12 and 13, and the total 25. It does not check the fingerprints.",
+    "C2 cuts the conftest video at frame 13 with ffmpeg -c copy, so the pictures are equal. It compares every table of DEFAULT_STAGES at detect.every 1 and 3, with motion on.",
+    "The rows check covers only ball/ball and players/tracklets, the tables that have rows with one file. The other tables are compared for equality without a check that they have rows.",
+    "FakeDetector and SETTINGS are copied from tests/test_detect.py, not imported from it.",
+    "Needs ffmpeg on PATH. The test runs without the Mac's video encoder or a local port.",
+    "Full suite before this change: 4 failed, 162 passed, 12 errors, all sandbox-related. With this change: 7 failed, 162 passed, 12 errors. The 3 new failures are the RED cases, and the rest is the same sandbox set."
+  ]
+}

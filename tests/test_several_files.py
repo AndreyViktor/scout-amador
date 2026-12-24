@@ -98,6 +98,9 @@ def test_a_video_cut_in_two_gives_the_same_tables(video, cut, tmp_path, monkeypa
         ws = Workspace.open(tmp_path / name, "dot")
         run_pipeline(DEFAULT_STAGES, ws, load_config(SETTINGS, {"detect": {"every": every}}))
         tables[name] = stage_tables(ws)
+    # Equal empty tables would pass the comparison below, so the whole game must have rows.
+    assert tables["whole"]["ball/ball"].height > 0
+    assert tables["whole"]["players/tracklets"].height > 0
     assert tables["cut"].keys() == tables["whole"].keys()
     for key, df in tables["whole"].items():
         assert tables["cut"][key].equals(df), key
