@@ -1,0 +1,51 @@
+{
+  "version": "0.3.0",
+  "task": "T101",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "All seven criteria hold. I repeated C7 from scratch in a new folder: every table and summary.json are equal. I broke a copy of the code in 15 ways, one at a time, and the task's tests caught each one. I also tried what the evidence lists as not run, on a small scale: GOPR0927 and GO010927, a recording the GoPro itself split, added as one game in a temporary folder. Frames on both sides of the cut, the motion window across it, the last frames, a seek inside the second file and mark-goals were all right; the detector was not run on it. In the sandbox the full suite has the 4 failures and 12 errors known from before, all in other files. Doesn't block: the commands in docs/evidence/T101.md use a fixed folder, $TMPDIR/c7. If it still holds an earlier run, `games add` refuses, the finished stages are skipped and compare.py compares the old tables. My first attempt did that, so use a new folder. label.py is outside the plan, but its deviation is declared and C6 needs it.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_several_files.py::test_games_add_keeps_the_files_in_the_order_given, test_copies_get_a_name_each_and_keep_their_fingerprint and test_one_copied_file_keeps_its_plain_name. They fail when register sorts the files or mixes up the fingerprints."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_several_files.py::test_a_video_cut_in_two_gives_the_same_tables compares every table at every 1 and 3, and test_any_range_has_the_numbers_of_the_game tries every range over five files. They fail when the seek ignores the file's offset or `every` counts from each file's start."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "tests/test_several_files.py::test_goal_marking_shows_a_frame_of_a_later_file checks the jpeg against the whole video and the frame number in the picture. It fails when only the first file is read."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "tests/test_several_files.py::test_the_overlay_is_the_same_over_several_files compares the images over the whole game, across the cut and from inside the second file, with the expected counts. The encoder is replaced, which the evidence says."
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "tests/test_several_files.py::test_files_that_do_not_belong_together_are_refused (with and without copy, and no data folder left), test_a_missing_file_is_named and test_a_file_shorter_than_recorded_is_an_error_and_not_a_shift. Removing any one of the checks makes a test fail."
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "tests/test_several_files.py::test_clips_and_label_frames_refuse_several_files_before_any_work fails without either check, and shows that only game.json is in the folder afterwards. `scout attacks` on my cut tabela also stopped at once with the clear message."
+    },
+    {
+      "criterion": "C7",
+      "status": "proven",
+      "evidence": "docs/evidence/T101.md, run again in this review in a new folder, with all chunks detected again for both games: same row counts as the evidence, all tables and summary.json equal."
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_several_files.py",
+      "approved": true,
+      "reason": "Compared in c63e068..f9408f2: the developer adds tests, helpers and imports, and widens the module's docstring. The tester's tests, fixtures and assertions are unchanged."
+    }
+  ]
+}
