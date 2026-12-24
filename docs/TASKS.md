@@ -22,7 +22,7 @@ The last two steps of [the plan](plans/attack-clips.md#steps).
 
 | ID | State | Depends on | Delivery | Done when |
 |---|---|---|---|---|
-| T001 | TODO | – | A command that scores a game's clips against a list of its goals and shots: which have a clip, which don't, and how much is left to watch. It sets the format of the list, and allows for approximate times | On go010934 it agrees with [the evidence](evidence/2026-12-attack-clips.md#one-full-half) for the goals on the scoreboard. A bad list is refused, with the line |
+| T001 | IN_PROGRESS | – | A command that scores a game's clips against a list of its goals and shots: which have a clip, which don't, and how much is left to watch. It sets the format of the list, and allows for approximate times | On go010934 it agrees with [the evidence](evidence/2026-12-attack-clips.md#one-full-half) for the goals on the scoreboard. A bad list is refused, with the line |
 | T002 | BLOCKED | – | [AGUARDA_HUMANO] Bring a second full game, ideally from another venue, and mark its goals. Write down its goals and shots with approximate times, in any format, without looking at the clips | The video and the list are on this Mac |
 | T003 | TODO | T001, T002 | Run `scout attacks` on that game and score it. Check that the camera stays in place | Evidence says what was missed, next to [the targets](plans/attack-clips.md#how-we-judge-it) |
 | T004 | BLOCKED | T003 | [AGUARDA_HUMANO] Decide with those numbers: good enough, change the rule, or start on the ball tracker | The decision is in an ADR |

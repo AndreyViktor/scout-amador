@@ -1,0 +1,219 @@
+{
+  "version": "0.3.0",
+  "task": "T001",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "`scout score-attacks <game> <list.csv>` shows, for each goal and shot on the list, whether it has a clip and which one, and gives the totals for goals and for shots separately.",
+      "verification": "tests/test_attack_score.py: run the command with typer's CliRunner on a workspace with a hand-written attacks.csv and a list with a goal inside a clip, a shot far from every clip and a goal in another clip. Check the clip name on each line and both totals. It fails today because the command doesn't exist."
+    },
+    {
+      "id": "C2",
+      "criterion": "The command says how much is left to watch: the number of clips, their total time, and its share of the game.",
+      "verification": "tests/test_attack_score.py: with clips and a game length chosen by hand, the output has the expected clip count, minutes and percentage. `scout attacks` keeps its own output line unchanged."
+    },
+    {
+      "id": "C3",
+      "criterion": "The list has a set format, documented in docs/data-model.md: CSV with the columns time (m:ss or h:mm:ss) and type (goal or shot). Other columns are ignored.",
+      "verification": "tests/test_attack_score.py: a list with both time forms, minutes above 59, a note column and a blank line gives the expected seconds and types. The reviewer checks that data-model.md says the same as the code."
+    },
+    {
+      "id": "C4",
+      "criterion": "Approximate times are allowed for: a time outside every clip but within scoring.near_s of one is reported as near, with that clip and the distance, and is counted apart from both found and missed.",
+      "verification": "tests/test_attack_score.py: times inside a clip, exactly on its edge, just within near_s, just beyond it, and between two clips (the nearest wins). Assert that a near goal doesn't raise the count of goals with a clip."
+    },
+    {
+      "id": "C5",
+      "criterion": "A bad list is refused with a ScoutError that names the file and the line, and nothing is scored.",
+      "verification": "tests/test_attack_score.py: parametrized over a bad time (5.57, 5:7, 5:75, empty), an unknown or empty type, a row with too few columns, and a time after the end of the game, each on a known line that the message must name. A missing file, missing columns and a list with no rows are also ScoutErrors; they name the file, as no line is at fault."
+    },
+    {
+      "id": "C6",
+      "criterion": "On go010934 the command agrees with docs/evidence/2026-12-attack-clips.md#one-full-half for the goals on the scoreboard.",
+      "verification": "Run `.venv/bin/scout score-attacks go010934 \"$TMPDIR/list.csv\"` with goals at 5:57, 8:17, 15:51 and 18:27, and compare goals with a clip, clips, and share left to watch with the first row of the table there. The list and the output go in docs/evidence/T001.md, so the reviewer can run it again."
+    }
+  ],
+  "steps": [
+    "Add a `scoring` section with `near_s` to configs/default.yaml and a ScoringConfig(Section) to EngineConfig. No stage declares it, so no cache key changes.",
+    "Create evaluation/attacks.py, importing core only. `read_known(path, length_s) -> list[dict]` returns rows with `time_s` and `type`. `match_clips(known, clips, near_s) -> list[dict]` returns each row plus `result` (`yes`, `near` or `no`), `file` (None for `no`) and `away_s` (0 inside a clip, None for `no`). `clips` are dicts with `file`, `start_s` and `end_s`.",
+    "In pipeline/clip_review.py, rename `_rows` to `clip_rows` and update its three calls in open_clips. It already reads attacks.csv and names the line of a bad one, so reuse it instead of writing a second reader.",
+    "Create pipeline/score.py with `score_attacks(ws, path, config) -> dict`: rows from match_clips, clip count, seconds to watch and game length (ws.info.frames / ws.info.fps). If attacks.csv is missing, raise the same kind of error as open_clips: run `scout attacks` first.",
+    "In cli/main.py, add the `score-attacks` command, with the --config option like `attacks`. Move the 'minutes to watch' text of `attacks` into a small helper that both commands use.",
+    "Print one line per goal or shot, then the totals of each type with the near ones apart, then what is left to watch. A type that isn't on the list says so instead of 0 of 0.",
+    "Run C6 and write docs/evidence/T001.md with the list, the output, what it proves and the limits. Link it in the T001 row as [Evidências](evidence/T001.md), and update the docs in `files`."
+  ],
+  "files": [
+    {
+      "path": "tests/test_attack_score.py",
+      "symbols": [],
+      "reason": "RED and coverage of C1 to C5",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/evaluation/attacks.py",
+      "symbols": [
+        "read_known",
+        "match_clips"
+      ],
+      "reason": "Reads the list and matches it with the clips",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/pipeline/score.py",
+      "symbols": [
+        "score_attacks"
+      ],
+      "reason": "Combines the workspace, attacks.csv and the evaluation module",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/pipeline/clip_review.py",
+      "symbols": [
+        "_rows",
+        "open_clips"
+      ],
+      "reason": "Make the attacks.csv reader reusable by renaming it to clip_rows"
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "attacks"
+      ],
+      "reason": "The score-attacks command, and the shared text for what is left to watch"
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "EngineConfig"
+      ],
+      "reason": "ScoringConfig with near_s, zero or more"
+    },
+    {
+      "path": "configs/default.yaml",
+      "symbols": [
+        "scoring"
+      ],
+      "reason": "The only home of the default of near_s"
+    },
+    {
+      "path": "docs/evidence/T001.md",
+      "symbols": [],
+      "reason": "Proof of C6, and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/data-model.md",
+      "symbols": [],
+      "reason": "The format of the list, with an example"
+    },
+    {
+      "path": "docs/evaluation.md",
+      "symbols": [],
+      "reason": "An 'Attack clips' section that defines with a clip, near, without a clip, and left to watch"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "What the command does and reads, under Outside the pipeline, Attack clips"
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "Rows of evaluation/ and pipeline/ in the modules table"
+    },
+    {
+      "path": "README.md",
+      "symbols": [],
+      "reason": "The command in the Attack clips section and in the commands table"
+    },
+    {
+      "path": "docs/plans/attack-clips.md",
+      "symbols": [],
+      "reason": "The status line and the usage block mention the scoring command"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "What is done, the next step, and the known gap on missed goals"
+    },
+    {
+      "path": "docs/flexus.md",
+      "symbols": [],
+      "reason": "The State line says there has been no real run yet, which T001 makes untrue"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T001 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "Result of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/labels/importer.py: read_draft opens with utf-8-sig and turns OSError, UnicodeDecodeError and csv.Error into ScoutError",
+    "src/scout_amador/pipeline/clip_review.py: _rows names the place as '{path}, line {reader.line_num}'",
+    "src/scout_amador/pipeline/bench.py: run_benchmark combines a workspace with an evaluation module and leaves the printing to the CLI",
+    "src/scout_amador/cli/main.py: heavy imports go inside each command, and ScoutError is printed by main",
+    "tests/test_clip_review.py: the LIST constant shows the format of attacks.csv",
+    "tests/test_labels.py: test_a_draft_that_breaks_the_format_is_rejected parametrizes bad lines with their messages"
+  ],
+  "constraints": [
+    "evaluation/ imports core only; tests/test_architecture.py checks it",
+    "Read data/ but never write there. The go010934 list goes in $TMPDIR, and the command writes no file",
+    "Don't put near_s in the attacks section: the attacks stage declares that whole section, so its cache key would change",
+    "The four times on the scoreboard may be written in docs/evidence/ only. Tests use invented times",
+    "Import modules that don't exist yet inside the test functions, as AGENTS.md asks",
+    "No new package"
+  ],
+  "dependencies": [],
+  "decisions": [
+    "The list is a path given to the command, with no fixed place in the workspace. The game's own folder is the suggested place in the docs",
+    "Times must have a colon. A bare 5.57 could mean 5.57 seconds or 5 min 57 s, so it is refused instead of guessed",
+    "The match uses attacks.csv, the list of the clips the user really has, and never starts a detection run",
+    "near is a separate answer, not a hit. With clips over a good part of the game, a generous tolerance would find a clip for almost any time and hide misses",
+    "near_s starts at 10 seconds. It is a choice, not a measurement, and only decides what a person is asked to check",
+    "No column for the side: a clip shows the whole pitch, so time alone says whether the play is in it",
+    "Types reuse the words goal and shot of clip-labels.csv. As there, shot means a shot that wasn't a goal",
+    "Reading stops at the first bad line, as in clip_review",
+    "No ADR: the format goes in data-model.md and the definitions in evaluation.md"
+  ],
+  "test_strategy": [
+    "Unit tests of read_known and match_clips with small lists written to tmp_path",
+    "One end-to-end test of the command with typer.testing.CliRunner and SCOUT_DATA set to tmp_path. Its workspace has a game.json of a few minutes and a hand-written attacks.csv, so it needs no video, encoder or port",
+    "Suggested RED: the end-to-end test, which fails because score-attacks isn't a command",
+    "CliRunner calls app and not main, so a ScoutError shows up in result.exception, not in the output",
+    "C6 is a recorded run and not a pytest test: attacks.csv of go010934 isn't in git, and it changes when the rule changes"
+  ],
+  "edge_cases": [
+    "attacks.csv with a header and no rows: every goal and shot has no clip and 0% is left to watch, not an error",
+    "No attacks.csv: refused, naming scout attacks",
+    "A list with only goals or only shots: no division by zero",
+    "Two goals in one clip: both have a clip",
+    "A UTF-8 BOM, as Excel writes, and a file that isn't UTF-8: the first is read, the second is a ScoutError",
+    "Excel turning 5:57 into 5:57:00: it falls after the end of the game and is refused with its line",
+    "Spaces or capitals in type, such as ' Goal': accepted",
+    "A list separated by semicolons: refused, saying which columns are needed"
+  ],
+  "invariants": [
+    "A near or missing goal is never counted as having a clip",
+    "scout attacks and scout review-clips behave as before, with the same messages",
+    "The cache keys of every stage stay the same",
+    "Labels, drafts and clips are only read"
+  ],
+  "out_of_scope": [
+    "Running scout attacks on a second game (T003), and judging the targets (T004)",
+    "Adding the goals known only from the clip labels: they come from the clips, so they can't show a miss",
+    "Saving the score to a file",
+    "Reading data/games/go010934/reference/goals.csv, which has other columns",
+    "Changing the rule or its settings"
+  ],
+  "risks": [
+    "An approximate time can fall inside a clip of another play and count as found. The output names the clip so that a person can check, and the docs must state this limit",
+    "In the sandbox, tests that open a port or use the video encoder already fail before this task: 4 failed and 12 errors at the initial commit. Compare with that, and leave them alone",
+    "The prompt cites docs/ENGINEERING-STANDARDS.md of the project, which doesn't exist here. CLAUDE.md and AGENTS.md hold the local rules"
+  ]
+}
