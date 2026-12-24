@@ -1,0 +1,195 @@
+{
+  "version": "0.3.0",
+  "task": "T210",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "The rule joins two tracklets of one person when the second starts after the first ends, soon enough, near enough, with no clash of teams and with a similar torso colour. Each reason to join has a test: same team and near; farther away after a longer gap, because the reach grows with time; one or both teams uncertain with everything else fitting; and several broken pieces that become one player.",
+      "verification": "tests/test_linking.py, suggested RED: two tracklets of one team, a short gap, feet close, same colour, and link_tracklets gives both the same player. Then one test for each other reason. The far one also fails to join at the same distance with a shorter gap. Shuffled input rows give the same result."
+    },
+    {
+      "id": "C2",
+      "criterion": "Each reason not to join has a test: they share time, the gap is too long, they are too far apart for the gap, their teams differ, their colours differ, a colour is missing, and a chain that would put two different teams in one player through an uncertain tracklet.",
+      "verification": "tests/test_linking.py: a parametrised test that starts from the pair joined in C1 and changes one thing at a time, so that only that reason can explain the refusal. A separate test for red, uncertain, black: none of the three is joined."
+    },
+    {
+      "id": "C3",
+      "criterion": "A tie joins nothing. When a tracklet has two possible partners whose costs are closer than `linking.tie_margin`, neither is joined. When one is clearly better, it is.",
+      "verification": "tests/test_linking.py: one end with two equal starts, two equal ends with one start, a near tie inside the margin, and a clear winner that is joined while the other isn't. In the first three every tracklet stays its own player."
+    },
+    {
+      "id": "C4",
+      "criterion": "What the rule wasn't sure about comes back with its reason, so that T211 can put it in the review queue: a tie, a missing colour, and teams that clash in a chain. A plain refusal isn't a doubt.",
+      "verification": "tests/test_linking.py: the doubts of the C3 ties, of the missing colour and of the red, uncertain, black chain name the pair and the reason. The other refusals of C2, and a join with a clear winner, give no doubts."
+    },
+    {
+      "id": "C5",
+      "criterion": "The settings come from configs/default.yaml and are checked. The colours compared are the saved torso histograms. No stage, table or saved run changes.",
+      "verification": "tests/test_config.py: a bad `linking` value is refused. tests/test_teams.py: mean_colour on known histograms, with empty ones among them, and on only empty ones. tests/test_architecture.py keeps passing. The review checks that pipeline/ and core/schemas.py didn't change."
+    }
+  ],
+  "steps": [
+    "core/config.py and configs/default.yaml: LinkingConfig and the section `linking`: max_gap_s 2.0, reach 0.8 (player heights), reach_per_s 2.7 (player heights per second), max_colour_distance 0.4, gap_cost_per_s 0.3, tie_margin 0.2. reach and reach_per_s are the tabela script's 0.8 and 0.09 per frame at 30 fps. The rest is ours: see decisions. Comment it like `ball_path`: no stage reads it yet, T211 will.",
+    "teams/color.py: mean_colour(torsos), next to unpack. Each non-empty histogram is divided by its sum, then they are averaged into one array of BINS that adds up to 1. None if all are empty.",
+    "tracking/linking.py: link_tracklets(tracklets, teams, colours, c) -> Linking. `teams` is the tracklet_teams table, and `colours` maps a tracklet_id to its mean colour or None. Linking is a frozen dataclass with `players` (tracklet_id to player number, for every tracklet) and `doubts` (tracklet pair and reason).",
+    "First and last row of each tracklet, by frame: time, foot, box height. Sort by start time, and look only at the starts within max_gap_s after each end (np.searchsorted), not at every pair.",
+    "A pair (a ends, then b starts) is possible if: gap = b's start - a's end is above 0 and at most max_gap_s; the teams are equal or one is UNCERTAIN; distance = feet apart / mean of the two box heights is at most reach + reach_per_s * gap; colour distance = 1 - sum(sqrt(p * q)) is at most max_colour_distance.",
+    "Cost of a possible pair = distance / (reach + reach_per_s * gap) + gap_cost_per_s * gap + colour distance. If a colour is missing, the pair can't be joined, but it stays as a rival with colour distance 0, the best it could be.",
+    "Join (a, b) only if its cost is at least tie_margin below the cost of every other possible pair with the same a, and of every other with the same b. All pairs are judged at once, not best first, so the order of the rows doesn't matter. Each tracklet gets at most one before it and one after it, so a player's tracklets never share time.",
+    "Follow the chains. Where two different known teams meet with only uncertain tracklets between them, drop every join between those two, because we can't tell which one is wrong. The rest of the chain stays.",
+    "Player number = the tracklet_id of the first tracklet of the chain. A tracklet that isn't joined is a player by itself.",
+    "Doubts: a possible pair with a missing colour is `no_colour`. One dropped from a chain is `teams`. Any other possible pair is `tie` if it isn't joined, a has nothing after it and b nothing before it, judged before chains are cut. For no_colour the same condition holds: no doubt if a or b got a clear partner.",
+    "Try it on real tracklets with a script that only reads data/ (see test_strategy), and write docs/evidence/T210.md. Then the docs in `files`."
+  ],
+  "files": [
+    {
+      "path": "tests/test_linking.py",
+      "symbols": [],
+      "reason": "RED of C1, then C2, C3 and C4",
+      "new": true
+    },
+    {
+      "path": "tests/test_config.py",
+      "symbols": [
+        "test_wrong_settings_are_refused"
+      ],
+      "reason": "C5: one bad linking value in the list"
+    },
+    {
+      "path": "tests/test_teams.py",
+      "symbols": [],
+      "reason": "C5: mean_colour, next to the tests of pack and unpack"
+    },
+    {
+      "path": "src/scout_amador/tracking/linking.py",
+      "symbols": [
+        "link_tracklets",
+        "Linking",
+        "Doubt"
+      ],
+      "reason": "The rule",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/teams/color.py",
+      "symbols": [
+        "mean_colour"
+      ],
+      "reason": "The colour of a tracklet. It belongs with the histogram format, which tracking/ can't import"
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "LinkingConfig",
+        "EngineConfig"
+      ],
+      "reason": "The new section"
+    },
+    {
+      "path": "configs/default.yaml",
+      "symbols": [],
+      "reason": "The defaults of linking"
+    },
+    {
+      "path": "docs/decisions/016-tracklet-linking.md",
+      "symbols": [],
+      "reason": "The \"Not built yet\" paragraph: the rule exists as a function, what it does on a tie, and that no stage uses it until T211"
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "The rows of tracking/ and teams/ in the modules, and the state of ADR-016"
+    },
+    {
+      "path": "docs/evidence/T210.md",
+      "symbols": [],
+      "reason": "What proves each criterion, the try on real tracklets and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/evidence/README.md",
+      "symbols": [],
+      "reason": "A row for T210, because it holds a measurement"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "The rule exists, and T211 is next for linking. The known gap stays until T212"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T210 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "../futStAtIstic/output/opus_5_6/tabela_low/scripts/link.py and longer_video_low/scripts/link.py, the part after `stitch`: the starting point. Only that part. The rest detects, tracks and finds the ball",
+    "src/scout_amador/tracking/ball_path.py: T203 did the same kind of task, a function with its own section that no stage reads yet",
+    "src/scout_amador/review/flags.py, track_problems: first and last row of each tracklet with polars, and distances in player heights",
+    "src/scout_amador/teams/color.py: unpack and BINS. The bytes format has one home",
+    "src/scout_amador/core/types.py: UNCERTAIN, and StrEnum for a fixed set of words, such as the reasons of a doubt",
+    "src/scout_amador/core/config.py: Section, and Field limits with allow_inf_nan=False as in BallPathConfig",
+    "docs/evidence/T203.md: how to show criteria, a try on real data, the script and the limits"
+  ],
+  "constraints": [
+    "tracking/ and teams/ import core only (tests/test_architecture.py). That is why the caller passes the colours in",
+    "Defaults only in configs/default.yaml",
+    "Gaps come from time_s, never from frame counts",
+    "Never write in data/ or in the lab. The script and its output go in $TMPDIR",
+    "Measured numbers only in docs/evidence/",
+    "No new package. scipy is installed, but the rule doesn't need it",
+    "Import link_tracklets and mean_colour inside the test functions, because they don't exist yet"
+  ],
+  "dependencies": [],
+  "decisions": [
+    "At most one partner on each side, with a margin, instead of the lab's best-first merging of groups. That merging always picks someone in a tie, and the task asks for no join",
+    "No shared time at all. The tabela script allows a few shared frames, but two boxes at once are more likely two people",
+    "A limit on the gap, which the lab doesn't have: 2 s, like review.switch_max_gap_s. The reach grows with time, so after a long gap almost anyone of the team would fit. Longer breaks stay open",
+    "An uncertain team doesn't forbid a join, as in the longer_video script. Position, time and colour still have to fit. It never takes the other's team here: teams are T212's business",
+    "Keepers get no special case. The lab joins them at any distance and time. Here keeper_zones already gives them a team, and the same rule applies",
+    "The function returns plain Python and not a table. The table, its schema and its states belong to T211",
+    "max_colour_distance, gap_cost_per_s and tie_margin are the planner's, after a rough try on tabela and longer_video. The lab's colour measures use other histograms, so its limits don't carry over",
+    "No new ADR: ADR-016 already decided this"
+  ],
+  "test_strategy": [
+    "Suggested RED: the pair of C1. It fails because scout_amador.tracking.linking doesn't exist",
+    "A helper that builds the tracklets table from short rows (id, start, end, foot at start, foot at end), with a fixed box height, and the tracklet_teams table. Colours are small arrays made by hand: the rule needs only that they add up to 1",
+    "Take settings from load_config, with overrides through load_config({\"linking\": {...}}), so that tests don't depend on defaults that may change",
+    "For the evidence: the saved persons of tabela and longer_video (runs/detect/*/, only every 6th frame, from `scout attacks`) go through track_players with fps 5, assign_teams and mean_colour, then link_tracklets. The person of a tracklet is the player in reference/tracks.csv whose box overlaps it most often. longer_video's file has no frame column: match on time_s. clip01 has full-rate tracklets but no reference",
+    "Report joins, joins of two different people, and doubts, per clip, next to the number of tracklets. Call the references what they are: Opus's drafts, not reviewed by anyone"
+  ],
+  "edge_cases": [
+    "No tracklets, or only one",
+    "A tracklet of a single frame: its first and last row are the same",
+    "b starts in the very frame where a ends: that is shared time",
+    "A gap of exactly max_gap_s: times are floats, so allow a small tolerance, as ball_path does",
+    "Three pieces a, b, c close in time: a to c is a possible pair too, and a rival of a to b. The gap's cost is what keeps the near one ahead",
+    "A tracklet without a row in `teams` counts as uncertain, and one that isn't in `colours` as without colour",
+    "Two tracklets that cross without ending: nothing to join, and an ID switch inside a tracklet can't be seen here"
+  ],
+  "invariants": [
+    "Every tracklet_id gets exactly one player, and no player has two tracklets that share a frame",
+    "No player has two different known teams",
+    "The same input in another order gives the same result",
+    "The input tables aren't changed, and the stages, their versions and what they write stay as they are"
+  ],
+  "out_of_scope": [
+    "The stage, its table, the review queue and the overlay (T211)",
+    "Possession and events by player (T212)",
+    "Scoring against the user's list (T213, T214)",
+    "Splitting a tracklet that holds two people",
+    "Joining across long breaks, such as a player who leaves the picture and comes back"
+  ],
+  "risks": [
+    "The planner's prototype, with these settings, joined mostly pieces of the same person on both clips, and seldom two people. But the looks were 5 a second and the reference is a draft, so this is a rough check. T214 is the real one",
+    "T214 will score on the same two clips the defaults were tried on. Neither is a holdout clip, but the score will look a bit better than on a new game. The evidence should say so",
+    "docs/ENGINEERING-STANDARDS.md, named in the prompt, doesn't exist in this project. CLAUDE.md and AGENTS.md hold the local rules",
+    "In the sandbox, tests that need the video encoder or a local port fail, as in T203. Leave them alone"
+  ]
+}
