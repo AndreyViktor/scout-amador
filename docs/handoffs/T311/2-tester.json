@@ -1,0 +1,33 @@
+{
+  "version": "0.3.0",
+  "task": "T311",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_possession_is_scored_by_team_on_the_hand_example",
+    "cause": "ModuleNotFoundError: No module named 'scout_amador.evaluation.possession'"
+  },
+  "tests": [
+    {
+      "path": "tests/test_possession_score.py",
+      "symbols": ["test_possession_is_scored_by_team_on_the_hand_example"],
+      "criteria": ["C1"]
+    }
+  ],
+  "fixtures": [
+    {
+      "path": "tests/test_possession_score.py",
+      "symbols": ["ENGINE", "LABELS", "_possessions", "_by_name"]
+    }
+  ],
+  "limitations": [
+    "The RED covers only C1: the hand example scored by team, for all teams, red and blue, against the numbers worked out by hand in the plan (all 8.0 / 5.0 / 4.0 s, recall 50%, precision 80%; red 3.0 / 4.0 / 3.0 s, 100% and 75%; blue 5.0 / 1.0 / 1.0 s, 20% and 100%)",
+    "The RED fails at the import of evaluation/possession.py, so it does not yet run score_possession. It passes the engine rows as a possessions table built with core.schemas.table and the labels as a list of dicts; the developer must accept that shape",
+    "C2 (score by player, with the players list and the team-versus-player split), C3 (one case each for unsure, a label without a player, and a null ratio, changing one thing at a time), C4 (read_possession and read_players CSV formats), C5 (refused files and the two checks against the run) and C6 (scout score-possession with CliRunner) have no tests yet",
+    "The hand example's frame boundary at 3.0 s (red bia starts where red ana ends) and the engine's last-frame-included convention are exercised only through the team numbers, not checked on their own",
+    "The test uses flat in-memory tables and proves no behaviour on real tables; the clip01 smoke run and frame-time equality with the saved time_s are not covered by this RED",
+    "Full suite in the sandbox: 341 passed, 5 failed, 12 errors. The new RED is one of the 5 failures. The other 4 failures and the 12 errors are the sandbox cases the plan lists (video encoder in test_attacks.py and test_labels.py, local port PermissionError in test_clip_review.py). They were failing before this change and are not touched by it. The names of the 4 were not listed one by one in this session",
+    "ruff check and ruff format --check pass on tests/test_possession_score.py"
+  ],
+  "test_changes": []
+}
