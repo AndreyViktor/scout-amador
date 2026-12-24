@@ -50,8 +50,7 @@
 
 ## Next step
 
-- **The user:** T004, deciding from [T003's numbers](evidence/T003.md): good enough, change the rule, or start on the ball tracker.
-- **Claude:** T204, putting the path search in the `ball` stage, the next step of the ball tracker. It doesn't depend on T004. For linking, T211 comes next: the stage and its table. [Flexus](flexus.md) does the coding tasks.
+- **Claude:** T204, putting the path search in the `ball` stage, the first step of [improving the ball tracker](decisions/019-ball-tracker-next.md). Then the game of 2026-11-11 is scored again. For linking, T211 comes next: the stage and its table. [Flexus](flexus.md) does the coding tasks.
 - **The user, for M1:** T118, renting an L4 for [the speed test](evidence/T117.md#for-t118). And T112, allowing a few test drafts on the Claude subscription. [The command](evidence/T111.md#for-t112) needs another `--name`.
 
 ## Pending decisions
@@ -62,8 +61,8 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 
 | Gap | Task |
 |---|---|
-| Attack clips miss some goals and more than half of the listed shots: [numbers](evidence/T003.md) | T004, T204 |
-| Attack clips have only been tried at one venue, as far as we know | None yet |
+| Attack clips miss some goals and more than half of the listed shots: [numbers](evidence/T003.md) | T204 |
+| Attack clips have only been tried on full games at one venue. The game of 2026-09-09 is at another one, by its picture | None yet |
 | Footage must be on a local drive. The 2026 games were copied from OneDrive by hand | T105 |
 | The labels have no backup: the only copy is on the external drive | None yet |
 | Not in the CLI yet: `clip` | T108 |

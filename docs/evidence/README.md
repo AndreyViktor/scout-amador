@@ -27,3 +27,16 @@ The clips:
 | longer_video | 54.0 s, uneven frame rate | 2424x1318 | Screen recording; converted to a constant 30 fps for the engine |
 | go010934 | 26 min, 46,838 frames, 29.97 fps | 1920x1080 | One full half of a game, from the file `GO010934.MP4` |
 | 2026-11-11-part1, 2026-11-11-part2 | 34.7 and 16.5 min, 29.97 fps | 1920x1080 | A full game, in the two files the camera made |
+
+## Where the clips come from
+
+Confirmed by the user on 2026-12-24. None of these games can be a holdout game ([splits](../evaluation.md#splits)).
+
+| Clip | Game |
+|---|---|
+| clip01 | 2026-12-13, in daylight at another venue |
+| tabela | 2026-12-16 |
+| longer_video | 2026-12-09 |
+| go010934 | 2026-12-09, the second file |
+
+This corrects [the first half's limits](2026-12-attack-clips.md#one-full-half), which say that go010934 isn't from the game longer_video came from.
