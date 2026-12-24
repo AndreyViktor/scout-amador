@@ -1,6 +1,6 @@
 # Plan: attack clips
 
-**Status:** steps 1 to 4 are built and work on two clips ([result](../evidence/2026-12-attack-clips.md#the-built-version)). Step 5 has [a first half, with every clip labelled by the user](../evidence/2026-12-attack-clips.md#what-the-clips-show). The command that scores a game against a list is built ([check](../evidence/T001.md)). What is left of steps 5 and 6 is T002 to T004 in [TASKS.md](../TASKS.md#attack-clips).
+**Status:** steps 1 to 4 are built and work on two clips ([result](../evidence/2026-12-attack-clips.md#the-built-version)). Step 5 has [a first half, with every clip labelled by the user](../evidence/2026-12-attack-clips.md#what-the-clips-show). The command that scores a game against a list is built ([check](../evidence/T001.md)). Step 5 is done: [a full game, scored](../evidence/T003.md), misses the targets. Step 6 is T004 in [TASKS.md](../TASKS.md#attack-clips).
 
 **What the user gets:** after a game, a folder of short clips, one for each time the ball got near a goal, and a list with the times. Whoever logs the goals watches those instead of the whole game. Why this feature comes first: [ADR-013](../decisions/013-first-deliverable.md).
 

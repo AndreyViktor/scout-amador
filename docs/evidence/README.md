@@ -12,7 +12,8 @@ Don't edit an old result. Add a new file, or a dated section, when something is 
 | [2026-12-opus-drafting.md](2026-12-opus-drafting.md) | Opus 5.6 and Astra 6.3 analysing clips |
 | [2026-12-mac-speed.md](2026-12-mac-speed.md) | Time per step on the M1 Mac |
 | [2026-12-gpu-costs.md](2026-12-gpu-costs.md) | GPU prices and the cost of a game (estimates) |
-| `Txxx.md` | One for each task done with [Flexus](../flexus.md): what was checked, and the limits |
+| [T003.md](T003.md) | Attack clips on a full game: goals and shots found and missed |
+| Other `Txxx.md` | One for each task done with [Flexus](../flexus.md): what was checked, and the limits |
 
 The clips:
 
@@ -22,3 +23,4 @@ The clips:
 | tabela | 49.2 s, 1476 frames, 30 fps | 1920x1080 | Cut from a game |
 | longer_video | 54.0 s, uneven frame rate | 2424x1318 | Screen recording; converted to a constant 30 fps for the engine |
 | go010934 | 26 min, 46,838 frames, 29.97 fps | 1920x1080 | One full half of a game, from the file `GO010934.MP4` |
+| 2026-11-11-part1, 2026-11-11-part2 | 34.7 and 16.5 min, 29.97 fps | 1920x1080 | A full game, in the two files the camera made |

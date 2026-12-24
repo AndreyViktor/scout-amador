@@ -46,7 +46,7 @@ data/games/<id>/
   reference/           other people's or models' tables, kept to read only
 ```
 
-A game and a clip have the same layout. `data/` is never committed. Here it is a link to `../scout-amador-data`, so that Flexus's sessions can't change it ([ADR-017](decisions/017-flexus.md)). `SCOUT_DATA` points to another folder.
+A game and a clip have the same layout. `data/` is never committed. Here it is a link to `../scout-amador-data`, which is itself a link to a folder on an external drive, so the drive must be connected. It is outside the repo so that Flexus's sessions can't change it ([ADR-017](decisions/017-flexus.md)). `SCOUT_DATA` points to another folder.
 
 ## Tables from the pipeline
 

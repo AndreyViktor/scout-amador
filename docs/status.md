@@ -16,7 +16,8 @@
 - `scout mark-goals`, `scout attacks` and `scout review-clips`: steps 1 to 4 of [the plan](plans/attack-clips.md#steps).
 - One full half of a game, with every clip labelled by the user: [what the clips show](evidence/2026-12-attack-clips.md#what-the-clips-show).
 - `scout score-attacks`, which scores a game's clips against a list of its goals and shots: [check](evidence/T001.md).
-- Decided from that half: mark only the goal mouths, not the area in front of them.
+- A full game scored against the group's own sheets. The targets aren't met, mostly because the detector scores the ball too low near the goals: [what was missed](evidence/T003.md).
+- Decided from the first half: mark only the goal mouths, not the area in front of them.
 
 ## Done for games in several files
 
@@ -31,8 +32,8 @@
 
 ## Next step
 
-- **The user:** T002, a second game with such a list, ideally from another venue. Without it we don't know what the clips miss.
-- **Claude:** T003, which scores that game, once T002 is done. [Flexus](flexus.md) does the coding tasks; T001 was its pilot.
+- **The user:** T004, deciding from [T003's numbers](evidence/T003.md): good enough, change the rule, or start on the ball tracker.
+- **Claude:** T202 and T203, the first steps of the ball tracker, which don't depend on T004. [Flexus](flexus.md) does the coding tasks.
 - **The user, for M1:** T112, allowing a few test drafts on the Claude subscription. [The command](evidence/T111.md#for-t112) needs another `--name`.
 
 ## Pending decisions
@@ -43,8 +44,10 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 
 | Gap | Task |
 |---|---|
-| Attack clips have been tried on one half, and missed goals and shots aren't measured. The command to measure them exists, but not a list that covers a whole game | T002, T003 |
-| Footage must be on this Mac: no OneDrive yet | T105 |
+| Attack clips miss some goals and more than half of the listed shots: [numbers](evidence/T003.md) | T004, T203, T204 |
+| Attack clips have only been tried at one venue, as far as we know | None yet |
+| Footage must be on a local drive. The 2026 games were copied from OneDrive by hand | T105 |
+| The labels have no backup: the only copy is on the external drive | None yet |
 | Not in the CLI yet: `clip` | T108 |
 | `scout draft` has never run the real `claude` | T112 |
 | Nothing has run on Linux or CUDA. The lockfile covers it, untested | T118 |
