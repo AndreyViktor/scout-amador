@@ -1,0 +1,63 @@
+{
+  "version": "0.3.0",
+  "task": "T210",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "R1 and R2 are resolved: the tests now protect how the distance is measured. linking.py hasn't changed since the first review. I broke it in a scratch copy in 32 ways, one at a time, among them every break named in R1 and R2: each makes at least one test in tests/test_linking.py fail. Two breaks of mean_colour fail its test too. The evidence's script gives every figure of both its tables again. A speed test of my own, with synthetic tracklets of the size the evidence names, was as fast as it says. The full suite in the sandbox gives the counts in the evidence, and only the known files fail. Two limits don't block, and the evidence states them: the references are unreviewed drafts, and the defaults were tried on the same two clips. T214 is the real measurement.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_linking.py: the RED test, the reach that grows with the gap, uncertain teams, the exact limit, and several pieces in any row order. The runner, player-height and mean-height tests now fix where and how the distance is measured."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_linking.py: test_a_plain_refusal_joins_nothing_and_is_no_doubt, test_being_near_at_another_moment_joins_nothing, test_a_missing_colour_is_a_doubt, test_red_uncertain_black_joins_none_of_the_three. Removing any one of the refusals makes a test fail."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "tests/test_linking.py: test_a_tie_joins_nothing, test_an_exact_tie_joins_nothing_even_without_a_margin, and test_a_clear_winner_is_joined_and_leaves_no_doubt, now from both sides. They fail without the margin or without the check of either side."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "tests/test_linking.py: the tests of C2 and C3 check the pair and the reason of each doubt, and that plain refusals and a clear winner give none. A doubt for a pair where either side already has a clear partner now fails a test."
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "test_wrong_settings_are_refused has a bad linking value, and the two test_mean_colour_... tests in tests/test_teams.py cover the colour. git diff from the initial commit shows no change in pipeline/ or core/schemas.py, and no stage reads linking."
+    }
+  ],
+  "previous_findings": [
+    {
+      "finding": "R1",
+      "status": "resolved",
+      "reason": "Measuring from the first foot, to the last foot, without foot_y, with a fixed height or with only one tracklet's height now fails a test each. So does the height taken at the ends far from the gap."
+    },
+    {
+      "finding": "R2",
+      "status": "resolved",
+      "reason": "All four parts fail a test when broken: the tolerance at max_gap_s, the colour in the cost, the first and last row by frame, and the doubt when the later tracklet has a clear partner."
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_linking.py",
+      "approved": true,
+      "reason": "Developer, 232c3ba..8e3f2cb: the RED test is unchanged and cases were added. Developer, c551925..b33e77c: six new tests and one more case in each of two others, which keep their old case. track() can now move, and by default still stands with its foot at y 300. No assertion was weakened."
+    },
+    {
+      "path": "tests/test_config.py",
+      "approved": true,
+      "reason": "Developer, 232c3ba..8e3f2cb: adds one bad value, linking.tie_margin -0.1. The others are unchanged."
+    },
+    {
+      "path": "tests/test_teams.py",
+      "approved": true,
+      "reason": "Developer, 232c3ba..8e3f2cb: only adds the two tests of mean_colour. The existing ones are unchanged."
+    }
+  ]
+}

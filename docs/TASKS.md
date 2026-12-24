@@ -65,7 +65,7 @@ E0 to E2 are in [the table of experiments](roadmap.md#ball-experiments). A chang
 | T207 | TODO | T202 | E2: WASB with its published soccer weights, in the benchmark only. Check the licences of the code and the weights first | clip01 has WASB's candidates next to the detector's |
 | T208 | TODO | T206, T207 | Measure E2 on the tune clips | Evidence says what it finds in the air and far away that E1 misses |
 | T209 | DEFERRED | T208 | WASB as a source in the `detect` stage, once E2 or E4 shows it is worth it | The `ball` stage uses it like any other source |
-| T210 | IN_PROGRESS | – | The linking rule in `tracking/linking.py`, starting from the lab's two `link.py` scripts ([ADR-016](decisions/016-tracklet-linking.md)). When unsure, it doesn't join | Tests cover each reason to join, each reason not to, and a tie. [Evidências](evidence/T210.md) |
+| T210 | DONE | – | The linking rule in `tracking/linking.py`, starting from the lab's two `link.py` scripts ([ADR-016](decisions/016-tracklet-linking.md)). When unsure, it doesn't join | Tests cover each reason to join, each reason not to, and a tie. [Evidências](evidence/T210.md) |
 | T211 | TODO | T210 | The linking stage and its table. Doubtful joins go to the review queue | It runs on tabela and longer_video, and the overlay shows each player's number beside the tracklet's |
 | T212 | TODO | T211 | Possession and events follow linked players instead of tracklets | A broken track that was joined no longer looks like a pass to oneself |
 | T213 | BLOCKED | T211 | [AGUARDA_HUMANO] Say who is who on tabela and longer_video, from the overlay | A list says which tracklets are the same person |
