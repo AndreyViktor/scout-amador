@@ -74,22 +74,28 @@ def _join(parts: list[tuple[Path, int, int]], fps: float) -> list[str]:
     Pictures and sound are joined apart, each part with its exact length. Joined together, ffmpeg guesses
     the length from the gap between frames, and a part of one frame has none. The joined pictures are spaced
     evenly. A single part keeps its own times, so a gap in an uneven file doesn't move pictures off the sound.
+    It may also have no pictures at all, after the last one of an uneven file. ffmpeg accepts that from plain
+    filters, but not from a filter graph.
     """
     sound = [has_sound(path) for path, _, _ in parts]
     n, inputs, graph = len(parts), [], []
+    encode_sound = ["-c:a", "aac", "-b:a", "128k"]
     for i, (path, a, b) in enumerate(parts):
         # A millisecond early at both ends, so rounding can't lose frame a or let frame b in.
         start, end = max(0.0, a / fps - 0.001), b / fps - 0.001
         inputs += ["-ss", f"{start:.6f}", "-t", f"{end - start:.6f}", "-i", str(path)]
+        exact = f"atrim=end={(b - a) / fps:.6f}"
+        if n == 1:
+            heard = ["-map", "0:a:0", "-af", f"apad,{exact}", *encode_sound] if sound[0] else []
+            return [*inputs, "-map", "0:v:0", "-vf", _EVEN, *heard]
         source = f"[{i}:a:0]apad," if sound[i] else "anullsrc=r=48000,"
-        graph.append(f"{source}atrim=end={(b - a) / fps:.6f}[a{i}]")
+        graph.append(f"{source}{exact}[a{i}]")
     pictures = "".join(f"[{i}:v:0]" for i in range(n))
-    evenly = f"setpts=N/{fps}/TB," if n > 1 else ""
-    video = f"{pictures}concat=n={n},{evenly}{_EVEN}[v]"
+    video = f"{pictures}concat=n={n},setpts=N/{fps}/TB,{_EVEN}[v]"
     if not any(sound):
         return [*inputs, "-filter_complex", video, "-map", "[v]"]
     audio = "".join(f"[a{i}]" for i in range(n)) + f"concat=n={n}:v=0:a=1[a]"
-    streams = ["-map", "[v]", "-map", "[a]", "-c:a", "aac", "-b:a", "128k"]
+    streams = ["-map", "[v]", "-map", "[a]", *encode_sound]
     return [*inputs, "-filter_complex", ";".join([video, *graph, audio]), *streams]
 
 

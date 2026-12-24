@@ -507,20 +507,54 @@ def test_a_game_with_a_dropped_frame_gets_all_its_clips(uneven, tmp_path, libx26
     assert seconds == pytest.approx([n / 30 for n in range(60) if n != 30], abs=0.001)
 
 
-def test_a_clip_after_the_last_timestamp_does_not_stop_the_others(tmp_path, libx264):
-    from scout_amador.pipeline.attacks import write_clips
-
-    # 30 fps, then a little faster: the last frame shows at 59.5 s, but by its number it is at 60 s.
-    path = tmp_path / "fast.mp4"
+def fast_video(path: Path, sound_s: float | None) -> Path:
+    """30 fps, then a little faster: the last frame shows at 59.5 s, but by its number it is at 60 s."""
     times = "settb=1/90000,setpts='if(lt(N,900),N*3000,900*3000+(N-900)*2950)'"
     rate = ["-fps_mode", "vfr", "-enc_time_base", "1:90000", "-video_track_timescale", 90000]
     source = ["-f", "lavfi", "-i", "testsrc2=s=64x48:r=30:d=60"]
-    ffmpeg(*source, "-vf", times, *rate, "-c:v", "libx264", "-preset", "ultrafast", path)
-    ws = register(tmp_path / "data", "dot", path, "game")
-    assert (ws.info.fps, ws.info.frames) == (30, 1800)
-    assert write_clips(ws, attack_table((59.8, 60.0), (10.0, 11.0)), lambda _: None) == 2
+    tone = ["-f", "lavfi", "-i", f"sine=d={sound_s}"] if sound_s else []
+    ffmpeg(*source, *tone, "-vf", times, *rate, "-c:v", "libx264", "-preset", "ultrafast", path)
+    return path
+
+
+@pytest.mark.parametrize("files", [1, 2])
+@pytest.mark.parametrize("sound_s", [None, 59.5, 60])  # none, ending with the pictures, and after them
+def test_a_clip_after_the_last_timestamp_does_not_stop_the_others(tmp_path, libx264, sound_s, files):
+    from scout_amador.pipeline.attacks import write_clips
+    from scout_amador.video.probe import has_sound
+
+    path = fast_video(tmp_path / "fast.mp4", sound_s)
+    assert has_sound(path) == bool(sound_s)
+    videos, start = [path], 0
+    if files == 2:  # an even file of 2 s comes first
+        videos, start = [tmp_path / "even.mp4", path], 2
+        ffmpeg("-i", path, "-t", 2, "-c:v", "libx264", videos[0])
+    ws = register(tmp_path / "data", "dot", videos, "game")
+    assert (ws.info.fps, ws.info.frames) == (30, 1800 + 30 * start)
+    clips = attack_table((start + 59.8, start + 60.0), (start + 10.0, start + 11.0))
+    assert write_clips(ws, clips, lambda _: None) == 2
     assert (ws.attacks_dir / "attacks.csv").exists()
     assert sorted(count_frames(p) for p in ws.attacks_dir.glob("*.mp4")) == [0, 30]
+
+
+def test_a_clip_from_after_the_last_picture_of_a_file_into_the_next(tmp_path, libx264):
+    from scout_amador.pipeline.attacks import write_clips
+
+    fast, even = fast_video(tmp_path / "fast.mp4", 60), tmp_path / "even.mp4"
+    ffmpeg("-i", fast, "-t", 2, "-c:v", "libx264", even)
+    ws = register(tmp_path / "data", "dot", [fast, even], "game")
+    assert write_clips(ws, attack_table((59.8, 61.0)), lambda _: None) == 1
+    assert [count_frames(p) for p in ws.attacks_dir.glob("*.mp4")] == [30]
+
+
+def test_a_clip_after_the_end_of_a_cut_off_file_with_sound_is_an_error(uneven, tmp_path, libx264):
+    from scout_amador.video.encode import cut as cut_clip
+
+    with open(uneven, "r+b") as f:
+        f.truncate(uneven.stat().st_size // 2)
+    with pytest.raises(ScoutError, match=r"uneven\.mp4 has \d+ frames, but had 179"):
+        cut_clip([(uneven, 179)], tmp_path / "clips" / "clip.mp4", 5.5, 5.9)
+    assert list((tmp_path / "clips").iterdir()) == []
 
 
 def test_a_file_cut_off_after_it_was_added_leaves_no_clip(uneven, tmp_path, libx264):

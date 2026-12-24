@@ -1,0 +1,43 @@
+{
+  "version": "0.3.0",
+  "task": "T102",
+  "role": "developer",
+  "summary": "Fixes the rest of R1: a clip that starts after the last picture no longer stops scout attacks, with or without sound, in one file or in the last of several, and attacks.csv is written. A file with fewer frames than recorded is still an error that leaves no clip. The GoPro run was repeated with the same result. In the sandbox the full suite has the same 4 failures and 12 errors as before (encoder and local ports).",
+  "evidence": [
+    "docs/evidence/T102.md"
+  ],
+  "decisions": [
+    "A clip from a single file uses plain ffmpeg filters, and the filter graph is only for joining files. A joined clip always has pictures, since a later file starts with its first one",
+    "A clip after the last picture has no pictures, only the sound if there is any, as at e08098c. This stays in the evidence's limits"
+  ],
+  "deviations": [],
+  "components": [
+    {
+      "path": "src/scout_amador/video/encode.py",
+      "symbols": [
+        "_join"
+      ]
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_several_files.py",
+      "symbols": [
+        "test_a_clip_from_after_the_last_picture_of_a_file_into_the_next",
+        "test_a_clip_after_the_end_of_a_cut_off_file_with_sound_is_an_error"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_several_files.py",
+      "reason": "test_a_clip_after_the_last_timestamp_does_not_stop_the_others now runs with one file and with two, without sound, with sound that ends with the pictures and with sound that goes on after them. Its assertions are kept, and its video moved to the helper fast_video. Two tests are added"
+    }
+  ],
+  "resolutions": [
+    {
+      "finding": "R1",
+      "action": "A single part no longer goes through a filter graph, so ffmpeg finishes without a picture. The four cases with sound and the test of a cut-off file with sound fail on the previous code. The whole attacks flow was run on a 20-minute video with sound, 0.8% fast, with default margins: 2 clips and attacks.csv. The evidence is corrected"
+    }
+  ]
+}

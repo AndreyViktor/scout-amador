@@ -16,6 +16,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** lint, format, test, and the clips from the real recording.
 
-**State:** all four steps are done. [The second review](handoffs/T102/6-reviewer.json) asks for the rest of R1: in a video with sound, a clip that starts after the last picture still stops `scout attacks`. What was checked, and the limits, are in [the evidence](evidence/T102.md).
+**State:** all four steps are done, and the rest of R1 from [the second review](handoffs/T102/6-reviewer.json) is fixed: a clip that starts after the last picture no longer stops `scout attacks`, with or without sound. Next is the review. What was checked, and the limits, are in [the evidence](evidence/T102.md).
 
 **Blockers:** none.
