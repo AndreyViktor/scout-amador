@@ -1,0 +1,124 @@
+{
+  "version": "0.3.0",
+  "task": "T205",
+  "role": "developer",
+  "summary": "The tracker can use motion blobs beside the detector's candidates without comparing scores, and scout bench compares both by zone, with the cost of each cap. On clip01 motion makes the ball reachable far more often, but the tracker finds only a little more, none in the air, and reports many more wrong balls. The defaults still use the detector only.",
+  "evidence": [
+    "docs/evidence/T205.md"
+  ],
+  "decisions": [
+    "All of the plan's decisions were followed, with motion_worth at 0.05 and the sources key in results.json",
+    "Inside a frame, candidates of both sources stay sorted by score, as before. Only the cap counts per source, so ties in the search don't change for the detector alone",
+    "score_sources makes its frames table from the clip's metadata, so the evidence can call it without the detector",
+    "status.md names T207 as the next ball task, because T206 waits for the tune clips of T201"
+  ],
+  "deviations": [],
+  "components": [
+    {
+      "path": "src/scout_amador/tracking/ball.py",
+      "symbols": [
+        "filter_candidates"
+      ]
+    },
+    {
+      "path": "src/scout_amador/tracking/ball_path.py",
+      "symbols": [
+        "best_path",
+        "_search",
+        "_is_motion"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/bench.py",
+      "symbols": [
+        "motion_in_frames",
+        "as_saved",
+        "score_sources",
+        "run_benchmark"
+      ]
+    },
+    {
+      "path": "src/scout_amador/evaluation/ball.py",
+      "symbols": [
+        "reachable_by_zone",
+        "_on_ball"
+      ]
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "BallPathConfig"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/dag.py",
+      "symbols": [
+        "DEFAULT_STAGES"
+      ]
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "bench"
+      ]
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_ball_tracking.py",
+      "symbols": [
+        "test_the_minimum_score_is_for_the_detector_only",
+        "test_blobs_that_fire_on_a_spot_do_not_drop_a_detector_candidate_that_passes_there",
+        "test_only_motion_can_be_chosen"
+      ]
+    },
+    {
+      "path": "tests/test_ball_path.py",
+      "symbols": [
+        "test_blobs_carry_the_ball_across_a_hole_too_long_to_fill",
+        "test_the_score_of_a_blob_changes_nothing",
+        "test_the_detector_wins_over_a_bright_blob_in_the_same_frame",
+        "test_blobs_alone_that_are_not_worth_a_start_give_no_ball"
+      ]
+    },
+    {
+      "path": "tests/test_bench.py",
+      "symbols": [
+        "test_bench_shows_what_motion_adds_by_zone",
+        "test_the_saved_candidates_are_the_detectors_only",
+        "test_bench_shows_what_each_cap_costs",
+        "test_bench_without_motion_has_the_detector_only",
+        "test_the_clips_own_sources_reach_the_tracker",
+        "test_a_clip_too_short_for_motion_has_no_blobs"
+      ]
+    },
+    {
+      "path": "tests/test_evaluation.py",
+      "symbols": [
+        "test_reachable_by_zone"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_ball_tracking.py",
+      "reason": "Adds cases of C1. The expected version of the ball stage goes from 3 to 4, as C6 asks, and the test without candidates also tries both sources"
+    },
+    {
+      "path": "tests/test_ball_path.py",
+      "reason": "Adds the cases of C2. The plain-loops rule also knows motion_worth, and its test runs with and without motion; the case without motion has the same candidates as before"
+    },
+    {
+      "path": "tests/test_bench.py",
+      "reason": "Adds the cases of C3 and C4. _clip and _bench take optional dots to draw; without them the clip is as before. No expected value changes"
+    },
+    {
+      "path": "tests/test_config.py",
+      "reason": "Adds a negative motion_worth to the refused settings"
+    },
+    {
+      "path": "tests/test_evaluation.py",
+      "reason": "Adds the test of the reachable share by zone. No existing test changes"
+    }
+  ]
+}

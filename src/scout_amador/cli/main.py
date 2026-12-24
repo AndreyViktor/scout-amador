@@ -309,6 +309,23 @@ def bench(
                 f"    {z['zone']:<20} recall {z['recall']:.0%} of {z['frames']}, "
                 f"precision {z['precision']:.0%}, unavailable {z['unavailable']:.0%}"
             )
+        typer.echo(
+            "  by source, on the clip's settings. Reachable: found > saved > after filters > after the cap"
+        )
+        for name, by_step in r["sources"].items():
+            steps = [by_step[k] for k in ("found", "saved", "after_filters", "after_cap")]
+            t = by_step["tracker"]
+            typer.echo(
+                f"  {name}: reachable {' > '.join(f'{s["reachable"]:.1%}' for s in steps)}; "
+                f"tracker recall {t['recall']:.1%}, precision {t['precision']:.1%}, "
+                f"unavailable {t['unavailable']:.1%}"
+            )
+            for i, z in enumerate(t["zones"]):
+                typer.echo(
+                    f"    {z['zone']:<20} {' > '.join(f'{s["zones"][i]["reachable"]:.0%}' for s in steps)} "
+                    f"of {z['frames']}; recall {z['recall']:.0%}, precision {z['precision']:.0%}, "
+                    f"unavailable {z['unavailable']:.0%}"
+                )
 
 
 @app.command()

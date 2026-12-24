@@ -23,6 +23,7 @@ def test_later_overrides_win_and_keep_their_neighbours(tmp_path):
         {"teams": {"nmes": ["red"]}},
         {"detect": {"crop_top": 1.5}},
         {"ball_path": {"max_speed": 0}},
+        {"ball_path": {"motion_worth": -0.01}},
         {"linking": {"tie_margin": -0.1}},
         {"speed": {"batches": []}},
         {"speed": {"batches": [1, 0]}},

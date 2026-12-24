@@ -93,3 +93,26 @@ def test_a_tracker_that_never_reports_a_ball():
     assert (r["recall"], r["precision"], r["unavailable"]) == (0, 0, 1)
     zone = r["zones"][0]
     assert (zone["frames"], zone["recall"], zone["precision"], zone["unavailable"]) == (0, 0, 0, 0)
+
+
+def test_reachable_by_zone():
+    from scout_amador.evaluation.ball import reachable_by_zone
+
+    zones = [
+        Zone(name="far", start_s=0, end_s=0.4),
+        Zone(name="near", start_s=0.4, end_s=1),
+        Zone(name="after the end", start_s=5, end_s=9),
+    ]
+    # Frame 5 is hidden, so the candidate there doesn't count. In frame 0 the weaker one is on the ball.
+    df = found((0, 100, 100, 0.1), (0, 500, 100, 0.9), (4, 100, 100, 0.5), (5, 100, 100, 0.5))
+    r = reachable_by_zone(df, labels(hidden={5}), 20, 10, zones)
+    assert r["reachable"] == pytest.approx(2 / 9)
+    assert [(z["zone"], z["frames"], z["reachable"]) for z in r["zones"]] == [
+        ("far", 4, 0.25),
+        ("near", 5, 0.2),
+        ("after the end", 0, 0),
+    ]
+
+    nothing = reachable_by_zone(found(), labels(), 20, 10, zones)
+    assert [nothing["reachable"], *(z["reachable"] for z in nothing["zones"])] == [0, 0, 0, 0]
+    assert reachable_by_zone(df, labels(), 20, 10)["zones"] == []

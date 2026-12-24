@@ -9,7 +9,7 @@ import polars as pl
 from scout_amador.core.config import BallConfig, BallPathConfig, Polygon
 from scout_amador.core.geometry import inside
 from scout_amador.core.schemas import conform
-from scout_amador.core.types import State
+from scout_amador.core.types import Source, State
 
 from .ball_path import best_path
 
@@ -40,15 +40,21 @@ def filter_candidates(
     candidates: pl.DataFrame, frame_count: int, frame_height: int, c: BallConfig, polygon: Polygon | None,
     ball_margin: float,
 ) -> pl.DataFrame:  # fmt: skip
-    """Drop weak, off-pitch and fixed candidates, then cap the list per frame."""
-    kept = candidates.filter(
-        pl.col("source").is_in([s.value for s in c.sources]), pl.col("score") >= c.min_score
-    )
+    """Drop weak, off-pitch and fixed candidates, then cap the list per frame.
+
+    Scores of two sources can't be compared, so each source is filtered apart (ADR-007). The minimum score
+    is the detector's: a motion blob's score is only how much the brightness changed.
+    """
+    strong = (pl.col("source") == Source.MOTION.value) | (pl.col("score") >= c.min_score)
+    kept = candidates.filter(pl.col("source").is_in([s.value for s in c.sources]), strong)
     on_pitch = inside(polygon, kept.select("x", "y").to_numpy(), margin=ball_margin * frame_height)
     kept = kept.filter(pl.Series(on_pitch, dtype=pl.Boolean))
-    kept = drop_fixtures(kept, frame_count, c.static_max_share, c.static_cell_px)
+    kept = pl.concat(
+        drop_fixtures(kept.filter(source=s.value), frame_count, c.static_max_share, c.static_cell_px)
+        for s in dict.fromkeys(c.sources)
+    )
     ranked = kept.sort(["frame", "score"], descending=[False, True], maintain_order=True)
-    return ranked.group_by("frame", maintain_order=True).head(c.max_candidates).select(candidates.columns)
+    return ranked.filter(pl.int_range(pl.len()).over("frame", "source") < c.max_candidates)
 
 
 def strongest_candidate(frames: pl.DataFrame, candidates: pl.DataFrame) -> pl.DataFrame:

@@ -64,8 +64,26 @@ def test_motion_blobs_do_not_push_out_the_detectors_candidates():
     assert sorted(kept.filter(pl.col("source") == "motion")["x"].to_list()) == [10, 60]
 
 
+def test_the_minimum_score_is_for_the_detector_only():
+    df = candidates((0, 10, 500, 0.02, "motion"), (0, 200, 500, 0.02, "detector"))
+    assert run(df, sources=["detector", "motion"], min_score=0.1)["source"].to_list() == ["motion"]
+
+
+def test_blobs_that_fire_on_a_spot_do_not_drop_a_detector_candidate_that_passes_there():
+    blobs = [(f, 300, 500, 0.3, "motion") for f in range(20)]
+    ball = [(f, 300, 500, 0.5, "detector") for f in range(8, 10)]
+    kept = run(candidates(*blobs, *ball), sources=["detector", "motion"])
+    assert kept.select("frame", "source").rows() == [(8, "detector"), (9, "detector")]
+
+
+def test_only_motion_can_be_chosen():
+    df = candidates((0, 10, 500, 0.02, "motion"), (0, 200, 500, 0.9, "detector"))
+    assert run(df, sources=["motion"])["x"].to_list() == [10]
+
+
 def test_no_candidates_at_all():
     assert run(candidates()).is_empty()
+    assert run(candidates(), sources=["detector", "motion"]).is_empty()
 
 
 def test_frames_without_a_ball_say_so():
@@ -119,4 +137,4 @@ def test_a_ball_path_setting_redoes_the_ball_and_what_follows_but_not_detection(
     again = run_pipeline(DEFAULT_STAGES, game, load_config({"ball_path": {"max_gap_s": 0.2}}))
     redone = [name for name, r in again.items() if not r.cached]
     assert redone == ["ball", "possession", "events", "review", "report"]
-    assert next(s.version for s in DEFAULT_STAGES if s.name == "ball") == 3
+    assert next(s.version for s in DEFAULT_STAGES if s.name == "ball") == 4

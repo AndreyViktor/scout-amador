@@ -5,6 +5,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import polars as pl
 import pytest
 from typer.testing import CliRunner
 
@@ -42,7 +43,8 @@ class FakeDetector:
         return {"model": "fake"}
 
 
-def _clip(root: Path) -> Workspace:
+def _clip(root: Path, dots=()) -> Workspace:
+    """A clip whose frames also show the dots given, as (frame, x, y, brightness)."""
     ws = Workspace(root, "clip1")
     source = SourceFile(path="missing.mp4", frames=FRAMES, fingerprint="abc")
     ws.create(GameInfo(id="clip1", kind="clip", fps=10.0, width=WIDTH, height=HEIGHT, files=[source]))
@@ -50,6 +52,8 @@ def _clip(root: Path) -> Workspace:
     for n in range(FRAMES):
         image = np.zeros((HEIGHT, WIDTH, 3), np.uint8)
         image[:40, :40] = n * 10
+        for _, x, y, brightness in (d for d in dots if d[0] == n):
+            cv2.circle(image, (round(x), round(y)), 3, (brightness,) * 3, -1)
         cv2.imwrite(str(ws.frames_dir / f"{n}.jpg"), image)
     store = LabelStore(ws.labels_dir)
     zones = [Zone(name="far", start_s=0, end_s=0.5), Zone(name="near", start_s=0.5, end_s=9)]
@@ -94,10 +98,10 @@ def test_bench_scores_the_tracker_on_the_clips_own_settings(tmp_path: Path, monk
     assert tracker["unavailable"] == pytest.approx(1 / 10)
 
 
-def _bench(root: Path, monkeypatch, *options: str) -> tuple[dict, str]:
+def _bench(root: Path, monkeypatch, *options: str, dots=()) -> tuple[dict, str]:
     monkeypatch.setenv("SCOUT_DATA", str(root))
     monkeypatch.setattr(bench, "make_detector", lambda *a: FakeDetector())
-    ws = _clip(root)
+    ws = _clip(root, dots)
     result = CliRunner().invoke(app, ["bench", "clip1", "--model", "fake", *options])
     output = " ".join(result.output.split())
     assert result.exit_code == 0, output
@@ -147,3 +151,84 @@ def test_a_ball_path_setting_reaches_the_tracker(tmp_path: Path, monkeypatch):
     saved, _ = _bench(tmp_path, monkeypatch, "--config", str(config))
     tracker = saved["tracker"]
     assert (tracker["tp"], tracker["fp"], tracker["unavailable"]) == (0, 0, 1)
+
+
+# The blur widens a dot this small, so the default limits, in pixels at 1080p, would reject it.
+MOTION_LIMITS = "{min_area: 1, min_side: 1, max_area: 9999, max_side: 99%s}"
+STEPS = ("found", "saved", "after_filters", "after_cap")
+
+
+def _motion_bench(root: Path, monkeypatch, dots, motion: str = "", more: str = "") -> tuple[dict, str]:
+    """The benchmark with a detector that finds nothing in frames 3 to 6, where the ball is a moving dot."""
+    for n in range(3, 7):
+        monkeypatch.setitem(CANDIDATES, n, [])
+    config = root / "motion.yaml"
+    config.write_text(f"detect: {{motion: {MOTION_LIMITS % motion}}}\n{more}\n")
+    return _bench(root, monkeypatch, "--config", str(config), dots=dots)
+
+
+BALL_DOTS = [(n, *TRUTH[n], 120) for n in range(3, 7)]
+# Brighter than the ball, and away from it. It moves too, so it isn't a fixed spot.
+OTHER_DOTS = [(n, 40 + 60 * n, 250, 250) for n in range(3, 7)]
+
+
+def test_bench_shows_what_motion_adds_by_zone(tmp_path: Path, monkeypatch):
+    saved, output = _motion_bench(tmp_path, monkeypatch, BALL_DOTS)
+    alone, both = saved["sources"]["detector"], saved["sources"]["detector+motion"]
+    # far is frames 0-4 and near is 5-9, with 9 hidden. The detector has 0-2 and 8, too weak for the filters.
+    assert [[z["reachable"] for z in alone[k]["zones"]] for k in STEPS] == [[0.6, 0.25]] * 2 + [[0.6, 0]] * 2
+    assert [[z["reachable"] for z in both[k]["zones"]] for k in STEPS] == [[1, 0.75]] * 2 + [[1, 0.5]] * 2
+    for r in (alone, both):
+        assert [z["zone"] for z in r["tracker"]["zones"]] == ["far", "near"]
+    # The clip's own sources are the detector only, and the older figures are for it alone.
+    assert saved["tracker"] == alone["tracker"]
+    assert saved["reachable"] == alone["found"]["reachable"]
+    assert "detector: reachable 44.4% > 44.4% > 33.3% > 33.3%" in output
+    assert "detector+motion: reachable 88.9% > 88.9% > 77.8% > 77.8%" in output
+
+
+def test_the_saved_candidates_are_the_detectors_only(tmp_path: Path, monkeypatch):
+    _motion_bench(tmp_path, monkeypatch, BALL_DOTS)
+    file = tmp_path / "games" / "clip1" / "benchmark" / "candidates_fake.parquet"
+    assert pl.read_parquet(file)["source"].unique().to_list() == ["detector"]
+
+
+@pytest.mark.parametrize(
+    ("motion", "more", "lost_at"),
+    [(", max_per_frame: 1", "", "saved"), ("", "ball: {max_candidates: 1}", "after_cap")],
+    ids=["max_per_frame", "max_candidates"],
+)
+def test_bench_shows_what_each_cap_costs(tmp_path: Path, monkeypatch, motion, more, lost_at):
+    saved, _ = _motion_bench(tmp_path, monkeypatch, BALL_DOTS + OTHER_DOTS, motion, more)
+    both, alone = saved["sources"]["detector+motion"], saved["sources"]["detector"]
+    shares = [both[k]["reachable"] for k in STEPS]
+    assert shares == sorted(shares, reverse=True)
+    at = STEPS.index(lost_at)
+    # Until the cap, the four dots add their frames to the detector's. After it, they add nothing.
+    gain = [both[k]["reachable"] - alone[k]["reachable"] for k in STEPS]
+    assert gain == pytest.approx([4 / 9] * at + [0] * (4 - at))
+
+
+def test_bench_without_motion_has_the_detector_only(tmp_path: Path, monkeypatch):
+    saved, output = _motion_bench(tmp_path, monkeypatch, BALL_DOTS, ", enabled: false")
+    assert list(saved["sources"]) == ["detector"]
+    assert "detector+motion" not in output
+
+
+def test_the_clips_own_sources_reach_the_tracker(tmp_path: Path, monkeypatch):
+    more = "ball: {sources: [detector, motion]}\nball_path: {start_cost: 0}"
+    saved, _ = _motion_bench(tmp_path, monkeypatch, BALL_DOTS, more=more)
+    assert saved["tracker"] == saved["sources"]["detector+motion"]["tracker"]
+    assert saved["tracker"]["tp"] > saved["sources"]["detector"]["tracker"]["tp"]
+
+
+def test_a_clip_too_short_for_motion_has_no_blobs(tmp_path: Path):
+    from scout_amador.core.config import load_config
+    from scout_amador.pipeline.bench import motion_in_frames
+
+    ws = _clip(tmp_path, BALL_DOTS)
+    limits = {"min_area": 1, "min_side": 1, "max_area": 9999, "max_side": 99}
+    c = load_config({"detect": {"motion": limits}}).detect.motion
+    frames = sorted(ws.frames_dir.glob("*.jpg"), key=lambda p: int(p.stem))
+    assert motion_in_frames(frames[:4], 10.0, c).is_empty()
+    assert sorted(motion_in_frames(frames, 10.0, c)["frame"].unique()) == [3, 4, 5, 6]

@@ -95,6 +95,7 @@ class BallPathConfig(Section):
     gap_cost_per_s: float = Field(ge=0, allow_inf_nan=False)
     move_cost: float = Field(ge=0, allow_inf_nan=False)
     sighting_bonus: float = Field(ge=0, allow_inf_nan=False)
+    motion_worth: float = Field(ge=0, allow_inf_nan=False)
 
 
 class LinkingConfig(Section):

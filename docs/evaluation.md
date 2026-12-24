@@ -29,10 +29,21 @@ Report every ball result by zone, never only as an average. In a labelled clip, 
 
 `scout bench` gives two scores. The **detector's** takes the strongest candidate per frame, before any filter. The **tracker's** takes the `ball` table, made by the same code as the `ball` stage:
 
-- **Settings:** the clip's own `ball`, `ball_path` and `pitch` settings, not the best threshold. The benchmark has the detector's candidates only, from a score of 0.05 up, whatever the settings say.
+- **Settings:** the clip's own `ball`, `ball_path` and `pitch` settings, not the best threshold. The benchmark has the detector's candidates from a score of 0.05 up, whatever the settings say, and the motion blobs it finds in the extracted frames.
 - **A reported ball** is any row whose state isn't "unavailable", so a filled position (`inferred`) counts, right or wrong.
 - **Unavailable isn't an error rate.** On a frame where the ball is hidden, it is the right answer. Where the ball is visible, it lowers recall.
 - **By zone:** recall, precision and unavailable, each over the zone's own frames.
+
+It also compares **the detector alone with the detector and motion together**, whatever `ball.sources` says. Without `detect.motion.enabled` there is only the detector. For each, it gives the tracker's score and the reachable share, in total and by zone, after four steps:
+
+| Step | Candidates left |
+|---|---|
+| **Found** | All of them |
+| **Saved** | Those the `detect` stage would save. The drop is what `detect.motion.max_per_frame` costs |
+| **After filters** | Those that pass the clip's own `ball` settings, without the cap |
+| **After the cap** | Those the search gets. The drop is what `ball.max_candidates` costs |
+
+These filters use the clip's own `ball.min_score`. The older "after filters" and "after cap" figures start at 0.05, so they are higher.
 
 ## Attack clips
 
@@ -78,7 +89,7 @@ uv run scout bench clip01 --model rfdetr-small@1280
 ```
 
 1. It runs on the extracted JPEG frames, not on the video, because decoding again can shift results slightly.
-2. Results go to the clip's `benchmark/results.json`, with the weights' hash. The tracker's are under `tracker`.
+2. Results go to the clip's `benchmark/results.json`, with the weights' hash. The tracker's are under `tracker`, and the comparison of the two sources under `sources`.
 3. Copy numbers worth keeping into a new file in `evidence/`.
 
 **A model or tracker goes in only if** it beats the current one on the tune clips, by more than the spread between games, without losing a zone. On one clip, differences of a few points are noise.

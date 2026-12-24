@@ -93,7 +93,7 @@ A game and a clip have the same layout. `data/` is never committed. Here it is a
 | `from_tracklet`, `to_tracklet` | int | The first and the second |
 | `reason` | string | `tie` (another partner fits about as well), `no_colour` (one has no torso colour) or `teams` (part of a chain that would mix two teams) |
 
-**`ball`** (ball): one row per frame. `frame`, `time_s`, `x`, `y`, `size`, `score`, `source`, `state`. The state is `detected`, `inferred` or `unavailable`. An `inferred` row is a short gap that was filled: it has `x` and `y`, but no `size`, `score` or `source`. An `unavailable` row has none of them.
+**`ball`** (ball): one row per frame. `frame`, `time_s`, `x`, `y`, `size`, `score`, `source`, `state`. The state is `detected`, `inferred` or `unavailable`. An `inferred` row has `x` and `y`, but no `size` or `score`. It is a short gap that was filled, with no `source`, or a position that comes from a motion blob, with `source` `motion`. An `unavailable` row has none of them.
 
 **`possession_frames`** (possession): one row per frame. `frame`, `time_s`, `tracklet_id` (null if nobody has the ball), `ball_visible` (true only where the ball was `detected`).
 

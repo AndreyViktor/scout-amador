@@ -76,7 +76,7 @@ DEFAULT_STAGES = (
     Stage("players", 1, ("detect",), _sections("players", "pitch"), _players),
     Stage("teams", 1, ("detect", "players"), _sections("teams"), run_teams),
     Stage("linking", 1, ("detect", "players", "teams"), _sections("linking"), run_linking),
-    Stage("ball", 3, ("detect",), _sections("ball", "ball_path", "pitch"), _ball),
+    Stage("ball", 4, ("detect",), _sections("ball", "ball_path", "pitch"), _ball),
     Stage("possession", 2, ("players", "teams", "ball"), _sections("possession"), _possession),
     Stage("events", 1, ("possession",), _sections("events"), _events),
     Stage("review", 2, ("events", "players", "linking", "ball"), _sections("review"), _review),

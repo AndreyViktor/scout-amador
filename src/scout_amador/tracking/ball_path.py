@@ -1,8 +1,10 @@
 """One path for the ball over a whole recording, chosen from all its candidates (ADR-007b).
 
-Each sighting on the path earns its score plus a bonus. Linking two sightings costs more the longer the gap
-and the farther the jump. Where no link is allowed, or none is worth it, the path can stop and start again
-later for a fixed price. So a few weak candidates that lead nowhere are left out, and long gaps stay open.
+Each sighting on the path earns its score plus a bonus. A motion blob earns a small fixed worth instead,
+because its score can't be compared with the detector's (ADR-007). Linking two sightings costs more
+the longer the gap and the farther the jump. Where no link is allowed, or none is worth it, the path can stop
+and start again later for a fixed price. So a few weak candidates that lead nowhere are left out, and long
+gaps stay open.
 
 The `ball` stage runs it through track_ball, in ball.py.
 """
@@ -14,7 +16,7 @@ import polars as pl
 
 from scout_amador.core.config import BallPathConfig
 from scout_amador.core.schemas import conform
-from scout_amador.core.types import State
+from scout_amador.core.types import Source, State
 
 #: Times are floats, so a gap of exactly max_gap_s may come out a hair longer.
 _TIME_TOLERANCE_S = 1e-6
@@ -25,6 +27,8 @@ def best_path(
 ) -> pl.DataFrame:
     """The ball table: one row per frame, "detected", "inferred" in short gaps, or "unavailable".
 
+    A position from a motion blob is "inferred" too, with source "motion" and no score: something moved
+    there, and that it is the ball is a guess.
     Expects frames in time order, and candidates that went through filter_candidates.
     """
     rows = frames.with_row_index("row")
@@ -33,13 +37,13 @@ def best_path(
     times = frames["time_s"].to_numpy()
     path, linked = _search(found, times, c.max_speed * frame_height, c)
 
-    seen = found[path]
+    seen = found[path].with_columns(score=pl.when(~_is_motion()).then("score"))
     filled, x, y = _fill(seen, linked, times)
     out = rows.join(seen.drop("frame", "time_s"), on="row", how="left", maintain_order="left")
     out = out.with_columns(
         x=pl.when(filled).then(x).otherwise("x"),
         y=pl.when(filled).then(y).otherwise("y"),
-        state=pl.when(filled)
+        state=pl.when(filled | _is_motion())
         .then(pl.lit(State.INFERRED.value))
         .when(pl.col("x").is_null())
         .then(pl.lit(State.UNAVAILABLE.value))
@@ -48,13 +52,18 @@ def best_path(
     return conform("ball", out.drop("row"))
 
 
+def _is_motion() -> pl.Expr:
+    return pl.col("source").eq_missing(pl.lit(Source.MOTION.value))
+
+
 def _search(
     found: pl.DataFrame, times: np.ndarray, px_per_s: float, c: BallPathConfig
 ) -> tuple[np.ndarray, np.ndarray]:
     """The candidates on the best path, in time order, and whether each is linked to the one before it."""
     xy = found.select("x", "y").to_numpy().astype(float)
     t = found["time_s"].to_numpy()
-    worth = found["score"].to_numpy().astype(float) + c.sighting_bonus
+    sighting = found["score"].to_numpy().astype(float) + c.sighting_bonus
+    worth = np.where(found.select(_is_motion()).to_series().to_numpy(), c.motion_worth, sighting)
     # The usual time between two looks. Only what a gap lasts beyond it costs anything.
     step = float(np.median(np.diff(times))) if len(times) > 1 else 0.0
 

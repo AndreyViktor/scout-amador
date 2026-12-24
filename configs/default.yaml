@@ -63,12 +63,14 @@ teams:
   keeper_zone_share: 0.8
 
 ball:
-  # Candidate sources the tracker may use. Motion joins after experiment E1.
+  # Candidate sources the tracker may use: detector, motion. T206 decides whether motion joins by default.
   sources: [detector]
+  # For the detector only: a motion blob's score says how much the brightness changed, not how likely a ball is.
   min_score: 0.10
   # Spots that fire in more than this share of all frames are fixtures (lights, signs), not the ball.
   static_max_share: 0.25
   static_cell_px: 8
+  # Most candidates per frame from each source, strongest first.
   max_candidates: 20
 
 # The offline path search (ADR-007b), which the `ball` stage runs after the filters above.
@@ -80,6 +82,9 @@ ball_path:
   max_speed: 1.16
   # A sighting is worth its score plus the bonus. The costs below are on the same scale.
   sighting_bonus: 0.1
+  # A motion blob is worth this, whatever its score. It has to stay well below the weakest sighting, or
+  # blobs win over the detector. Not tuned yet: T206 sets it on the tune clips.
+  motion_worth: 0.05
   # Price of starting the path, and of starting it again. A stretch worth less than this is not reported.
   # Set for every frame: `scout attacks` divides it by the number of frames from one look to the next.
   start_cost: 0.5

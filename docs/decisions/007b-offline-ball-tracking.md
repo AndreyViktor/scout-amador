@@ -16,7 +16,9 @@ The ball tracker searches for the best path through all candidates, forward and 
 
 **Fewer looks per second.** A sighting earns its score once per look, but starting a path has one price, set for every frame. `scout attacks` looks at only some frames, so it divides that price by the number of frames from one look to the next. Without this, short visits to a goal were dropped.
 
-Measuring the search with motion and the roof crop is experiment E1 in [roadmap.md](../roadmap.md).
+**Motion.** The search can use motion blobs too. Each is worth the fixed `ball_path.motion_worth`, well below any sighting of the detector, so blobs mostly carry the ball between sightings ([ADR-007](007-ball-candidates.md)). On clip01 this [finds a little more and is wrong much more often](../evidence/T205.md), so the default is still the detector only.
+
+Measuring it on the tune clips, with and without the roof crop, is what is left of experiment E1 in [roadmap.md](../roadmap.md).
 
 ## Consequences
 

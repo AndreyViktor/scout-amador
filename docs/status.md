@@ -36,6 +36,7 @@
 - `scout bench` scores the tracker too, with the share of frames where it says "unavailable". Today's baseline has [a score on clip01](evidence/T202.md).
 - The offline path search exists as a function, `best_path`. On clip01 it beats the baseline, except in the air: [check](evidence/T203.md).
 - The `ball` stage uses it, and so do `scout bench` and `scout attacks`. Short gaps are filled and marked `inferred`, and a filled position gives nobody possession. **The attack clips didn't get better:** the game of 2026-11-11 has as many goals and shots with a clip as before, and at a few looks per second the search chooses almost the same balls as the baseline: [check](evidence/T204.md).
+- The tracker can use motion blobs beside the detector's candidates, and `scout bench` compares the two by zone. **On clip01 motion helps the tracker little:** the ball is among the candidates far more often, but the search finds only a few more, none in the air, and reports many more wrong balls. The default is still the detector only: [check](evidence/T205.md).
 - The rule that links broken tracks exists as a function, `link_tracklets`: [a rough check](evidence/T210.md).
 - The `linking` stage uses it in every `scout run`, and saves which player each tracklet belongs to. The joins it wasn't sure about are the `id_switch` items of the review queue. The overlay shows the player's number beside the tracklet's, such as `#29 P10`: [check](evidence/T211.md). Possession and events still go by tracklet.
 
@@ -53,7 +54,7 @@
 
 ## Next step
 
-- **Claude:** T205, motion as a second source of ball candidates, the next step of [improving the ball tracker](decisions/019-ball-tracker-next.md). The path search can only choose among the candidates it gets, so better clips have to come from better candidates. For linking, T212 comes next: possession and events by player. [Flexus](flexus.md) does the coding tasks.
+- **Claude:** T207, WASB with its published weights in the benchmark, the next step of [improving the ball tracker](decisions/019-ball-tracker-next.md) that needs no labels. T206, which decides on motion, waits for the tune clips (T201). For linking, T212 comes next: possession and events by player. [Flexus](flexus.md) does the coding tasks.
 - **The user, for M1:** T118, renting an L4 for [the speed test](evidence/T117.md#for-t118). And T112, allowing a few test drafts on the Claude subscription. [The command](evidence/T111.md#for-t112) needs another `--name`.
 - **The user, for M2:** T213, saying who is who on tabela and longer_video. `uv run scout run tabela --overlay`, and the same for `longer_video`, writes `overlay.mp4` in the game's folder. The list goes by the tracklet's number, the one after `#`, and is good only for that run.
 
@@ -65,7 +66,7 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 
 | Gap | Task |
 |---|---|
-| Attack clips miss some goals and more than half of the listed shots: [numbers](evidence/T003.md). The path search [didn't change that](evidence/T204.md) | T205, T206, then training: T303 |
+| Attack clips miss some goals and more than half of the listed shots: [numbers](evidence/T003.md). The path search [didn't change that](evidence/T204.md) | T206, then training: T303 |
 | Attack clips have only been tried on full games at one venue. The game of 2026-09-09 is at another one, by its picture | None yet |
 | Footage must be on a local drive. The 2026 games were copied from OneDrive by hand | T105 |
 | The labels have no backup: the only copy is on the external drive | None yet |
@@ -73,7 +74,7 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 | `scout draft` has never run the real `claude` | T112 |
 | Nothing has run on Linux or CUDA. The lockfile covers it, untested | T118 |
 | At a few looks per second the path search fills no gaps, and mostly picks the strongest candidate: [why](evidence/T204.md#what-the-divided-price-does) | None yet |
-| Motion candidates are saved but not used | T205 |
+| Motion candidates are saved but not used by default. With them the search [doesn't pick the ball in the air](evidence/T205.md), though it is often there | T206, T207 |
 | Possession and events don't use the linked players yet, so a player with a broken track can seem to pass to themselves | T212 |
 | How often linking is right isn't known: it was only compared with unreviewed drafts | T213, T214 |
 | No training notebook yet | T301, T305 |

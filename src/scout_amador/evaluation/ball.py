@@ -43,11 +43,30 @@ def _count(
     return hits, len(balls) - hits
 
 
+def _on_ball(candidates: pl.DataFrame, labels: pl.DataFrame, hit_px: float) -> dict[int, bool]:
+    """For each frame with a visible ball: whether any candidate is on it."""
+    found = _by_frame(candidates)
+    return {
+        f: any(math.dist(b[:2], p) <= hit_px for b in found.get(f, [])) for f, p in _visible(labels).items()
+    }
+
+
 def reachable(candidates: pl.DataFrame, labels: pl.DataFrame, hit_px: float) -> float:
     """Share of visible balls with any candidate on them: the most a perfect tracker could find."""
-    truth, found = _visible(labels), _by_frame(candidates)
-    hits = sum(any(math.dist(b[:2], p) <= hit_px for b in found.get(f, [])) for f, p in truth.items())
-    return hits / max(len(truth), 1)
+    on_ball = _on_ball(candidates, labels, hit_px)
+    return sum(on_ball.values()) / max(len(on_ball), 1)
+
+
+def reachable_by_zone(
+    candidates: pl.DataFrame, labels: pl.DataFrame, hit_px: float, fps: float, zones: Sequence[ZoneLike] = ()
+) -> dict:
+    """The reachable share, overall and per zone."""
+    on_ball = _on_ball(candidates, labels, hit_px)
+    by_zone = []
+    for z in zones:
+        hits = [hit for f, hit in on_ball.items() if z.start_s <= f / fps < z.end_s]
+        by_zone.append({"zone": z.name, "frames": len(hits), "reachable": sum(hits) / max(len(hits), 1)})
+    return {"reachable": sum(on_ball.values()) / max(len(on_ball), 1), "zones": by_zone}
 
 
 def score_top(
