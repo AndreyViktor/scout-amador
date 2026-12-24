@@ -118,4 +118,4 @@ E3 to E6 are in [the table of experiments](roadmap.md#ball-experiments).
 
 | ID | State | Depends on | Delivery | Done when |
 |---|---|---|---|---|
-| T901 | TODO | – | A command that removes old run folders, but never the ones in `latest.json` or `latest-attacks.json` | It lists what it would remove, and removes it only when told to |
+| T901 | IN_PROGRESS | – | A command that removes old run folders, but never the ones in `latest.json` or `latest-attacks.json` | It lists what it would remove, and removes it only when told to |

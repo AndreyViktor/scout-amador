@@ -1,0 +1,155 @@
+{
+  "version": "0.3.0",
+  "task": "T901",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "`scout clean <game>` lists the old run folders it would remove and removes nothing. A folder is old when it is finished (it has a manifest.json) and no record of current runs names it.",
+      "verification": "tests/test_clean.py, suggested RED: CliRunner on a workspace with old and current runs. The output names exactly the old folders, and every file under runs/ is still there. It fails today because the command doesn't exist (exit code 2)."
+    },
+    {
+      "id": "C2",
+      "criterion": "With `--remove`, and only then, it removes exactly the folders it lists. Everything else in the game's folder stays.",
+      "verification": "tests/test_clean.py: the same workspace with --remove. The files left in the game's folder are the ones from before minus the old folders, compared as whole sets. A second call finds nothing to remove, and says so."
+    },
+    {
+      "id": "C3",
+      "criterion": "A folder named in `latest.json` or `latest-attacks.json` is never listed or removed, with either file alone or both. If a record can't be read, or there is none, the command stops with a ScoutError and removes nothing.",
+      "verification": "tests/test_clean.py: after --remove, running the pipeline again with the settings of each record finds every stage cached. Cases with only latest-attacks.json, with no record, and with a broken latest.json: the last two give a ScoutError in result.exception and leave every file."
+    },
+    {
+      "id": "C4",
+      "criterion": "An unfinished folder (without manifest.json) is never removed. The output names it as kept, and says why.",
+      "verification": "tests/test_clean.py: a stage that fails halfway leaves a folder without a manifest. With --remove it is still there with its files, and the output names it as unfinished."
+    }
+  ],
+  "steps": [
+    "Create pipeline/clean.py with `old_runs(ws)`, which returns the old runs and the unfinished folders, both sorted by path. For an old run: its folder, when it was made, how long it took, and its size. All of that is in its manifest (`started_at`, `seconds`, and the sizes in `outputs`), so no folder has to be measured.",
+    "Protected folders: every record in runs/, read with the existing latest_runs(ws, record). A record is any runs/*.json whose name doesn't start with a dot. With no record at all, let latest_runs(ws) raise its own 'has no complete run yet' error. A record that isn't a JSON object of texts is a ScoutError that names the file.",
+    "Candidates: the folders at runs/<stage>/<key>, exactly two levels down, that are real folders and not links. Anything else is ignored: files such as .DS_Store, and the stage folders themselves. Without a manifest it is unfinished; with one and not protected it is old.",
+    "Read all the records and manifests before removing anything, so an error never comes halfway through. Then remove with shutil.rmtree, only the runs that old_runs returned.",
+    "Add the `clean` command to cli/main.py, next to `inspect`: `scout clean <game> [--remove]`. One line per old folder with <stage>/<key>, date in local time, the seconds it took and its size, then a total. Without --remove, the last line says that nothing was removed and that --remove does it. Then one line per unfinished folder that was kept.",
+    "Smoke run on the real clip01, listing only: `.venv/bin/scout clean clip01`. It has 30 run folders, all finished, and 8 in latest.json, so 22 are expected. Then copy its game.json and runs/ to a folder in $TMPDIR, point SCOUT_DATA at it, and run it with --remove there: 8 folders stay, and `.venv/bin/scout inspect clip01` still lists the tables.",
+    "Write docs/evidence/T901.md with both runs and the limits, link it in the T901 row as [Evidências](evidence/T901.md), and update the docs in `files`."
+  ],
+  "files": [
+    {
+      "path": "tests/test_clean.py",
+      "symbols": [],
+      "reason": "RED of C1, then C2 to C4",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/pipeline/clean.py",
+      "symbols": [
+        "old_runs"
+      ],
+      "reason": "Finds the old run folders and removes them",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "inspect"
+      ],
+      "reason": "The clean command goes next to this one"
+    },
+    {
+      "path": "README.md",
+      "symbols": [],
+      "reason": "The command in the commands table"
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "How caching works: going back to earlier settings is free only until the old folder is cleaned. Also the pipeline/ row of the modules table"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "Outside the pipeline: what the command removes, what it keeps, and when not to use it (see risks)"
+    },
+    {
+      "path": "docs/evidence/T901.md",
+      "symbols": [],
+      "reason": "The two smoke runs and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "What is done, and the row 'Old run folders are never cleaned up' leaves the known gaps"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T901 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/pipeline/runner.py: MANIFEST, latest_runs and _save_latest define what a finished folder and a record are. Reuse them",
+    "src/scout_amador/cli/main.py: commands import their pipeline module inside the function, open the game with _open, and print with typer.echo",
+    "tests/test_runner.py: `stages` is a small DAG that needs no video. The `workspace` and `config` fixtures are in tests/conftest.py",
+    "tests/test_attack_score.py: CliRunner with SCOUT_DATA set through monkeypatch"
+  ],
+  "constraints": [
+    "Never run --remove on data/. The sandbox blocks writes there, and nothing brings those files back. Removal is only tried in tmp_path and in a copy in $TMPDIR",
+    "pipeline/ may import storage and core, and never cli/ (tests/test_architecture.py)",
+    "No new setting, so nothing in configs/default.yaml and no cache key changes",
+    "Import the new module inside the test functions, as AGENTS.md asks",
+    "Measured sizes and times go in docs/evidence/ only"
+  ],
+  "dependencies": [],
+  "decisions": [
+    "Listing is the default and `--remove` removes. No question in the terminal: the flag is the telling, and it also works without a terminal",
+    "One game per call, like the other commands",
+    "Every record in runs/ protects its folders, not only the two in the task. run_pipeline takes any record name, and go010934 already has a third one, prefetch.json. A fixed list of two would let a later pipeline's results be removed",
+    "Without any record the command stops instead of calling everything old: nothing says which results are current",
+    "Unfinished folders are kept. An interrupted detect resumes from its finished chunks, which can be hours of work, and a stage that is running has no manifest yet",
+    "The list shows how long each folder took, because that is what removing it costs if those settings are used again",
+    "DP-01 (retention) isn't touched: the command removes tables the engine can make again, only when the user says so, and sets no retention rule",
+    "No ADR: ADR-003 already says that old folders pile up until someone deletes them"
+  ],
+  "test_strategy": [
+    "Main example, with the DAG of tests/test_runner.py (a; b and c read a; d reads b and c). Run 1: default settings, record latest. Run 2: teams.min_votes changed, record latest. Run 3: teams as in run 2 and a `ball` setting changed, record latest-attacks. Old: exactly the b and d of run 1. The shared a, the c of runs 1 and 2, and everything from run 3 stay",
+    "Suggested RED: `scout clean game1` on that example through CliRunner, checking exit code 0, the two old folders in the output, no current folder in it, and no file changed",
+    "Compare whole sets of files before and after, not only the folders of interest. Put a runs/.DS_Store, a .DS_Store inside a stage folder and a file outside runs/ in the example",
+    "CliRunner calls app and not main, so a ScoutError shows up in result.exception, not in the output",
+    "Make the unfinished folder with a stage that writes a table and then raises, as test_a_failed_stage_is_not_taken_as_done does"
+  ],
+  "edge_cases": [
+    "Only latest.json, or only latest-attacks.json: five of the six games in data/ have no latest.json",
+    "No runs/ folder at all, or one without records: ScoutError, nothing removed",
+    "A record that is cut off, isn't JSON, isn't UTF-8 or isn't an object of texts: ScoutError with the file's name, nothing removed",
+    "A record that names a folder that is no longer there: the other folders are judged as usual",
+    "macOS leaves ._latest.json next to a file on some external drives. It isn't a record and must not stop the command",
+    "An old folder whose manifest can't be read: ScoutError with its path, before anything is removed",
+    "A link in place of a run folder is ignored: never followed, never removed",
+    "Nothing old: says so, with exit code 0, with and without --remove"
+  ],
+  "invariants": [
+    "After --remove, `scout run` and `scout attacks` with the settings of the last run still find every stage up to date",
+    "What --remove removes is what the list shows, for the same state of the disk",
+    "Nothing outside runs/<stage>/<key>/ is ever removed: labels, clips, frames, settings, records and stage folders stay",
+    "run_pipeline and latest_runs behave as before"
+  ],
+  "out_of_scope": [
+    "Cleaning all games in one call, or by age or size",
+    "Removing unfinished folders, empty stage folders, attack clips, frames, exports or footage (T106)",
+    "Cleaning automatically after a run",
+    "A lock between commands that work on the same game"
+  ],
+  "risks": [
+    "The records are written only when a whole run ends. While `scout run` or `scout attacks` works on a game, or after it failed at a later stage, its finished detect folder isn't in any record yet and counts as old. The docs must say: don't clean a game while it is being analysed, and finish a failed run first. The date and time in the list help to notice it",
+    "Removing an old detect folder means detecting again to go back to those settings, and that needs the footage, which may be gone by then. The docs must say so",
+    "If a removal is interrupted, the folder that was being removed can lose its manifest and then be kept as unfinished. The runner never takes it as done, so no result is wrong",
+    "In the sandbox 4 tests fail and 12 can't start before this task, in test_attacks.py, test_labels.py and test_clip_review.py. They need a local port or the video encoder. Leave them alone",
+    "The prompt cites docs/ENGINEERING-STANDARDS.md of the project, which doesn't exist here. CLAUDE.md and AGENTS.md hold the local rules"
+  ]
+}
