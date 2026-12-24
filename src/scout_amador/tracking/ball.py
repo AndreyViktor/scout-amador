@@ -1,8 +1,8 @@
 """From many ball candidates per frame to one ball position, or none.
 
 track_ball is what the `ball` stage runs and `scout bench` scores. Today it is the baseline: the
-strongest candidate wins, frame by frame. Milestone M2 replaces strongest_candidate with a search over
-the whole game (ADR-007b); filter_candidates stays.
+strongest candidate wins, frame by frame. The search over the whole game (ADR-007b) is best_path, in
+ball_path.py. T204 puts it here in place of strongest_candidate; filter_candidates stays.
 """
 
 import polars as pl

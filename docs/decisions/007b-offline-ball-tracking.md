@@ -12,7 +12,7 @@ We analyse recordings, so nothing has to happen in real time. The ball disappear
 ## Decision
 The ball tracker searches for the best path through all candidates, forward and backward. It must be able to answer "unknown". The search is vectorised with NumPy, and Numba comes in only if a full game proves too slow.
 
-**Not built yet.** The engine has the prototype's baseline, the strongest candidate in each frame. The search is experiment E1 in [roadmap.md](../roadmap.md).
+**Partly built.** The search exists as a function, `best_path` in `tracking/ball_path.py` ([check](../evidence/T203.md)). The `ball` stage still runs the prototype's baseline, the strongest candidate in each frame, until T204. Measuring the search with motion and the roof crop is experiment E1 in [roadmap.md](../roadmap.md).
 
 ## Consequences
 

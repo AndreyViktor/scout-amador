@@ -71,6 +71,22 @@ ball:
   static_cell_px: 8
   max_candidates: 20
 
+# The offline path search (ADR-007b). No stage reads it yet, so changing it redoes nothing. The `ball` stage
+# will, from T204 on. The values are the lab's, in seconds and frame heights.
+ball_path:
+  # Two sightings at most this far apart may be linked, and the gap is filled. Longer gaps stay open.
+  max_gap_s: 0.5
+  # Fastest the ball may move between two linked sightings, in frame heights per second.
+  max_speed: 1.16
+  # A sighting is worth its score plus the bonus. The costs below are on the same scale.
+  sighting_bonus: 0.1
+  # Price of starting the path, and of starting it again. A stretch worth less than this is not reported.
+  start_cost: 0.5
+  # Price of a gap, per second beyond the usual time between two looks.
+  gap_cost_per_s: 0.9
+  # Price of a link at max_speed. Slower links cost less, in proportion.
+  move_cost: 0.3
+
 possession:
   # Largest ball-to-feet distance that counts, in player heights.
   max_distance: 0.6

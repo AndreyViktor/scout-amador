@@ -88,6 +88,15 @@ class BallConfig(Section):
     max_candidates: int = Field(ge=1)
 
 
+class BallPathConfig(Section):
+    max_gap_s: float = Field(ge=0, allow_inf_nan=False)
+    max_speed: float = Field(gt=0, allow_inf_nan=False)
+    start_cost: float = Field(ge=0, allow_inf_nan=False)
+    gap_cost_per_s: float = Field(ge=0, allow_inf_nan=False)
+    move_cost: float = Field(ge=0, allow_inf_nan=False)
+    sighting_bonus: float = Field(ge=0, allow_inf_nan=False)
+
+
 class PossessionConfig(Section):
     max_distance: float = Field(gt=0)
     in_box_distance: float = Field(ge=0)
@@ -144,6 +153,7 @@ class EngineConfig(Section):
     players: PlayersConfig
     teams: TeamsConfig
     ball: BallConfig
+    ball_path: BallPathConfig
     possession: PossessionConfig
     events: EventsConfig
     review: ReviewConfig

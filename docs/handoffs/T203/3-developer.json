@@ -1,0 +1,63 @@
+{
+  "version": "0.3.0",
+  "task": "T203",
+  "role": "developer",
+  "summary": "best_path turns the frames and filtered candidates of a whole recording into a ball table by following one path. It fills short gaps as inferred, leaves long ones unavailable, and can start again after them. Its settings are in the new section ball_path. No stage uses it yet. On clip01's saved Small candidates the total recall is in the lab's range, though the far sideline alone is below the lab's figure.",
+  "evidence": [
+    "docs/evidence/T203.md"
+  ],
+  "decisions": [
+    "The rule and the settings are the plan's, with no tuning. The evidence shows other settings, and that several fall out of the lab's range",
+    "A link must be better than a new start to win, as in the lab's code. On a tie the path starts again",
+    "Sightings with the same time_s are never linked, so a repeated time can't divide by zero",
+    "ADR-007b is marked partly built: the function exists, and the stage still runs the baseline"
+  ],
+  "deviations": [],
+  "components": [
+    {
+      "path": "src/scout_amador/tracking/ball_path.py",
+      "symbols": [
+        "best_path",
+        "_search",
+        "_fill"
+      ]
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "BallPathConfig",
+        "EngineConfig"
+      ]
+    },
+    {
+      "path": "configs/default.yaml",
+      "symbols": [
+        "ball_path"
+      ]
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_ball_path.py",
+      "symbols": [
+        "test_a_short_gap_is_filled_in_a_straight_line",
+        "test_a_gap_is_filled_by_time_and_not_by_frame_count",
+        "test_a_long_gap_stays_open_and_the_path_goes_on_after_it",
+        "test_two_sightings_too_far_apart_are_not_joined",
+        "test_without_a_path_the_ball_is_unavailable",
+        "test_no_frames_and_a_single_frame",
+        "test_the_search_gives_the_same_path_as_plain_loops"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_ball_path.py",
+      "reason": "New cases for C2 and C3, with their helpers. The RED test and its assertions are unchanged"
+    },
+    {
+      "path": "tests/test_config.py",
+      "reason": "One more bad value, ball_path.max_speed 0, in the list of test_wrong_settings_are_refused. The others are unchanged"
+    }
+  ]
+}

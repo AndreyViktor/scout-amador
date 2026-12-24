@@ -64,7 +64,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | `video/` | Probe, frame reader, H.264 writer, constant-rate conversion, clip cutter | |
 | `detection/` | The detector interface, RF-DETR, model specs, roof crop | Trained weights (M3) |
 | `motion/` | Ball candidates from frame differences | |
-| `tracking/` | Player tracklets, ball candidate filters, ball baseline | Offline ball search and `linking.py` (M2) |
+| `tracking/` | Player tracklets, ball candidate filters, ball baseline, offline ball search (no stage uses it yet) | `linking.py` (M2) |
 | `teams/` | Torso histogram, colour vote | |
 | `events/` | Possession, candidate events, attacks | |
 | `review/` | Review queue, corrections log, label tool, goal marking, clip review | |
@@ -84,7 +84,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | Tables | Parquet, polars, DuckDB if wanted | [ADR-004](decisions/004-parquet-tables.md) |
 | Detection | RF-DETR Small | [ADR-006](decisions/006-rf-detr.md) |
 | Ball candidates | Detector and motion | [ADR-007](decisions/007-ball-candidates.md) |
-| Ball tracking | Baseline now, offline search next | [ADR-007b](decisions/007b-offline-ball-tracking.md) |
+| Ball tracking | Baseline in the `ball` stage; the offline search is built and comes next (T204) | [ADR-007b](decisions/007b-offline-ball-tracking.md) |
 | Player tracking | ByteTrack from `trackers` | [ADR-008](decisions/008-bytetrack.md) |
 | Footage | Local files now, OneDrive through rclone next | [ADR-009](decisions/009-storage.md) |
 | Compute | Mac, Colab, serverless L4 | [ADR-010](decisions/010-compute.md) |
@@ -102,7 +102,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | [005](decisions/005-provenance.md) | Every record says how sure we are | Accepted |
 | [006](decisions/006-rf-detr.md) | RF-DETR for players and first for the ball | Accepted |
 | [007](decisions/007-ball-candidates.md) | A list of ball candidates | Accepted |
-| [007b](decisions/007b-offline-ball-tracking.md) | Offline ball tracking | Accepted, not built |
+| [007b](decisions/007b-offline-ball-tracking.md) | Offline ball tracking | Accepted, partly built |
 | [008](decisions/008-bytetrack.md) | ByteTrack for players | Accepted |
 | [009](decisions/009-storage.md) | Storage interface, OneDrive | Accepted, not built |
 | [010](decisions/010-compute.md) | Mac, Colab, serverless L4 | Accepted |

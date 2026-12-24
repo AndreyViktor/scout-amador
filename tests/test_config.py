@@ -22,6 +22,7 @@ def test_later_overrides_win_and_keep_their_neighbours(tmp_path):
         {"teams": {"names": ["purple"]}},
         {"teams": {"nmes": ["red"]}},
         {"detect": {"crop_top": 1.5}},
+        {"ball_path": {"max_speed": 0}},
         {"teams": {"keeper_zones": [{"team": "green", "polygon": [[0, 0], [1, 0], [1, 1]]}]}},
     ],
 )
