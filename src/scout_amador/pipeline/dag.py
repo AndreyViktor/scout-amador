@@ -6,7 +6,7 @@ from scout_amador.events.attacks import attack_clips, goal_visits
 from scout_amador.events.possession import possession_by_frame, possession_segments
 from scout_amador.events.rules import candidate_events
 from scout_amador.review.flags import review_queue
-from scout_amador.tracking.ball import filter_candidates, strongest_candidate
+from scout_amador.tracking.ball import track_ball
 from scout_amador.tracking.players import track_players
 
 from .detect import run_detect
@@ -34,10 +34,8 @@ def _players(ctx: Context) -> None:
 def _ball(ctx: Context) -> None:
     c, info = ctx.config, ctx.workspace.info
     frames, candidates = ctx.read("detect", "frames"), ctx.read("detect", "ball_candidates")
-    kept = filter_candidates(
-        candidates, len(frames), info.height, c.ball, c.pitch.polygon, c.pitch.ball_margin
-    )
-    ctx.write("ball", strongest_candidate(frames, kept))
+    ball = track_ball(frames, candidates, info.height, c.ball, c.pitch.polygon, c.pitch.ball_margin)
+    ctx.write("ball", ball)
 
 
 def _possession(ctx: Context) -> None:

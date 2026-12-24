@@ -1,7 +1,8 @@
 """From many ball candidates per frame to one ball position, or none.
 
-This is the baseline: the strongest candidate wins, frame by frame. Milestone M2 replaces
-strongest_candidate with a search over the whole game (ADR-007b); filter_candidates stays.
+track_ball is what the `ball` stage runs and `scout bench` scores. Today it is the baseline: the
+strongest candidate wins, frame by frame. Milestone M2 replaces strongest_candidate with a search over
+the whole game (ADR-007b); filter_candidates stays.
 """
 
 import polars as pl
@@ -60,3 +61,12 @@ def strongest_candidate(frames: pl.DataFrame, candidates: pl.DataFrame) -> pl.Da
     state = pl.when(pl.col("x").is_null()).then(pl.lit(State.UNAVAILABLE.value))
     out = frames.join(best, on="frame", how="left", maintain_order="left")
     return conform("ball", out.with_columns(state=state.otherwise(pl.lit(State.DETECTED.value))))
+
+
+def track_ball(
+    frames: pl.DataFrame, candidates: pl.DataFrame, frame_height: int, c: BallConfig, polygon: Polygon | None,
+    ball_margin: float,
+) -> pl.DataFrame:  # fmt: skip
+    """The ball table from every candidate of the frames: the filters, then the tracker."""
+    kept = filter_candidates(candidates, len(frames), frame_height, c, polygon, ball_margin)
+    return strongest_candidate(frames, kept)

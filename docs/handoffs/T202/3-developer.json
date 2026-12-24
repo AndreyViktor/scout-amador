@@ -1,0 +1,78 @@
+{
+  "version": "0.3.0",
+  "task": "T202",
+  "role": "developer",
+  "summary": "scout bench also scores the ball table of the tracker: recall, precision and unavailable, overall and by zone, printed and saved under `tracker`. The ball stage and the benchmark share track_ball. The baseline has a score on clip01 by zone, taken from the candidates saved on the Mac's GPU, because the run on the sandbox's CPU failed the parity check.",
+  "evidence": [
+    "docs/evidence/T202.md"
+  ],
+  "decisions": [
+    "C4: the real run on the CPU is more than one frame off the lab, so it doesn't count. The plan's fallback was used: the saved Small candidates through track_ball and score_tracker. The evidence shows both",
+    "score_top and score_tracker count right and wrong with one helper, _count, by zone too",
+    "A zone's `frames`, and the overall one, is the number of visible frames, as in score_top. The unavailable share is over all frames of the ball table in the zone",
+    "The stage's version stays: track_ball reproduces the six saved ball tables of the current version exactly"
+  ],
+  "deviations": [],
+  "components": [
+    {
+      "path": "src/scout_amador/evaluation/ball.py",
+      "symbols": [
+        "score_tracker",
+        "_count",
+        "score_top"
+      ]
+    },
+    {
+      "path": "src/scout_amador/tracking/ball.py",
+      "symbols": [
+        "track_ball"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/dag.py",
+      "symbols": [
+        "_ball"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/bench.py",
+      "symbols": [
+        "run_benchmark"
+      ]
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "bench"
+      ]
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_bench.py",
+      "symbols": [
+        "test_bench_saves_and_prints_the_tracker_by_zone",
+        "test_a_lower_minimum_score_reaches_the_tracker",
+        "test_a_fixed_spot_fools_the_strongest_candidate_but_not_the_tracker",
+        "test_bench_without_any_candidate"
+      ]
+    },
+    {
+      "path": "tests/test_evaluation.py",
+      "symbols": [
+        "test_a_tracker_is_scored_overall_and_by_zone",
+        "test_a_tracker_that_never_reports_a_ball"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_bench.py",
+      "reason": "New cases for C2 and C3. The clip of the RED test gets two zones, so the zones can be checked; the RED test and its assertions are unchanged"
+    },
+    {
+      "path": "tests/test_evaluation.py",
+      "reason": "Two new cases for C1, with one helper. The existing tests are unchanged"
+    }
+  ]
+}

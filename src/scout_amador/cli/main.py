@@ -247,7 +247,7 @@ def bench(
     model: Annotated[list[str], typer.Option(help="Such as rfdetr-small@1280. Repeatable.")],
     config: ConfigFile = None,
 ) -> None:
-    """Score ball detectors on a labelled clip."""
+    """Score ball detectors, and the tracker on their candidates, on a labelled clip."""
     from scout_amador.pipeline.bench import run_benchmark
 
     ws, settings = _open(game, config)
@@ -263,6 +263,16 @@ def bench(
         )
         for z in r["zones"]:
             typer.echo(f"    {z['zone']:<20} {z['recall']:.0%} of {z['frames']}")
+        t = r["tracker"]
+        typer.echo(
+            f"  tracker: recall {t['recall']:.1%}, precision {t['precision']:.1%} "
+            f"({t['tp']} right, {t['fp']} wrong), unavailable {t['unavailable']:.1%}"
+        )
+        for z in t["zones"]:
+            typer.echo(
+                f"    {z['zone']:<20} recall {z['recall']:.0%} of {z['frames']}, "
+                f"precision {z['precision']:.0%}, unavailable {z['unavailable']:.0%}"
+            )
 
 
 @app.command()

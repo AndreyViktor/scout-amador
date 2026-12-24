@@ -50,3 +50,46 @@ def test_zones_are_scored_apart():
 def test_nothing_found():
     r = score_top(found(), labels(), 20, 10)
     assert r["best"]["recall"] == r["best"]["precision"] == r["reachable"] == 0
+
+
+def tracked(*rows):
+    names = ("frame", "x", "y", "state")
+    return table("ball", [dict(zip(names, r, strict=True)) for r in rows])
+
+
+def test_a_tracker_is_scored_overall_and_by_zone():
+    from scout_amador.evaluation.ball import score_tracker
+
+    zones = [Zone(name="far", start_s=0, end_s=0.4), Zone(name="near", start_s=0.4, end_s=9)]
+    ball = tracked(
+        (0, 120, 100, "detected"),  # a hit: the distance itself is included
+        (1, 121, 100, "detected"),  # wrong: too far
+        (2, 100, 100, "detected"),  # wrong: the ball is hidden
+        (3, None, None, "unavailable"),  # visible, and not found
+        (4, None, None, "unavailable"),  # hidden, and rightly not reported
+        (5, 100, 100, "inferred"),  # a hit: a filled position is a reported ball
+        (6, 100, 100, "detected"),
+        (7, 100, 100, "detected"),
+    )
+    r = score_tracker(ball, labels(8, hidden={2, 4}), 20, 10, zones)
+    assert (r["frames"], r["tp"], r["fp"]) == (6, 4, 2)
+    assert r["recall"] == r["precision"] == pytest.approx(4 / 6)
+    assert r["unavailable"] == pytest.approx(2 / 8)
+
+    far, near = r["zones"]
+    assert (far["zone"], far["frames"], far["tp"], far["fp"]) == ("far", 3, 1, 2)
+    assert far["recall"] == far["precision"] == pytest.approx(1 / 3)
+    assert far["unavailable"] == pytest.approx(1 / 4)
+    assert (near["zone"], near["frames"], near["tp"], near["fp"]) == ("near", 3, 3, 0)
+    assert (near["recall"], near["precision"], near["unavailable"]) == (1, 1, 0.25)
+
+
+def test_a_tracker_that_never_reports_a_ball():
+    from scout_amador.evaluation.ball import score_tracker
+
+    ball = tracked(*[(f, None, None, "unavailable") for f in range(10)])
+    empty = [Zone(name="after the end", start_s=5, end_s=9)]
+    r = score_tracker(ball, labels(), 20, 10, empty)
+    assert (r["recall"], r["precision"], r["unavailable"]) == (0, 0, 1)
+    zone = r["zones"][0]
+    assert (zone["frames"], zone["recall"], zone["precision"], zone["unavailable"]) == (0, 0, 0, 0)

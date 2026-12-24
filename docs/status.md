@@ -30,10 +30,14 @@
 - `scout export` writes a clip's reviewed ball labels as COCO, for box detectors: [check](evidence/T115.md). Every ball gets [the same box](decisions/018-ball-box.md).
 - `scout export --format wasb` writes the same labels for WASB: [check](evidence/T116.md). WASB's own reader opens the folder. Nothing has been trained on it yet.
 
+## Done for the ball tracker (M2)
+
+- `scout bench` scores the tracker too, with the share of frames where it says "unavailable". Today's baseline has [a score on clip01](evidence/T202.md).
+
 ## Next step
 
 - **The user:** T004, deciding from [T003's numbers](evidence/T003.md): good enough, change the rule, or start on the ball tracker.
-- **Claude:** T202 and T203, the first steps of the ball tracker, which don't depend on T004. [Flexus](flexus.md) does the coding tasks.
+- **Claude:** T203, the path search, the next step of the ball tracker. It doesn't depend on T004. [Flexus](flexus.md) does the coding tasks.
 - **The user, for M1:** T112, allowing a few test drafts on the Claude subscription. [The command](evidence/T111.md#for-t112) needs another `--name`.
 
 ## Pending decisions

@@ -15,6 +15,8 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, lint, format, test. No session writes in `data/`.
 
-**State:** the RED is written in `tests/test_bench.py` and fails with `KeyError: 'tracker'`. Next is `score_tracker` and `track_ball`.
+**State:** steps 1 to 5 are done, and [the evidence](evidence/T202.md) is written. Next is the review.
 
-**Blockers:** none. The detector runs in the sandbox, on the CPU.
+**For the review:** the run on the sandbox's CPU fails the parity check, so it doesn't count. As the plan foresaw, the baseline's score comes from the candidates saved on the Mac's GPU.
+
+**Blockers:** none.

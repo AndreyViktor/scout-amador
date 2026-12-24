@@ -25,8 +25,14 @@ Report every ball result by zone, never only as an average. In a labelled clip, 
 | **Best threshold** | The score threshold with the highest F1. It is chosen on the same clip, so it flatters the model slightly |
 | **Reachable** | Share of visible balls with any candidate on them: the most a perfect tracker could find |
 | **After filters, after cap** | Reachable once the ball stage's filters, and then its cap, have run. The drop is what they cost |
+| **Unavailable** | Share of all frames, whatever their label, where the tracker reports no ball |
 
-Recall and precision above are for the strongest candidate per frame. A tracker is scored the same way on its `ball` table, plus the share of frames where it says "unavailable".
+`scout bench` gives two scores. The **detector's** takes the strongest candidate per frame, before any filter. The **tracker's** takes the `ball` table, made by the same code as the `ball` stage:
+
+- **Settings:** the clip's own `ball` and `pitch` settings, not the best threshold. The benchmark has the detector's candidates only, from a score of 0.05 up, whatever the settings say.
+- **A reported ball** is any row whose state isn't "unavailable", so a filled position (`inferred`) counts, right or wrong.
+- **Unavailable isn't an error rate.** On a frame where the ball is hidden, it is the right answer. Where the ball is visible, it lowers recall.
+- **By zone:** recall, precision and unavailable, each over the zone's own frames.
 
 ## Attack clips
 
@@ -52,12 +58,12 @@ uv run scout bench clip01 --model rfdetr-small@1280
 ```
 
 1. It runs on the extracted JPEG frames, not on the video, because decoding again can shift results slightly.
-2. Results go to the clip's `benchmark/results.json`, with the weights' hash.
+2. Results go to the clip's `benchmark/results.json`, with the weights' hash. The tracker's are under `tracker`.
 3. Copy numbers worth keeping into a new file in `evidence/`.
 
 **A model or tracker goes in only if** it beats the current one on the tune clips, by more than the spread between games, without losing a zone. On one clip, differences of a few points are noise.
 
-**Parity check.** After changing `rfdetr`, `torch` or the detection code, `rfdetr-small@1280` on clip01 must match the lab result within one frame: [figures](evidence/2026-12-detector-benchmark.md).
+**Parity check.** After changing `rfdetr`, `torch` or the detection code, `rfdetr-small@1280` on clip01 must match the lab result within one frame: [figures](evidence/2026-12-detector-benchmark.md). Run it on the Mac's GPU: [on the CPU it doesn't match](evidence/T202.md#the-run-on-the-cpu).
 
 ## Players, events and review
 

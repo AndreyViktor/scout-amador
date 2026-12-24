@@ -10,7 +10,7 @@ from typer.testing import CliRunner
 
 from scout_amador.cli.main import app
 from scout_amador.detection.base import Detections
-from scout_amador.labels.store import LabelMeta, LabelStore
+from scout_amador.labels.store import LabelMeta, LabelStore, Zone
 from scout_amador.pipeline import bench
 from scout_amador.storage.workspace import GameInfo, SourceFile, Workspace
 
@@ -52,7 +52,10 @@ def _clip(root: Path) -> Workspace:
         image[:40, :40] = n * 10
         cv2.imwrite(str(ws.frames_dir / f"{n}.jpg"), image)
     store = LabelStore(ws.labels_dir)
-    store.save_meta(LabelMeta(frames=FRAMES, fps=10.0, width=WIDTH, height=HEIGHT, hit_px=HIT_PX))
+    zones = [Zone(name="far", start_s=0, end_s=0.5), Zone(name="near", start_s=0.5, end_s=9)]
+    store.save_meta(
+        LabelMeta(frames=FRAMES, fps=10.0, width=WIDTH, height=HEIGHT, hit_px=HIT_PX, zones=zones)
+    )
     rows = []
     for n in range(FRAMES):
         hidden = n == 9
@@ -89,3 +92,49 @@ def test_bench_scores_the_tracker_on_the_clips_own_settings(tmp_path: Path, monk
     assert tracker["recall"] == pytest.approx(7 / 9)
     assert tracker["precision"] == pytest.approx(7 / 9)
     assert tracker["unavailable"] == pytest.approx(1 / 10)
+
+
+def _bench(root: Path, monkeypatch, *options: str) -> tuple[dict, str]:
+    monkeypatch.setenv("SCOUT_DATA", str(root))
+    monkeypatch.setattr(bench, "make_detector", lambda *a: FakeDetector())
+    ws = _clip(root)
+    result = CliRunner().invoke(app, ["bench", "clip1", "--model", "fake", *options])
+    output = " ".join(result.output.split())
+    assert result.exit_code == 0, output
+    return json.loads((ws.benchmark_dir / "results.json").read_text())["fake"], output
+
+
+def test_bench_saves_and_prints_the_tracker_by_zone(tmp_path: Path, monkeypatch):
+    saved, output = _bench(tmp_path, monkeypatch)
+    far, near = saved["tracker"]["zones"]
+    # far is frames 0-4, all hits. near is 5-9: two hits, a miss, unavailable, and a ball on a hidden frame.
+    assert (far["frames"], far["tp"], far["fp"], far["unavailable"]) == (5, 5, 0, 0)
+    assert (near["frames"], near["tp"], near["fp"]) == (4, 2, 2)
+    assert (near["recall"], near["precision"], near["unavailable"]) == (0.5, 0.5, 0.2)
+    assert "tracker: recall 77.8%, precision 77.8% (7 right, 2 wrong), unavailable 10.0%" in output
+    assert "far recall 100% of 5, precision 100%, unavailable 0%" in output
+    assert "near recall 50% of 4, precision 50%, unavailable 20%" in output
+
+
+def test_a_lower_minimum_score_reaches_the_tracker(tmp_path: Path, monkeypatch):
+    config = tmp_path / "low.yaml"
+    config.write_text("ball: {min_score: 0.05}\n")
+    saved, _ = _bench(tmp_path, monkeypatch, "--config", str(config))
+    tracker = saved["tracker"]
+    assert (tracker["tp"], tracker["fp"], tracker["unavailable"]) == (8, 2, 0)
+
+
+def test_a_fixed_spot_fools_the_strongest_candidate_but_not_the_tracker(tmp_path: Path, monkeypatch):
+    for n, found in list(CANDIDATES.items()):
+        monkeypatch.setitem(CANDIDATES, n, [*found, (620.0, 300.0, 0.9)])
+    saved, _ = _bench(tmp_path, monkeypatch)
+    assert (saved["best"]["tp"], saved["best"]["fp"]) == (0, FRAMES)
+    assert (saved["tracker"]["tp"], saved["tracker"]["fp"]) == (7, 2)
+
+
+def test_bench_without_any_candidate(tmp_path: Path, monkeypatch):
+    for n in list(CANDIDATES):
+        monkeypatch.setitem(CANDIDATES, n, [])
+    saved, _ = _bench(tmp_path, monkeypatch)
+    tracker = saved["tracker"]
+    assert (tracker["recall"], tracker["precision"], tracker["unavailable"]) == (0, 0, 1)

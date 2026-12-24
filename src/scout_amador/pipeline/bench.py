@@ -1,4 +1,4 @@
-"""Benchmark a detector on a labelled clip. The gate for any model change (ADR-012)."""
+"""Benchmark a detector, and the tracker on its candidates, on a labelled clip (ADR-012)."""
 
 import json
 import time
@@ -14,10 +14,10 @@ from scout_amador.core.schemas import conform, table
 from scout_amador.core.types import Source
 from scout_amador.detection.base import Detector
 from scout_amador.detection.registry import make_detector
-from scout_amador.evaluation.ball import reachable, score_top
+from scout_amador.evaluation.ball import reachable, score_top, score_tracker
 from scout_amador.labels.store import LabelStore
 from scout_amador.storage.workspace import Workspace
-from scout_amador.tracking.ball import filter_candidates
+from scout_amador.tracking.ball import filter_candidates, track_ball
 
 #: Candidates below this score are ignored, as in the lab benchmark.
 MIN_SCORE = 0.05
@@ -69,7 +69,13 @@ def run_benchmark(
         kept = filter_candidates(candidates, meta.frames, meta.height, c, pitch.polygon, pitch.ball_margin)
         return reachable(kept, labels, meta.hit_px)
 
+    numbers = [int(p.stem) for p in frames]
+    seen = table("frames", [{"frame": n, "time_s": n / meta.fps} for n in numbers])
+    # With the clip's own ball settings, as the `ball` stage does. MIN_SCORE is only for the figures above.
+    tracked = track_ball(seen, candidates, meta.height, config.ball, pitch.polygon, pitch.ball_margin)
+
     result |= {
+        "tracker": score_tracker(tracked, labels, meta.hit_px, meta.fps, meta.zones),
         "hit_px": meta.hit_px,
         "candidates_per_frame": len(rows) / meta.frames,
         "reachable_after_filters": reach(uncapped),
