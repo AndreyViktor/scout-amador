@@ -1,0 +1,57 @@
+{
+  "version": "0.3.0",
+  "task": "T202",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved. I recomputed clip01's table from the saved GPU candidates and got every figure in the evidence. I also replayed those candidates through the real `scout bench` command on a temporary copy, with a stand-in detector: it prints the same tracker score, overall and by zone. My own run of the real model on the CPU gives the evidence's CPU figures, so the failed parity check and the use of the plan's fallback are real. I broke the code in 9 ways in a scratch copy: 7 made a test fail, and the 2 that drop the pitch settings didn't (note R1). The RED fails for the missing `tracker`. The full suite here gives the counts in the evidence, and the same files fail for the sandbox. Still open for the user, as the evidence says: their own results.json gets a `tracker` only when they run the command on the Mac.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_evaluation.py::test_a_tracker_is_scored_overall_and_by_zone and test_a_tracker_that_never_reports_a_ball. I worked the figures out again by hand. They fail if `inferred` isn't counted as reported, if the 20 px edge is left out, if a ball on a hidden frame is ignored, if unavailable is divided by the visible frames, or if a zone includes its end."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_bench.py: the RED test, test_bench_saves_and_prints_the_tracker_by_zone and test_a_lower_minimum_score_reaches_the_tracker cover the command, its lines, results.json and the `ball` settings. No test covers the `pitch` settings (R1), so I ran the command on the synthetic clip with a polygon and two margins: the tracker dropped exactly the balls outside each limit."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "dag._ball and run_benchmark both call tracking/ball.py::track_ball. test_a_fixed_spot_fools_the_strongest_candidate_but_not_the_tracker fails without the filters. I compared track_ball with the six saved ball tables of version 2: all equal. score_top from the initial commit and from this one give the same result for Small and Medium, equal to the saved results.json. The code that writes the candidates file is unchanged."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "docs/evidence/T202.md has the table by zone, and I reproduced it. The plan's own check, parity in the same run, can't pass without the Mac's GPU. The fallback in the plan's risks was used and is stated. It meets the backlog's criterion: the candidates are this engine's, and their detector score is the lab's."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "note",
+      "category": "missing_coverage",
+      "origin": "planning",
+      "criterion": "C2",
+      "file": "tests/test_bench.py",
+      "problem": "No test checks that the clip's `pitch` settings reach the tracker in the benchmark. With the polygon replaced by None, or the margin by 0, in run_benchmark's call to track_ball, all the tests of the benchmark, the scoring and the tracker still pass. The real data doesn't show it either: none of the six saved runs has a polygon. The code is right today, which I checked by running it. The risk is a later change to that call, such as T204's, giving a score that the `ball` stage wouldn't.",
+      "correction": "When T204 changes this call, add a case to tests/test_bench.py with a polygon that leaves some of the balls out, and check right, wrong and unavailable.",
+      "cause": {
+        "description": "The criterion names the `ball` and `pitch` settings, but its verification in the plan only asks for ball.min_score",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_bench.py",
+      "approved": true,
+      "reason": "Developer, 196999e..9362009: the synthetic clip gets two zones, and four tests and a helper are added. The RED test and its assertions are unchanged, and zones don't affect the overall figures it checks."
+    },
+    {
+      "path": "tests/test_evaluation.py",
+      "approved": true,
+      "reason": "Developer, 196999e..9362009: only adds one helper and the two C1 tests. The earlier tests and their assertions are unchanged."
+    }
+  ]
+}
