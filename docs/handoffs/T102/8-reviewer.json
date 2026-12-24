@@ -1,0 +1,69 @@
+{
+  "version": "0.3.0",
+  "task": "T102",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "R1 is fixed: a clip after the last picture no longer stops scout attacks. Checked here: the whole attacks flow on a 20-minute video with sound, 0.8% fast, as one file and as the last of two: all clips and attacks.csv, and a second run cuts nothing. Old and new cut() on ten made-up one-file videos agree within two frames; the new one refuses only a range past the recorded end, which the attacks stage can't give. The C6 script in a new folder gave the same result. I broke a copy in 12 ways: 10 failed the task's tests, one (sound dropped in a one-file clip) fails tests/test_attacks.py, and one breaks nothing: the padding of a one-file clip's sound, which the old code didn't have. In the sandbox the suite has the 4 failures and 12 errors known from before. R3 is a note: the evidence understates a limit that none of the user's recordings reach.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_several_files.py::test_a_clip_across_the_join_has_the_frames_of_the_game, test_a_cut_of_short_files_has_exactly_the_frames_asked_for, test_a_time_between_frames_starts_on_the_next_one and test_every_frame_can_start_and_end_a_cut_at_camera_rates. A broken offset between files or broken rounding fails them."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_several_files.py::test_the_sound_of_a_cut_follows_the_game_across_the_join, test_a_part_of_one_frame_keeps_its_length, test_sound_that_ends_before_the_pictures_does_not_move_the_next_file, test_a_file_without_sound_is_silent_and_moves_nothing and test_a_cut_of_files_without_sound_has_no_sound. A wrong part length or no padding in a joined clip fails them."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "tests/test_several_files.py::test_label_frames_are_numbered_over_the_whole_clip compares names and bytes with the whole video, and fails when the numbering restarts in each file."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "tests/test_several_files.py::test_a_cut_from_a_file_shorter_than_recorded_leaves_no_clip, test_a_file_cut_off_after_it_was_added_leaves_no_clip, test_a_clip_after_the_end_of_a_cut_off_file_with_sound_is_an_error and test_label_frames_from_a_file_shorter_than_recorded_are_an_error. The first three fail without the length check or when the temporary file stays."
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "tests/test_attacks.py and tests/test_footage.py are unchanged and pass in the Runner's gate. For uneven files: tests/test_several_files.py::test_a_game_with_a_dropped_frame_gets_all_its_clips and test_a_clip_after_the_last_timestamp_does_not_stop_the_others, which fails when a one-file clip goes through the filter graph again. The old and new cut() were also compared in this review."
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "docs/evidence/T102.md, run again in this review on the current commit in a new folder: nine clips, every frame matches its source frame, sound within 1 ms, and a second run cuts nothing. It used libx264, as the evidence says."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R3",
+      "severity": "note",
+      "category": "incorrect_documentation",
+      "origin": "documentation",
+      "criterion": "C2",
+      "file": "docs/evidence/T102.md",
+      "problem": "The limits say that in a clip across a join of uneven files the pictures can be 'slightly off the sound'. It can be seconds. With a first file of 20 minutes, 0.8% fast, a clip from 6 s before the join to 2 s after it has 2 s of pictures and 8 s of sound: the second file's pictures show from the start, 6 s before their sound. With a few dropped frames the shift is only those frames. It doesn't block: such games were refused before this task, a one-file clip there already misses its moment by as much, and ffprobe gives the same nominal and average rate for all 20 GoPro files in data/incoming.",
+      "correction": "Optional: say in the limits that the shift can reach seconds in a long file with a rate that is off.",
+      "cause": {
+        "description": "The joined pictures are numbered from 0 at the nominal rate, so frames missing from the first part pull the next file's pictures forward, while the sound keeps its exact length",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "previous_findings": [
+    {
+      "finding": "R1",
+      "status": "resolved",
+      "reason": "A one-file clip no longer goes through a filter graph. The case of the last review now gives all clips and attacks.csv, in one file and in the last of two, and the tests with sound fail when the graph comes back."
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_several_files.py",
+      "approved": true,
+      "reason": "The four ranges compared. b712104..c4b800c replaces the test of the refusal, which this task removes, with the RED of C1. c4b800c..3b1c0f4 and a7b5a16..1ee8afa only add tests, helpers and imports, besides the docstring. 1ca5e48..066fca2 runs the last-timestamp test with one and two files, with and without sound, keeping its assertions, and adds two tests. Nothing was weakened."
+    }
+  ]
+}
