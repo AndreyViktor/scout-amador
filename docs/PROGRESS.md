@@ -15,6 +15,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, task-evidence, progress, lint, format, test. No session writes in `data/`.
 
-**State:** planned. Next is the failing tests.
+**State:** RED written for C1 (a short gap is `inferred`), in `tests/test_ball_tracking.py`. It fails with `unavailable` where `inferred` is expected. The other criteria have no test yet. Next is the developer's implementation.
 
 **Blockers:** none. A trial for the plan suggests that the attack clips stay about as good as they were, and don't get better.

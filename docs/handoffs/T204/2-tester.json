@@ -1,0 +1,50 @@
+{
+  "version": "0.3.0",
+  "task": "T204",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_a_short_gap_between_two_sightings_is_filled_and_marked_inferred",
+    "cause": "AssertionError: assert ['detected', ...', 'detected'] == ['detected', ...', 'detected']"
+  },
+  "tests": [
+    {
+      "path": "tests/test_ball_tracking.py",
+      "symbols": [
+        "MissesTwoFrames",
+        "test_a_short_gap_between_two_sightings_is_filled_and_marked_inferred"
+      ],
+      "criteria": [
+        "C1"
+      ]
+    }
+  ],
+  "fixtures": [
+    {
+      "path": "tests/conftest.py",
+      "symbols": [
+        "video"
+      ]
+    },
+    {
+      "path": "tests/test_ball_tracking.py",
+      "symbols": [
+        "MissesTwoFrames"
+      ]
+    }
+  ],
+  "limitations": [
+    "Covers only the short-gap half of C1 on the synthetic dot of conftest's video. It doesn't show that a long gap stays unavailable, which is true today and needs a regression test.",
+    "The bench half of C1 (a ball_path setting given with --config changes the tracker's score in tests/test_bench.py) has no test yet.",
+    "C2, C3, C4, C5 and C6 have no test yet. C5 and C6 are evidence, not tests, as the plan says.",
+    "The test runs detect and ball through run_pipeline with load_config() defaults. It doesn't check the cache, the stage version or the rows' score and size, which the developer's tests should pin.",
+    "The RED runs the pipeline, not track_ball, so it doesn't depend on the signature the developer changes. It fails on the state of the rows, as the plan expects.",
+    "The existing test tests/test_bench.py::test_a_lower_minimum_score_reaches_the_tracker is not changed here. The plan says the search breaks it, so the developer declares that change with its reason."
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_ball_tracking.py",
+      "reason": "adds the imports and the RED test for C1, with the fake detector MissesTwoFrames; the existing tests of the file are untouched"
+    }
+  ]
+}

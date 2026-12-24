@@ -1,7 +1,15 @@
+import numpy as np
 import polars as pl
+import pytest
 
 from scout_amador.core.config import load_config
 from scout_amador.core.schemas import table
+from scout_amador.detection.base import Detections
+from scout_amador.pipeline import detect
+from scout_amador.pipeline.dag import DEFAULT_STAGES
+from scout_amador.pipeline.register import register
+from scout_amador.pipeline.runner import latest_runs, run_pipeline
+from scout_amador.pipeline.stage import read_table
 from scout_amador.tracking.ball import filter_candidates, strongest_candidate
 
 
@@ -52,3 +60,28 @@ def test_frames_without_a_ball_say_so():
     ball = strongest_candidate(frames, df)
     assert ball["x"].to_list() == [None, 30, None]
     assert ball["state"].to_list() == ["unavailable", "detected", "unavailable"]
+
+
+class MissesTwoFrames:
+    """Sees the dot of conftest's video on every frame but 4 and 5. Frame n has brightness 10 * n."""
+
+    def __call__(self, rgb):
+        n = round(rgb[10, 10].mean() / 10)
+        if n in (4, 5):
+            return Detections(np.zeros((0, 4)), np.zeros(0), np.zeros(0, bool), np.zeros(0, bool))
+        x = 60 + 8 * n
+        return Detections(
+            np.array([[x - 3.0, 117, x + 3.0, 123]]), np.ones(1), np.zeros(1, bool), np.ones(1, bool)
+        )
+
+    def describe(self):
+        return {"model": "dot-misses"}
+
+
+def test_a_short_gap_between_two_sightings_is_filled_and_marked_inferred(video, tmp_path, monkeypatch):
+    monkeypatch.setattr(detect, "make_detector", lambda *a: MissesTwoFrames())
+    game = register(tmp_path / "data", "dot", video, "clip")
+    run_pipeline([s for s in DEFAULT_STAGES if s.name in ("detect", "ball")], game, load_config())
+    ball = read_table(latest_runs(game)["ball"], "ball")
+    assert ball["state"].to_list()[3:7] == ["detected", "inferred", "inferred", "detected"]
+    assert ball["x"].to_list()[4:6] == pytest.approx([92.0, 100.0])
