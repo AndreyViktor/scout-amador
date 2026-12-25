@@ -1,0 +1,93 @@
+{
+  "version": "0.4.0",
+  "task": "T214",
+  "role": "developer",
+  "summary": "scout score-players scores the last run's tracklets and joins against labels/players.json, also when the list was made on another saved run, by matching boxes. Both clips are scored for the list's run and a new one. Changes of person and right joins of the lists' own runs match T213's table.",
+  "evidence": [
+    "docs/evidence/T214.md"
+  ],
+  "decisions": [
+    "Scoring rules, settings and refusals are the plan's",
+    "When a tracklet has no named stretch long enough, the longest named one stays in its place among the long nameless ones, so the edges of its joins can still be not judged",
+    "If the last run is itself one that the list fits, it is used as the list's run. Otherwise any that fits, since all that fit must have the same listed rows",
+    "A refused list is described by its position and the problem, never by its content, because that can hold names",
+    "The wrong joins are printed with the end and start times too",
+    "The section 'Players, events and review' of evaluation.md is now 'Identity, events and review', because linking has its own section. No link pointed to the old heading"
+  ],
+  "deviations": [
+    {
+      "reason": "The test gate failed on real data, not on this task's code: clip01 got the draft opus56-t112 on 2026-12-25, and the test wanted exactly the three drafts copied from the lab",
+      "paths": [
+        "tests/test_footage.py"
+      ]
+    }
+  ],
+  "components": [
+    {
+      "path": "src/scout_amador/evaluation/players.py",
+      "symbols": [
+        "read_who",
+        "fits",
+        "score_players"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/player_score.py",
+      "symbols": [
+        "score_run"
+      ]
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "score_players"
+      ]
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "ScoringConfig"
+      ]
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_player_score.py",
+      "symbols": [
+        "test_another_run_is_scored_by_its_boxes",
+        "test_other_tracklet_numbers_and_row_order_change_no_count",
+        "test_a_run_that_lost_a_person_shows_it",
+        "test_a_box_too_far_from_the_listed_one_gets_no_name",
+        "test_two_boxes_over_one_listed_box_share_no_name",
+        "test_a_box_of_someone_not_on_the_list_takes_no_neighbours_name",
+        "test_frames_that_only_one_run_has_get_no_name",
+        "test_what_counts_as_a_change_of_person",
+        "test_short_holes_do_not_split_a_person",
+        "test_a_tracklet_with_only_short_stretches_counts_for_the_longest",
+        "test_a_join_with_nobody_known_at_its_edge_is_not_judged",
+        "test_a_run_with_nobody_named_has_no_figures_per_person",
+        "test_the_list_ignores_capitals_spaces_and_other_keys",
+        "test_a_bad_list_is_refused_without_showing_names",
+        "test_a_list_fits_a_run_by_its_frames",
+        "test_the_command_scores_the_last_run_against_the_lists_own",
+        "test_the_command_lists_changes_and_wrong_joins",
+        "test_the_command_shows_a_dash_for_no_figure",
+        "test_two_saved_runs_that_fit_are_fine_only_if_they_agree",
+        "test_a_list_without_its_run_is_refused",
+        "test_a_game_without_a_list_is_refused",
+        "test_a_last_run_from_before_linking_is_refused",
+        "test_the_scoring_settings_are_checked"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_player_score.py",
+      "reason": "Adds the cases for C2 to C5, with their imports and fixtures. The tester's test and its example are unchanged"
+    },
+    {
+      "path": "tests/test_footage.py",
+      "reason": "test_the_label_tool_opens_the_migrated_labels still requires the three migrated drafts, but allows newer ones, such as T112's opus56-t112, now in data/"
+    }
+  ]
+}

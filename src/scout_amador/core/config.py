@@ -141,6 +141,8 @@ class AttacksConfig(Section):
 
 class ScoringConfig(Section):
     near_s: float = Field(ge=0)
+    same_box_iou: float = Field(gt=0, le=1)
+    min_stretch_s: float = Field(ge=0, allow_inf_nan=False)
 
 
 class DraftConfig(Section):

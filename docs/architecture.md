@@ -78,10 +78,10 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | `events/` | Possession, candidate events, attacks | |
 | `review/` | Review queue, corrections log and its format, label tool, goal marking, clip review | |
 | `labels/` | Label store, draft importer, drafting with Claude, export to COCO and to WASB | |
-| `evaluation/` | Ball scoring by zone, attack clips against a list, possession by team and by player | Linking and event metrics |
+| `evaluation/` | Ball scoring by zone, attack clips against a list, possession by team and by player, tracking and linking against a list of who is who | Event metrics |
 | `render/` | Drawing on frames | |
 | `storage/` | Game workspaces | Storage interface and OneDrive adapter (M1) |
-| `pipeline/` | Stages, runner, applying corrections, benchmark, speed test, adding games, cutting clips for labelling, overlay, attack clips and their score, possession score, drafting clips, exporting labels, cleaning old runs | |
+| `pipeline/` | Stages, runner, applying corrections, benchmark, speed test, adding games, cutting clips for labelling, overlay, attack clips and their score, possession score, player score, drafting clips, exporting labels, cleaning old runs | |
 | `cli/` | The `scout` command | |
 
 ## Stack

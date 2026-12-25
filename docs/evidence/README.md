@@ -25,6 +25,7 @@ Don't edit an old result. Add a new file, or a dated section, when something is 
 | [T403.md](T403.md) | The order of the review queue on tabela and longer_video |
 | [T404.md](T404.md) | Corrections to events and teams: what checks them, and the limits. No measurement |
 | [T213.md](T213.md) | Who each tracklet is on tabela and longer_video, by the user, and a first look at tracklets that change person |
+| [T214.md](T214.md) | Tracking and linking on tabela and longer_video against the user's list: tracklets per person, changes of person, wrong joins |
 | Other `Txxx.md` | One for each task done with [Flexus](../flexus.md): what was checked, and the limits |
 
 The clips:

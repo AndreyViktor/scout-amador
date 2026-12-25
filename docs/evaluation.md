@@ -82,6 +82,25 @@ The targets are in [the plan](plans/attack-clips.md#how-we-judge-it).
 - **Edges count.** Nobody marks the start and end of a possession to the frame, and there is no tolerance. Possessions are often about a second long, so small differences lower the score even when the engine is right.
 - **It covers the whole clip,** not each zone.
 
+## Tracking and linking
+
+`scout score-players` compares the tracklets and players of a clip's last run with [the user's list of who is who](data-model.md#labels). The user plays in these games and is the judge. The list was made on one saved run. In each frame, a box of the last run takes the name of the box it overlaps in that run, if they share at least `scoring.same_box_iou` of their joint area. Each box gives its name to one other at most.
+
+| Term | Definition |
+|---|---|
+| **List's named boxes found** | Share of the boxes with a name in the list's run that the last run has too. When it drops, the run lost people, and its other figures can look better than they are |
+| **Run's boxes with a name** | Share of the last run's boxes that got a name. The rest isn't judged |
+| **Tracklets per person** | How many tracklets each person found is in, on average. 1 is perfect. It shows how much tracking breaks |
+| **Players per person** | The same with player numbers. The difference is what linking repaired |
+| **Change of person** | A tracklet goes from one person to another, also with a stretch without a name between them |
+| **Join** | Two consecutive tracklets of one player number. It is right if the person at the end of the first is the one at the start of the second, and wrong if it is someone else |
+
+- **Not judged:** `?`, an empty name and a tracklet missing from the list give no person. A join with no person at its edge is counted apart.
+- **Short stretches don't count.** A name, or a hole, shorter than `scoring.min_stretch_s` is ignored: people who overlap can swap names for a few frames, and nobody marks a change to the frame. A tracklet with only short ones counts for the longest.
+- **A tracklet that changes person counts for each of them,** so changes raise both figures per person.
+- **Every name is a person,** also one the user gave to someone who isn't playing.
+- **No value:** a figure with nothing to divide by is shown as `-`.
+
 ## Benchmark procedure
 
 ```bash
@@ -102,10 +121,9 @@ uv run scout bench clip01 --model rfdetr-small@1280 --model rfdetr-small@1280+5t
 
 **Parity check.** After changing `rfdetr`, `torch` or the detection code, `rfdetr-small@1280` on clip01 must match the lab result within one frame: [figures](evidence/2026-12-detector-benchmark.md). Run it on the Mac's GPU: [on the CPU it doesn't match](evidence/T202.md#the-run-on-the-cpu).
 
-## Players, events and review
+## Identity, events and review
 
-Not measured yet, except [possession](#possession), which has a command but no labelled game. Definitions to use:
-- **Linking:** tracklets per person and wrong joins, on tabela and longer_video. The user plays in these games and is the judge of who is who.
+Not measured yet. [Possession](#possession) has a command but no labelled game. Definitions to use:
 - **Identity:** IDF1 or HOTA, and ID switches per minute.
 - **Events:** precision and recall for the event, and separately for its author.
 - **Review:** minutes of human work per 60 minutes of video, against today's manual method.

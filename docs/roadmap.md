@@ -24,7 +24,7 @@ Labelled frames from our own games: take them from the external drive, split the
 
 How far the ball gets without training, in experiments E0–E2 below, and broken tracks linked into players. [Tasks](TASKS.md#m2-tracking-without-training).
 
-**Done when** the ball tracker's gain holds on the 5 tune games, DP-03 is set from those numbers, and linking is measured on tabela and longer_video.
+**Done when** the ball tracker's gain holds on the 5 tune games, DP-03 is set from those numbers, and linking is measured on tabela and longer_video, which [is done](evidence/T214.md).
 
 ## M3 Ball model v1
 

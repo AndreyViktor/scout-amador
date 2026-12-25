@@ -17,6 +17,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, task-evidence, progress, lint, format, test. No session writes in `data/`.
 
-**State:** RED confirmed. `tests/test_player_score.py::test_players_are_scored_on_the_hand_example` fails with `ModuleNotFoundError` for `scout_amador.evaluation.players`, which the next step creates. The tester's handoff is in [2-tester.json](handoffs/T214/2-tester.json). Next is the implementation.
+**State:** implemented, with tests for every criterion, and both clips scored: [evidence](evidence/T214.md). The changes of person and right joins of the lists' own runs match T213's table. Next is the review.
 
 **Blockers:** none. The four doubts in [T213](evidence/T213.md#limits) can still change the score a little.

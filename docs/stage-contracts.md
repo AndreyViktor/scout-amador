@@ -93,6 +93,10 @@ Runs with `scout attacks`, not with `scout run`.
 
 `scout score-possession <game> <labels.csv> [--players <players.csv>]` says how much of the time the last `scout run` was right about who had the ball: [definitions](evaluation.md#possession). It reads `possessions`, `tracklet_teams`, the team names that run used, and [the two files](data-model.md#labels). It runs no stage and writes nothing. If settings changed since the last run, it still scores that run. A run from before possession went by player is refused: use `scout run` again. A file with a mistake is refused, and then nothing is scored. It scores the tables with any team corrections applied, which favours the engine, so don't correct teams in a game used to measure it.
 
+### Player score
+
+`scout score-players <game>` says how well the last `scout run` follows each person: [definitions](evaluation.md#tracking-and-linking). It reads `tracklets` and `tracklet_players` of that run, `labels/players.json`, and the `tracklets` of [the saved run the list was made on](data-model.md#labels), which it finds by itself. It prints tracklet numbers and times, never a name. It runs no stage and writes nothing. **Settings:** `scoring.same_box_iou` and `scoring.min_stretch_s`, which no stage reads. It refuses a list with a mistake, one that fits no saved run or several that differ, and a last run from before linking.
+
 ### Cleaning
 
 `scout clean <game>` lists the game's old run folders: when each was made, how long its stage took, and its size. It removes nothing. `--remove` removes the folders it lists, without asking again.
@@ -103,6 +107,8 @@ Runs with `scout attacks`, not with `scout run`.
 - **Refused:** a game without a record, or with a record or an old folder's manifest that can't be read. Then nothing is removed.
 
 **Don't use `--remove` while the game is being analysed, or after a run that failed.** A record is written only when the whole run ends, so until then the new `detect` folder counts as old. Finish the run first.
+
+**`--remove` also removes the run that a list of who is who was made on,** once another run is the last one. `scout score-players` then can't use the list until that run is made again.
 
 Going back to the settings of a removed folder means running its stage again. For `detect`, that needs the footage.
 

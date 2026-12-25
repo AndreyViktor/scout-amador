@@ -41,6 +41,7 @@
 - The rule that links broken tracks exists as a function, `link_tracklets`: [a rough check](evidence/T210.md).
 - The `linking` stage uses it in every `scout run`, and saves which player each tracklet belongs to. The joins it wasn't sure about are the `id_switch` items of the review queue. The overlay shows the player's number beside the tracklet's, such as `#29 P10`: [check](evidence/T211.md).
 - Possession and events go by linked player, so a joined track no longer looks like a pass to oneself. On tabela and longer_video at every frame that changes little: [check](evidence/T212.md). A run from before this needs `scout run` again before `scout score-possession`. Detection isn't redone.
+- `scout score-players` scores tracking and linking against the user's list of who is who, also for a run the list wasn't made on. **People are still split into several "players", and both clips have wrong joins and tracklets that change person:** [numbers](evidence/T214.md).
 
 ## Done for corrections (M4)
 
@@ -65,10 +66,10 @@
 
 ## Next step
 
-- **Claude, with [Flexus](flexus.md):** T214, scoring tracking and linking against the user's list, then T216, cutting a tracklet where the shirt changes colour. Then T107 and T109, towards the clips to label, and T405.
+- **Claude, with [Flexus](flexus.md):** T216, cutting a tracklet where the shirt changes colour. `scout score-players` shows whether it helps. Then T107 and T109, towards the clips to label, and T405.
 - **Claude, in a normal session:** the test drafts of T112, which the user allowed on 2026-12-24 ([the command](evidence/T111.md#for-t112) needs another `--name`), and T207, WASB in the benchmark, the next step of [improving the ball tracker](decisions/019-ball-tracker-next.md) that needs no labels. T206, which decides on motion, waits for the tune clips (T201).
 - **The user, for M1:** T118, renting an L4 for [the speed test](evidence/T117.md#for-t118).
-- **The user, for M2:** four doubts left in [who is who](evidence/T213.md#limits).
+- **The user, for M2:** four doubts left in [who is who](evidence/T213.md#limits). They can change [the score](evidence/T214.md#limits) a little.
 
 ## Pending decisions
 
@@ -86,8 +87,9 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 | Nothing has run on Linux or CUDA. The lockfile covers it, untested | T118 |
 | At a few looks per second the path search fills no gaps, and mostly picks the strongest candidate: [why](evidence/T204.md#what-the-divided-price-does) | None yet |
 | Motion candidates are saved but not used by default. With them the search [doesn't pick the ball in the air](evidence/T205.md), though it is often there | T206, T207 |
-| A wrong join hides a real pass, and nothing warns about it: [limits](evidence/T212.md#limits) | T214 |
-| A tracklet can change person midway, and its team is then wrong for part of it: [a first look](evidence/T213.md) | T214, T216 |
+| A wrong join hides a real pass, and nothing warns about it: [how many there are](evidence/T214.md) | None yet |
+| `scout clean --remove` removes the run a list of who is who was made on, once another run is the last one, such as after T216. `scout score-players` then can't use the list: [limits](evidence/T214.md#limits) | None yet |
+| A tracklet can change person midway, and its team is then wrong for part of it: [how often](evidence/T214.md) | T216 |
 | No training notebook yet | T301, T305 |
 | No page saves corrections to events and teams. The engine applies them if they are in the log | T405 |
 | No correction can say whether two tracks are one player, so the answer to an `id_switch` doubt can't be applied | None yet |

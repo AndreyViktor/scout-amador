@@ -145,10 +145,15 @@ attacks:
   before_s: 5.0
   after_s: 3.0
 
-# Only `scout score-attacks` reads this. No stage does, so changing it redoes nothing.
+# Only `scout score-attacks` and `scout score-players` read this. No stage does, so changing it redoes nothing.
 scoring:
   # A goal or shot outside every clip, but at most this far from one, is "near": a person should check.
   near_s: 10.0
+  # For score-players. Boxes of two runs are the same person when they overlap at least this much: shared area
+  # over joint area, 1 for the same box.
+  same_box_iou: 0.5
+  # A person seen in a tracklet for less than this doesn't count as a change of person.
+  min_stretch_s: 0.5
 
 # Only `scout draft` reads this. No stage does. Change it with --config: a game's own config.yaml doesn't count.
 draft:

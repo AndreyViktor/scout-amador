@@ -69,6 +69,7 @@ A full game takes over an hour on an M1: [first results](docs/evidence/2026-12-a
 | `scout review-clips <game>` | Label each clip in the browser |
 | `scout score-attacks <game> <list.csv>` | Check which goals and shots on [a list](docs/data-model.md#labels) have a clip |
 | `scout score-possession <game> <labels.csv>` | Score who had the ball in the last run against [your labels](docs/data-model.md#labels), by team. With `--players <players.csv>`, by player too |
+| `scout score-players <game>` | Score how well the last run follows each person, against [your list of who is who](docs/data-model.md#labels). Prints no names |
 | `scout inspect <game> [table]` | Show a table, or save it with `--csv` |
 | `scout clean <game>` | List the run folders that no current run uses. With `--remove`, remove them: [what it keeps](docs/stage-contracts.md#cleaning) |
 | `scout clip <game> --at 600 --seconds 15` | Cut a clip for labelling, at 30 fps and without sound: [how](docs/stage-contracts.md#cutting-a-clip-for-labelling) |

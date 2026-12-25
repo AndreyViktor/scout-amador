@@ -18,7 +18,8 @@ def test_the_label_tool_opens_the_migrated_labels(clip01):
     data = session.payload()
     assert len(data["labels"]) == data["n"] == 247
     assert {r["status"] for r in data["labels"]} == {"confirmed", "corrected"}
-    assert sorted(data["sources"]) == ["astra62", "astra63", "opus56"]
+    # Newer drafts may be there too.
+    assert set(data["sources"]) >= {"astra62", "astra63", "opus56"}
 
 
 def test_estimates_in_the_drafts_stay_estimates(clip01):

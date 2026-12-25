@@ -221,6 +221,39 @@ def _echo_possession(what: str, score: dict) -> None:
         typer.echo(f"  {row['name']:<12} {line(row)}")
 
 
+@app.command("score-players")
+def score_players(game: GameId, config: ConfigFile = None) -> None:
+    """Score how well the last run follows each person, against labels/players.json. Prints no names."""
+    from scout_amador.pipeline.player_score import score_run
+
+    ws, settings = _open(game, config)
+    r = score_run(ws, settings)
+
+    def share(value: float | None) -> str:
+        return "-" if value is None else f"{value:.1%}"
+
+    def each(value: float | None) -> str:
+        return "-" if value is None else f"{value:.2f}"
+
+    typer.echo(f"scored: the last run, {'the one' if r['own_run'] else 'not the one'} the list was made on")
+    typer.echo(
+        f"boxes: {share(r['list_found'])} of the list's named ones found, "
+        f"{share(r['named'])} of the run's have a name"
+    )
+    typer.echo(f"people: {r['people']} of {r['people_listed']} found")
+    typer.echo(f"tracklets: {r['tracklets']}, {each(r['tracklets_per_person'])} per person")
+    typer.echo(f"players: {r['players']}, {each(r['players_per_person'])} per person")
+    typer.echo(f"changes of person inside a tracklet: {len(r['changes'])}")
+    for c in r["changes"]:
+        typer.echo(f"  #{c['tracklet']} at {c['time_s']:.1f} s")
+    joins = r["joins"]
+    typer.echo(f"joins: {joins['right']} right, {joins['wrong']} wrong, {joins['unjudged']} not judged")
+    for j in r["wrong_joins"]:
+        typer.echo(
+            f"  #{j['from_tracklet']} -> #{j['to_tracklet']}, from {j['end_s']:.1f} to {j['start_s']:.1f} s"
+        )
+
+
 @app.command("review-clips")
 def review_clips(
     game: GameId,

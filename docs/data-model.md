@@ -223,7 +223,9 @@ tracklet,player
 
 **The list is for one run.** When players are tracked again, the numbers can mean other people. The command only notices if a number is missing or doesn't exist, so write the list again.
 
-**Who is who, with the times:** `labels/players.json`, from the page used in [T213](evidence/T213.md). `names` has, for each tracklet, a list of `[first frame, name]`: the person from that frame on. A tracklet that changes person has several. `?` means the user didn't know, and an empty name that nobody answered. It is for one run too.
+**Who is who, with the times:** `labels/players.json`, from the page used in [T213](evidence/T213.md). `names` has, for each tracklet, a list of `[first frame, name]`: the person from that frame on. A tracklet that changes person has several. `?` means the user didn't know, and an empty name that nobody answered. The first frames of a tracklet must go up. Capitals and spaces around a name don't matter, and other keys are ignored.
+
+`scout score-players` reads it. The list was made on one saved run and doesn't say which, so the command looks in `runs/players/` for the run whose tracklets start, and change person, on the list's frames. **It can score any other run of the same clip too,** because it compares boxes, not numbers. It needs that saved run, so keep it: [cleaning](stage-contracts.md#cleaning) can remove it.
 
 In the two CSV files, capitals in teams and players don't matter, nor do spaces around a value. Extra columns, blank lines, quotes and bad lines work as in the list of goals and shots.
 
