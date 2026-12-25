@@ -17,6 +17,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, task-evidence, progress, lint, format, test. No session writes in `data/`.
 
-**State:** the RED test of C3 is written, in `tests/test_doubt_review.py`, and fails with `ModuleNotFoundError` because `scout_amador.pipeline.doubt_review` doesn't exist yet. Next is the developer.
+**State:** steps 1 to 5 are done, and the RED test passes. What was checked, and the limits, are in [the evidence](evidence/T405.md). Next is the review.
 
 **Blockers:** none. The page itself can't be opened in a browser from the sandbox, so its buttons and keys wait for a person to try them.

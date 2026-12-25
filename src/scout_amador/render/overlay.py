@@ -1,5 +1,6 @@
 """Draw stored results on a frame. Nothing is detected here."""
 
+from collections.abc import Collection
 from itertools import pairwise
 
 import cv2
@@ -27,14 +28,22 @@ def draw(
     ball: dict | None,
     possessor: int | None,
     polygon: list[tuple[float, float]] | None = None,
+    marked: Collection[int] | None = None,
 ) -> None:
-    """Draw on the image in place. Players need x1..y2, tracklet_id, player_id and team."""
+    """Draw on the image in place. Players need x1..y2, tracklet_id, player_id and team.
+
+    With `marked`, only those tracklets have a thick box and a label.
+    """
     if polygon is not None:
         cv2.polylines(image, [np.array(polygon, np.int32).reshape(-1, 1, 2)], True, BALL_COLOUR, 1)
     for p in players:
         tid, colour = p["tracklet_id"], COLOURS.get(p["team"], UNKNOWN_COLOUR)
         x1, y1, x2, y2 = (int(p[k]) for k in ("x1", "y1", "x2", "y2"))
-        cv2.rectangle(image, (x1, y1), (x2, y2), colour, 3 if tid == possessor else 2)
+        if marked is not None and tid not in marked:
+            cv2.rectangle(image, (x1, y1), (x2, y2), colour, 1)
+            continue
+        thick = marked is not None or tid == possessor
+        cv2.rectangle(image, (x1, y1), (x2, y2), colour, 3 if thick else 2)
         label = f"#{tid} P{p['player_id']}" + (" *" if tid == possessor else "")
         at = (x1, max(y1 - 6, 12))
         cv2.putText(image, label, at, _FONT, 0.55, (0, 0, 0), 4)

@@ -29,6 +29,7 @@ Don't edit an old result. Add a new file, or a dated section, when something is 
 | [T216.md](T216.md) | Cutting tracklets where the shirt changes colour, on tabela and longer_video: changes of person left, wrong cuts, wrong joins |
 | [T107.md](T107.md) | How many games there are, and how many got each place in the split |
 | [T109.md](T109.md) | The moments to label in one real game, with their time and size, and an estimate for all the games |
+| [T405.md](T405.md) | The clips behind every doubt of tabela and longer_video: how many, and the time and space they take |
 | Other `Txxx.md` | One for each task done with [Flexus](../flexus.md): what was checked, and the limits |
 
 The clips:

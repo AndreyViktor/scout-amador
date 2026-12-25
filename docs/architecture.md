@@ -78,12 +78,12 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | `tracking/` | Player tracklets, cutting them by shirt colour, ball candidate filters, offline ball search and the linking rule | |
 | `teams/` | Torso histogram, colour vote, mean colour of a tracklet | |
 | `events/` | Possession, candidate events, attacks | |
-| `review/` | Review queue, corrections log and its format, label tool, goal marking, clip review | |
+| `review/` | Review queue, corrections log and its format, label tool, goal marking, clip review, doubt review | |
 | `labels/` | Label store, draft importer, drafting with Claude, export to COCO and to WASB | |
 | `evaluation/` | Ball scoring by zone, attack clips against a list, possession by team and by player, tracking and linking against a list of who is who | Event metrics |
 | `render/` | Drawing on frames | |
 | `storage/` | Game workspaces, the game registry and the rule of the split | Storage interface and OneDrive adapter (M1) |
-| `pipeline/` | Stages, runner, applying corrections, benchmark, speed test, adding games, splitting them and refusing holdout ones, cutting clips for labelling and choosing their moments, overlay, attack clips and their score, possession score, player score, drafting clips, exporting labels, cleaning old runs | |
+| `pipeline/` | Stages, runner, applying corrections, preparing the doubts to review, benchmark, speed test, adding games, splitting them and refusing holdout ones, cutting clips for labelling and choosing their moments, overlay, attack clips and their score, possession score, player score, drafting clips, exporting labels, cleaning old runs | |
 | `cli/` | The `scout` command | |
 
 ## Stack
@@ -131,6 +131,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | [022](decisions/022-cut-by-colour.md) | A stage of its own cuts a tracklet where the shirt changes colour | Accepted |
 | [023](decisions/023-game-split.md) | The split follows a hash of the date, and a saved place never changes | Accepted |
 | [024](decisions/024-moments-to-label.md) | The moments to label are evenly spaced, whatever they show | Accepted |
+| [025](decisions/025-answers-to-doubts.md) | Every doubt takes yes, no or "I don't know" | Accepted |
 
 ## Where later features plug in
 

@@ -65,6 +65,7 @@ A full game takes over an hour on an M1: [first results](docs/evidence/2026-12-a
 | `scout games add`, `scout games list` | Add a video, in one file or several; list what is there |
 | `scout games split` | Give every game in `data/incoming/<date>/` its place, train, tune or holdout: [how](docs/stage-contracts.md#the-split) |
 | `scout run <game>` | Analyse it, skipping what is already done |
+| `scout review <game>` | Watch the seconds behind each doubt of the last run in the browser, and answer it. The next `scout run` applies the answers about events and teams: [how](docs/stage-contracts.md#reviewing-the-doubts) |
 | `scout mark-goals <game>` | Mark the two goals in the browser |
 | `scout attacks <game>` | Cut a clip each time the ball gets near a goal |
 | `scout review-clips <game>` | Label each clip in the browser |

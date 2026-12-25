@@ -1,6 +1,7 @@
 """Render a finished run as a video. On request only: it costs far more than the analysis tables."""
 
 import math
+from collections.abc import Collection
 from pathlib import Path
 
 import polars as pl
@@ -22,8 +23,14 @@ TRAIL_MAX_GAP_S = 0.5
 
 
 def render_overlay(
-    ws: Workspace, config: EngineConfig, out: Path, start_s: float = 0.0, stop_s: float | None = None
+    ws: Workspace,
+    config: EngineConfig,
+    out: Path,
+    start_s: float = 0.0,
+    stop_s: float | None = None,
+    marked: Collection[int] | None = None,
 ) -> None:
+    """Draw the last run on the video. With `marked`, only those tracklets stand out."""
     info, runs = ws.info, latest_runs(ws)
     teams = read_table(runs["teams"], "tracklet_teams").select("tracklet_id", "team")
     linked = read_table(runs["linking"], "tracklet_players").select("tracklet_id", "player_id")
@@ -54,5 +61,6 @@ def render_overlay(
                 trail.append((*at, t))
             trail = [p for p in trail if t - p[2] <= TRAIL_SECONDS]
             path = [p[:2] for p in trail]
-            draw(image, t, players.get(n, []), path, ball, holder.get(n), config.pitch.polygon)
+            people = players.get(n, [])
+            draw(image, t, people, path, ball, holder.get(n), config.pitch.polygon, marked)
             writer.write(image)

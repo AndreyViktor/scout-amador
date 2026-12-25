@@ -402,3 +402,45 @@ def test_a_stage_without_corrections_of_its_kind_keeps_its_key(ball_scene):
     corrections.append(ball_scene.corrections_path, "event", [{"before": CANDIDATE, "after": None}])
     after = {n: r.key for n, r in run_pipeline(DEFAULT_STAGES, ball_scene, load_config()).items()}
     assert [n for n in before if before[n] != after[n]] == ["events", "review", "report"]
+
+
+def test_an_event_nobody_can_tell_stays_a_candidate_and_takes_back_an_answer():
+    made, still = [candidate(0.9, 1.5, (0, 1))], [(0.9, "possession_change", (0, 1), "inferred")]
+    unknown = (CANDIDATE, "unknown")
+    assert corrected_events(made, unknown) == still
+    assert corrected_events(made, (CANDIDATE, event()), unknown) == still
+    assert corrected_events(made, (CANDIDATE, None), unknown) == still
+    assert corrected_events(made, unknown, (CANDIDATE, event())) == [(0.9, "turnover", (0, 1), "reviewed")]
+    assert corrected_events(made, unknown, (CANDIDATE, None)) == []
+
+
+def test_only_unknown_is_accepted_in_place_of_an_event():
+    line = {"at": "now", "kind": "event", "before": CANDIDATE, "after": "maybe"}
+    with pytest.raises(ScoutError, match="after"):
+        corrections.read_events([line], ["red", "blue"])
+
+
+def doubt_line(**change):
+    here = {"time_s": 0.9, "x": 100.0, "y": 140.0}
+    line = {"at": "10:00", "kind": "doubt", "doubt": "short_track", "time_s": 0.9, "end_s": 1.5}
+    return {**line, "people": [here], "before": None, "after": "yes", **change}
+
+
+@pytest.mark.parametrize(
+    ("change", "why"),
+    [
+        ({"doubt": "event"}, "doubt"),
+        ({"after": None}, "after"),
+        ({"after": "maybe"}, "after"),
+        ({"before": "maybe"}, "before"),
+        ({"end_s": 0.5}, "end_s can't be before"),
+        ({"time_s": float("nan")}, "time_s"),
+        ({"people": []}, "short_track needs 1"),
+        ({"people": [{"time_s": 0.9, "x": 100.0}]}, "people.0.y"),
+        ({"tracklet": 3}, "tracklet"),
+    ],
+)
+def test_a_bad_doubt_line_is_refused_by_its_time(change, why):
+    assert corrections.read_doubts([doubt_line()])[0].after == "yes"
+    with pytest.raises(ScoutError, match=rf"corrections\.jsonl.*10:00.*{why}"):
+        corrections.read_doubts([doubt_line(**change)])

@@ -1,21 +1,31 @@
 """Append-only log of what people changed (ADR-005): the audit trail, and future training data.
 
-`event` and `team` lines are also applied over the tables (ADR-020). Format: docs/data-model.md.
+`event` and `team` lines are also applied over the tables (ADR-020). `doubt` lines only keep an answer
+(ADR-025). Format: docs/data-model.md.
 """
 
 import json
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, WrapValidator, model_validator
 
 from scout_amador.core.errors import ScoutError
 from scout_amador.core.types import UNCERTAIN
 
 #: The kinds of line that a stage applies.
 EVENT, TEAM = "event", "team"
+#: The kind of line with an answer that no stage applies.
+DOUBT = "doubt"
+
+#: What a person can answer about a doubt. UNKNOWN is "I don't know".
+YES, NO, UNKNOWN = ANSWERS = ("yes", "no", "unknown")
+GivenAnswer = Literal["yes", "no", "unknown"]
+
+#: The doubts that a `doubt` line can be about, and how many people each one has.
+PEOPLE_IN_DOUBT = {"id_switch": 2, "short_track": 1, "ball_gap": 0}
 
 Reviewed = Literal["pass", "turnover", "possession_change"]
 Candidate = Literal["pass_candidate", "turnover_candidate"]
@@ -63,12 +73,17 @@ class ReviewedEvent(Event):
     type: Reviewed
 
 
+def _or_unknown(value: object, check: Callable[[object], object]) -> object:
+    # Not a union of types: its errors would name the type beside the field.
+    return value if value == UNKNOWN else check(value)
+
+
 class EventCorrection(_Model):
     at: str
     kind: Literal["event"]
     before: Event
-    #: None: the person said that it is no event.
-    after: ReviewedEvent | None
+    #: None: the person said that it is no event. UNKNOWN: they couldn't tell, so it stays a candidate.
+    after: Annotated[ReviewedEvent | None, WrapValidator(_or_unknown)]
 
 
 class TeamCorrection(Place):
@@ -76,6 +91,28 @@ class TeamCorrection(Place):
     kind: Literal["team"]
     before: str
     after: str
+
+
+class DoubtCorrection(_Model):
+    """An answer about tracks or a stretch without the ball."""
+
+    at: str
+    kind: Literal["doubt"]
+    doubt: Literal["id_switch", "short_track", "ball_gap"]
+    time_s: float = Field(ge=0, allow_inf_nan=False)
+    end_s: float = Field(ge=0, allow_inf_nan=False)
+    people: list[Place]
+    #: None: it had no answer yet.
+    before: GivenAnswer | None
+    after: GivenAnswer
+
+    @model_validator(mode="after")
+    def _consistent(self) -> "DoubtCorrection":
+        if self.end_s < self.time_s:
+            raise ValueError("end_s can't be before time_s")
+        if len(self.people) != PEOPLE_IN_DOUBT[self.doubt]:
+            raise ValueError(f"people: {self.doubt} needs {PEOPLE_IN_DOUBT[self.doubt]}")
+        return self
 
 
 def append(log: Path, kind: str, changes: Iterable[dict]) -> int:
@@ -110,7 +147,7 @@ def read_events(lines: Iterable[dict], teams: Sequence[str]) -> list[EventCorrec
     found = []
     for line in lines:
         c = _parse(EventCorrection, line)
-        events = [e for e in (c.before, c.after) if e]
+        events = [e for e in (c.before, c.after) if isinstance(e, Event)]
         _check_teams(line, [side.team for e in events for side in (e.from_, e.to)], teams)
         found.append(c)
     return found
@@ -124,6 +161,11 @@ def read_teams(lines: Iterable[dict], teams: Sequence[str]) -> list[TeamCorrecti
         _check_teams(line, [c.before, c.after], teams)
         found.append(c)
     return found
+
+
+def read_doubts(lines: Iterable[dict]) -> list[DoubtCorrection]:
+    """The `doubt` lines, checked."""
+    return [_parse(DoubtCorrection, line) for line in lines]
 
 
 def _parse[M: _Model](model: type[M], line: dict) -> M:

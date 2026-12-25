@@ -136,6 +136,14 @@ review:
   short_track_s: 1.0
   ball_gap_s: 3.0
 
+# Only `scout review` reads this. No stage does, so changing it redoes nothing.
+review_page:
+  # The page plays this long before and after each doubt.
+  before_s: 3.0
+  after_s: 3.0
+  # A doubt that lasts longer than this, with the seconds around it, plays in equal parts.
+  part_s: 20.0
+
 attacks:
   # Image region of each goal mouth, in source pixels: {left: [[x, y], ...], right: [...]}.
   # Set per video with `scout mark-goals`.

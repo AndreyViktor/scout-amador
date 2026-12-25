@@ -60,7 +60,7 @@ What each stage reads, writes and does. Columns are in [data-model.md](data-mode
 - **Reads:** `possessions`, `possession_frames`, `tracklets`, `tracklet_players`, and the `event` lines of [`corrections.jsonl`](data-model.md#labels). **Settings:** `events`, and `teams.names` to check those lines.
 - **Writes:** `events`.
 - **Does:** turns each pair of consecutive possessions of two players into a candidate. Two in a row by the same player make none, however long the gap. Same team is a pass, different teams a turnover, and an uncertain team a change of possession. Long or unseen gaps lower the confidence.
-- **Then applies what a person said** ([ADR-020](decisions/020-applying-corrections.md)). An accepted or corrected event is `reviewed`, replaces every candidate that overlaps it in time, and stays even if the rules no longer find it. A rejected one removes the candidates at that time between the same two people.
+- **Then applies what a person said** ([ADR-020](decisions/020-applying-corrections.md)). An accepted or corrected event is `reviewed`, replaces every candidate that overlaps it in time, and stays even if the rules no longer find it. A rejected one removes the candidates at that time between the same two people. "I don't know" takes back an earlier answer and leaves the candidate as it is.
 - **Limits:** no shots, goals or restarts. A broken track that linking didn't join can still look like a pass from a player to themselves. A wrong join hides a real pass, and nothing warns about it. A pass and its return give no event if the other player's touch wasn't seen. A reviewed event also hides a new candidate that lasts much longer than it. If the people of a rejected event aren't tracked at that place in a new run, its candidate can come back. The run says how many answers have a person it can't find.
 
 ## review
@@ -69,7 +69,7 @@ What each stage reads, writes and does. Columns are in [data-model.md](data-mode
 - **Writes:** `review_queue`.
 - **Does:** lists low-confidence events, very short tracks, pairs of tracks that linking wasn't sure about, and long stretches without a ball.
 - **Order:** most known events that the answer could change first ([ADR-021](decisions/021-review-order.md)). Ties go by kind (`event`, `ball_gap`, `id_switch`, `short_track`), then the longer one, then the earlier one. `why` says it in words.
-- **Limits:** the count is of events already found, so a long stretch without the ball comes after every doubtful event, though a chance may hide in it. It doesn't know where the goals are. Several rows can wait for one answer, such as a player's team: the next run ranks the rest again. For an `id_switch` it counts the events that would move to another player, not a team that joining them would settle. No correction can hold the answer to an `id_switch` yet.
+- **Limits:** the count is of events already found, so a long stretch without the ball comes after every doubtful event, though a chance may hide in it. It doesn't know where the goals are. Several rows can wait for one answer, such as a player's team: the next run ranks the rest again. For an `id_switch` it counts the events that would move to another player, not a team that joining them would settle. Answers to an `id_switch`, a `short_track` or a `ball_gap` are kept, but no stage applies them yet, so those rows stay in the queue.
 
 ## report
 
@@ -96,6 +96,17 @@ Runs with `scout attacks`, not with `scout run`.
 `scout review-clips <game>` opens a page, on this computer only, that plays each clip and saves one label for it: `goal`, `shot`, `defense`, `out`, `nothing` or `unsure`. If `clip-draft.csv` exists, its labels are shown as suggestions; a suggestion counts only once a person accepts it. A label belongs to the clip's times. It stays when only the clip's number changes, and a clip cut with other times needs a new one. Every change is saved and logged at once.
 
 `scout score-attacks <game> <list.csv>` says which goals and shots on [a list](data-model.md#labels) have a clip, which are only near one, and how much is left to watch: [definitions](evaluation.md#attack-clips). It reads `attacks.csv` and the list, detects nothing and writes nothing. **Setting:** `scoring.near_s`, which no stage reads.
+
+### Reviewing the doubts
+
+`scout review <game>` opens a page, on this computer only, with every row of the last run's `review_queue`, in its order ([ADR-025](decisions/025-answers-to-doubts.md)). For each doubt it plays the video from `before_s` before it to `after_s` after it, with [the overlay](#overlay). Only the people in doubt have a thick box and their number. A doubt longer than `part_s`, with the seconds around it, plays in equal parts that together show every frame. **Settings:** `review_page`, which no stage reads.
+
+- **Answers:** yes, no or "I don't know", to one question for each kind. For an event the person can also give the team of both people, with any of the answers. The type of the event follows from the teams.
+- **Saved at once** in [`corrections.jsonl`](data-model.md#labels). An answer can be changed, and is there when the page opens again. The next `scout run` applies those about events and teams. The others change no table yet.
+- **A changed team** is shown in the other doubts about that player, and is said again for those that already have a yes. An event that an earlier run made `reviewed` is no longer in the queue, so it keeps the teams it was given.
+- **Clips** are made when the page asks, in a temporary folder that goes when the command stops. If the game is analysed again while the page is open, no more clips are made, because their numbers would be others. Answers are still saved.
+- **Refused before the page opens:** a game without a run, a run from before the `cuts` stage or with other team names than the settings, a missing video, and a bad `event`, `team` or `doubt` line in the log. An empty queue is said, and is no error.
+- **Limits:** no sound. It can't point at another person, move an event or add one that nobody found. Use one window at a time: an answer in a second one also saves the teams it still shows, which may be old.
 
 ### Possession score
 

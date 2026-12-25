@@ -167,7 +167,7 @@ data/registry.json     every game and its place in the split, written by scout g
 | `label` | `goal`, `shot`, `defense`, `out`, `nothing` or `unsure` |
 | `draft` | The label that was suggested, if any |
 
-**`corrections.jsonl`**: one line per change, with `at` (UTC), `kind`, what was changed, `before` and `after`. A `ball_label` line names the `frame`. A `clip_label` line names the clip's `file`, `start_s` and `end_s`, and `before` is null for its first label. Lines of these two kinds change no table of the pipeline. The next two kinds do, in every `scout run` ([ADR-020](decisions/020-applying-corrections.md)). No page or command writes them yet: that is T405.
+**`corrections.jsonl`**: one line per change, with `at` (UTC), `kind`, what was changed, `before` and `after`. A `ball_label` line names the `frame`. A `clip_label` line names the clip's `file`, `start_s` and `end_s`, and `before` is null for its first label. Lines of these two kinds change no table of the pipeline. The next two kinds do, in every `scout run` ([ADR-020](decisions/020-applying-corrections.md)). `scout review` writes them. The last kind, `doubt`, holds answers from the same page that no stage applies yet ([ADR-025](decisions/025-answers-to-doubts.md)).
 
 An `event` line is an answer about one event, and a `team` line gives a person's team. Here they are on several lines to be readable, but in the file each is on one:
 
@@ -190,10 +190,30 @@ An `event` line is an answer about one event, and a `team` line gives a person's
 | `team` | A name from `teams.names`, or `uncertain` |
 | `type` | In `after`: `pass`, `turnover` or `possession_change`. `before` can also have the types of candidates. Two known teams must agree with it: the same for a pass, different for a turnover |
 | `before` | The event or team as the table had it when the person answered. Required |
-| `after` | What the person said. For an event, null means that it is no event. For a team, `uncertain` means that it can't be told |
+| `after` | What the person said. For an event, null means that it is no event, and `"unknown"` that the person doesn't know: it stays a candidate, and an earlier answer no longer counts. For a team, `uncertain` means that it can't be told |
 
-- **Order:** the last answer about an event or a tracklet wins. Two events are the same if both of their times match, within 5 ms.
-- **Refused:** a line of these kinds with a mistake or an extra field stops the run, and the error gives its `at`. A line that isn't a JSON object is refused by its number, whatever its kind.
+A `doubt` line is an answer about tracks or about a stretch without the ball:
+
+```
+{"at": "2026-12-25T10:00:00+00:00", "kind": "doubt", "doubt": "id_switch", "time_s": 0.9, "end_s": 1.5,
+ "people": [{"time_s": 0.9, "x": 100.0, "y": 140.0}, {"time_s": 1.5, "x": 50.0, "y": 140.0}],
+ "before": null, "after": "yes"}
+```
+
+| Field | Meaning |
+|---|---|
+| `doubt` | `id_switch`, `short_track` or `ball_gap`, as in `review_queue` |
+| `time_s`, `end_s` | The times of the doubt in the queue |
+| `people` | Their places. For an `id_switch`, the last box of the first track and the first box of the second. For a `short_track`, its first box. For a `ball_gap`, none |
+| `before` | The earlier answer, or null |
+| `after` | `yes`, `no` or `unknown`. Yes means: they are the same person, it is one of the players, or there is play while the ball isn't seen |
+
+The page takes a line as the answer to a doubt of the same kind with the same times and places. If tracking changes them, the doubt is a new one.
+
+For all three kinds:
+
+- **Order:** the last answer about an event, a tracklet or a doubt wins. Two events are the same if both of their times match, within 5 ms.
+- **Refused:** an `event` or `team` line with a mistake or an extra field stops the run, and the error gives its `at`. `scout review` refuses such a line too, and a bad `doubt` line, before the page opens. A line that isn't a JSON object is refused by its number, whatever its kind.
 - **Renaming a team** in the game's settings makes earlier lines with the old name refused.
 
 **A list of goals and shots**, for `scout score-attacks`: a CSV that a person writes, in any folder. The game's own folder is a good place.

@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Literal
 
 import numpy as np
 import polars as pl
@@ -9,7 +10,14 @@ import polars as pl
 from scout_amador.core.schemas import table
 from scout_amador.core.types import UNCERTAIN, State
 from scout_amador.events.possession import BallVisibility
-from scout_amador.review.corrections import Event, EventCorrection, Place, ReviewedEvent, TeamCorrection
+from scout_amador.review.corrections import (
+    UNKNOWN,
+    Event,
+    EventCorrection,
+    Place,
+    ReviewedEvent,
+    TeamCorrection,
+)
 
 #: Times this close are the same moment. Less than half a frame at 60 fps.
 SAME_TIME_S = 0.005
@@ -65,11 +73,11 @@ class Answer:
 
     #: The event as it was before each of those lines.
     befores: tuple[Event, ...]
-    #: None if it is no event.
-    after: ReviewedEvent | None
+    #: None if it is no event, and UNKNOWN if the person couldn't tell.
+    after: ReviewedEvent | Literal["unknown"] | None
 
     def is_about(self, event: Event) -> bool:
-        return any(_same_times(event, e) for e in (*self.befores, self.after) if e)
+        return any(_same_times(event, e) for e in (*self.befores, self.after) if isinstance(e, Event))
 
 
 def _same_times(a: Event, b: Event) -> bool:
@@ -82,7 +90,8 @@ def standing_answers(corrections: Sequence[EventCorrection]) -> list[Answer]:
     """The last answer about each event. Two events are the same when both of their times match."""
     answers: list[Answer] = []
     for c in corrections:
-        earlier = [a for a in answers if a.is_about(c.before) or (c.after and a.is_about(c.after))]
+        about = [e for e in (c.before, c.after) if isinstance(e, Event)]
+        earlier = [a for a in answers if any(a.is_about(e) for e in about)]
         answers = [a for a in answers if a not in earlier]
         answers.append(Answer((*(b for a in earlier for b in a.befores), c.before), c.after))
     return answers
@@ -106,7 +115,8 @@ def correct_events(
         return a, b
 
     visibility = BallVisibility(by_frame)
-    answers = standing_answers(corrections)
+    # "I don't know" takes back an earlier answer, and leaves the candidate as it is.
+    answers = [a for a in standing_answers(corrections) if a.after != UNKNOWN]
     rows, unplaced = [], 0
     for answer in answers:
         event = answer.after

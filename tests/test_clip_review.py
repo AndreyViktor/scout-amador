@@ -12,7 +12,8 @@ from scout_amador.core.errors import ScoutError
 from scout_amador.pipeline.clip_review import open_clips
 from scout_amador.pipeline.register import register
 from scout_amador.review import corrections
-from scout_amador.review.clip_review.server import byte_range, make_server
+from scout_amador.review.clip_review.server import make_server
+from scout_amador.review.local_server import byte_range
 
 LIST = "file,start_s,end_s,goals,attacks\na.mp4,1.0,9.5,left,1\nb.mp4,20.0,28.0,right,1\n"
 DRAFT = 'file,start_s,end_s,label,sure,note\na.mp4,1.0,9.5,shot,no,"Low, wide"\nb.mp4,21.0,28.0,goal,yes,\n'

@@ -1,6 +1,7 @@
 """The scout command."""
 
 import json
+import tempfile
 import webbrowser
 from enum import StrEnum
 from http.server import ThreadingHTTPServer
@@ -289,6 +290,31 @@ def review_clips(
 
     ws, _ = _open(game)
     _serve(make_server(open_clips(ws), port), browser)
+
+
+@app.command()
+def review(
+    game: GameId,
+    config: ConfigFile = None,
+    port: int = 8768,
+    browser: Annotated[bool, typer.Option(help="Open the page.")] = True,
+) -> None:
+    """Watch the seconds behind each doubt of the last run and answer it, in the browser."""
+    from scout_amador.pipeline.doubt_review import open_doubts
+    from scout_amador.review.doubt_review.server import make_server
+
+    ws, settings = _open(game, config)
+    # The clips are footage, and show this run's numbers: they go when the page is closed.
+    with tempfile.TemporaryDirectory(prefix="scout-review-") as folder:
+        session = open_doubts(ws, settings, Path(folder))
+        if not session.doubts:
+            typer.echo(f"nothing to review: the last run of {ws.id} left no doubts")
+            return
+        try:
+            _serve(make_server(session, port), browser)
+        finally:
+            session.close()
+    typer.echo(f"apply the answers with: scout run {ws.id}")
 
 
 @app.command()

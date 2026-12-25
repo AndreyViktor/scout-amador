@@ -49,8 +49,9 @@
 
 ## Done for corrections (M4)
 
-- What a person says about an event or a player's team goes in `corrections.jsonl`, and every `scout run` applies it. A corrected event is `reviewed`, and stays so with other settings and other player numbers: [check](evidence/T404.md), [why it works this way](decisions/020-applying-corrections.md). Only tests write such lines so far: the page is T405. The next `scout run` of each game redoes `events` and what follows it once, but not detection.
+- What a person says about an event or a player's team goes in `corrections.jsonl`, and every `scout run` applies it. A corrected event is `reviewed`, and stays so with other settings and other player numbers: [check](evidence/T404.md), [why it works this way](decisions/020-applying-corrections.md). The next `scout run` of each game redoes `events` and what follows it once, but not detection.
 - The review queue starts with the doubts whose answer could change the most events, and each row says why it is there: [check](evidence/T403.md), [why this order](decisions/021-review-order.md). The next `scout run` of each game redoes `review` and `report` once.
+- `scout review <game>` plays the seconds behind each doubt, with the people in doubt marked, and saves yes, no or "I don't know": [check](evidence/T405.md), [why this way](decisions/025-answers-to-doubts.md). **Nobody has used the page in a browser yet.** It refuses runs from before the `cuts` stage, so tabela and longer_video need `scout run` again first. Detection isn't redone.
 
 ## Done for the final score (M3)
 
@@ -70,7 +71,7 @@
 
 ## Next step
 
-- **Claude, with [Flexus](flexus.md):** T405.
+- **The user, now:** try the page of T405: `scout run tabela`, then `scout review tabela`. Only its server and its clips have tests: [what to look at](evidence/T405.md#to-try-by-hand). Timing a full game is T406, which waits for T402.
 - **The user, first:** copy [two recordings](evidence/T109.md#two-recordings-to-copy-again) from OneDrive again, of 2026-09-02 and 2026-09-23. They can't be added whole as they are, and the split keeps each file's fingerprint.
 - **The user, then Claude in a normal session:** confirm that [every dated folder](evidence/T107.md#limits) in `data/incoming/` is a game, and that all beyond the 5 tune and 5 holdout ones are train. Then run `scout games split` on the real `data/`, before anything is labelled, and copy `registry.json` to the backup. Then T110: `scout games add <date>` for each game, with its files in the registry's order, and `scout moments <date>`. Change [the amounts](decisions/024-moments-to-label.md) before that, if at all.
 - **Claude, in a normal session:** the test drafts of T112, which the user allowed on 2026-12-24 ([the command](evidence/T111.md#for-t112) needs another `--name`), and T207, WASB in the benchmark, the next step of [improving the ball tracker](decisions/019-ball-tracker-next.md) that needs no labels. T206, which decides on motion, waits for the tune clips (T201).
@@ -100,8 +101,7 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 | The score commands refuse holdout games, so there is no way yet to give the final score on them | T313 |
 | `scout export` accepts tune games, though training labels should come only from train | None yet |
 | No training notebook yet | T301, T305 |
-| No page saves corrections to events and teams. The engine applies them if they are in the log | T405 |
-| No correction can say whether two tracks are one player, so the answer to an `id_switch` doubt can't be applied | None yet |
+| Answers about tracks and stretches without the ball are saved, but no stage applies them, so those doubts stay in the queue: [why](decisions/025-answers-to-doubts.md) | None yet |
 | Only the servers behind the web pages have tests. The pages themselves are checked by hand | None yet |
 
 ## Known problems

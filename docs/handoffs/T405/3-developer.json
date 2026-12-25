@@ -1,0 +1,61 @@
+{
+  "version": "0.4.0",
+  "task": "T405",
+  "role": "developer",
+  "summary": "scout review <game> plays the seconds behind each doubt of the last run, with the people in doubt marked, and saves yes, no or unknown at once. The next scout run applies the answers about events and teams; the others are kept in doubt lines. Every clip of tabela and longer_video was made and every doubt answered in a temporary folder. The page itself has not been tried in a browser.",
+  "evidence": ["docs/evidence/T405.md"],
+  "decisions": [
+    "A changed team is said again for the events of that player that already have a yes in the same queue, or the saved event would contradict the team. The plan didn't say this",
+    "An answer about other people at the same times, from an earlier run, isn't shown as the answer to this event",
+    "A run whose tables have team names that the settings don't have is refused, because an answer with them would stop the next run",
+    "after of an event line goes through a wrap validator, not a union of types, so its error messages keep naming the same fields",
+    "LocalHandler now ignores a browser that closes the connection, for every local page: waiting for a clip makes it common, and it printed a traceback",
+    "The session waits for the clip being made before the temporary folder is removed",
+    "The plan's ball_gap_s 0.2 alone gives no ball_gap in the scene, because the path search fills it. The tests also set ball_path.max_gap_s to 0.3"
+  ],
+  "deviations": [],
+  "components": [
+    {"path": "src/scout_amador/pipeline/doubt_review.py", "symbols": ["open_doubts", "frame_parts"]},
+    {"path": "src/scout_amador/review/doubt_review/server.py", "symbols": ["DoubtSession", "make_server"]},
+    {"path": "src/scout_amador/review/doubt_review/ui.html", "symbols": []},
+    {"path": "src/scout_amador/review/corrections.py", "symbols": ["EventCorrection", "DoubtCorrection", "read_doubts"]},
+    {"path": "src/scout_amador/pipeline/corrections.py", "symbols": ["Answer", "standing_answers", "correct_events"]},
+    {"path": "src/scout_amador/review/local_server.py", "symbols": ["LocalHandler", "byte_range"]},
+    {"path": "src/scout_amador/render/overlay.py", "symbols": ["draw"]},
+    {"path": "src/scout_amador/pipeline/overlay.py", "symbols": ["render_overlay"]},
+    {"path": "src/scout_amador/core/config.py", "symbols": ["ReviewPageConfig"]},
+    {"path": "src/scout_amador/cli/main.py", "symbols": ["review"]}
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_doubt_review.py",
+      "symbols": [
+        "test_the_page_gets_every_doubt_in_the_order_of_the_queue",
+        "test_the_parts_of_a_doubt_hold_every_frame_once",
+        "test_the_people_in_doubt_are_the_ones_marked",
+        "test_answers_are_still_there_when_the_page_opens_again",
+        "test_the_same_answer_twice_is_one_line_and_a_change_is_another",
+        "test_the_teams_of_a_yes_give_its_type",
+        "test_not_knowing_takes_back_a_yes_and_the_doubt_returns",
+        "test_answers_about_tracks_and_the_ball_redo_nothing",
+        "test_a_changed_team_reaches_the_other_doubts_about_that_player",
+        "test_a_bad_answer_saves_nothing",
+        "test_the_server_plays_and_saves_and_refuses_other_websites",
+        "test_an_empty_queue_is_said_and_is_no_error"
+      ]
+    },
+    {
+      "path": "tests/test_corrections.py",
+      "symbols": [
+        "test_an_event_nobody_can_tell_stays_a_candidate_and_takes_back_an_answer",
+        "test_only_unknown_is_accepted_in_place_of_an_event",
+        "test_a_bad_doubt_line_is_refused_by_its_time"
+      ]
+    }
+  ],
+  "test_changes": [
+    {"path": "tests/test_doubt_review.py", "reason": "Adds the cases for C1 to C5 after the tester's test, which is unchanged, and the imports they need"},
+    {"path": "tests/test_corrections.py", "reason": "Adds cases at the end for the unknown answer and the doubt line. The existing tests are unchanged"},
+    {"path": "tests/test_clip_review.py", "reason": "Only the import of byte_range, which moved to review/local_server.py"}
+  ]
+}

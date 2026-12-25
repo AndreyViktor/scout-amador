@@ -1,6 +1,5 @@
 """Local web server behind the page for labelling attack clips. The page itself is ui.html."""
 
-import re
 import threading
 from collections.abc import Callable
 from http.server import ThreadingHTTPServer
@@ -13,7 +12,6 @@ from ..local_server import LocalHandler
 
 UI = Path(__file__).with_name("ui.html")
 LABELS = ("goal", "shot", "defense", "out", "nothing", "unsure")
-_RANGE = re.compile(r"bytes=(\d*)-(\d*)")
 
 
 class ClipSession:
@@ -48,21 +46,6 @@ class ClipSession:
             clip["label"] = label
 
 
-def byte_range(header: str | None, size: int) -> tuple[int, int] | None:
-    """First and last byte asked for. None means the whole file; ValueError means it can't be served."""
-    match = _RANGE.fullmatch(header or "")
-    if not match or match.group(1) == match.group(2) == "":
-        return None
-    first, last = match.groups()
-    if first == "":  # the last n bytes
-        start, end = max(0, size - int(last)), size - 1
-    else:
-        start, end = int(first), min(int(last or size - 1), size - 1)
-    if start > end:
-        raise ValueError("range outside the file")
-    return start, end
-
-
 def make_server(session: ClipSession, port: int) -> ThreadingHTTPServer:
     class Handler(LocalHandler):
         def do_GET(self) -> None:
@@ -78,35 +61,6 @@ def make_server(session: ClipSession, port: int) -> ThreadingHTTPServer:
             if clip is None or not clip.exists():
                 return self.reply(404, b"not found", "text/plain")
             return self.send_clip(clip)
-
-        def send_clip(self, clip: Path) -> None:
-            """Browsers ask for videos in parts, and Safari plays nothing without them."""
-            size = clip.stat().st_size
-            try:
-                part = byte_range(self.headers.get("Range"), size)
-            except ValueError:
-                self.send_response(416)
-                self.send_header("Content-Range", f"bytes */{size}")
-                self.send_header("Content-Length", "0")
-                return self.end_headers()
-            start, end = part or (0, size - 1)
-            self.send_response(206 if part else 200)
-            self.send_header("Content-Type", "video/mp4")
-            self.send_header("Accept-Ranges", "bytes")
-            self.send_header("Content-Length", str(end - start + 1))
-            self.send_header("Cache-Control", "no-store")
-            if part:
-                self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
-            self.end_headers()
-            try:
-                with open(clip, "rb") as f:
-                    f.seek(start)
-                    left = end - start + 1
-                    while left and (data := f.read(min(left, 1 << 20))):
-                        self.wfile.write(data)
-                        left -= len(data)
-            except (BrokenPipeError, ConnectionResetError):
-                self.close_connection = True  # the browser moved on to another clip
 
         def do_POST(self) -> None:
             if not self.local():
