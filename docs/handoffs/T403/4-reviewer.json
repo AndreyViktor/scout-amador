@@ -1,0 +1,57 @@
+{
+  "version": "0.4.0",
+  "task": "T403",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved: the order and the texts follow the plan's rule. I ran the evidence script again in a temporary folder: same 26 and 19 rows, counts and first rows as docs/evidence/T403.md. Against the review_queue of ff8cfdd on the same tables, the rows are the same except for the order and why. I tried 22 wrong versions of flags.py in a scratch copy: 21 fail a test. The other only changes the words of a link doubt when player 0 has fewer events. In the sandbox 620 tests pass, and only the 4 failures and 12 errors that the evidence lists remain. One finding doesn't block: R1, a sentence about joined short tracks that can be false.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_review_order.py: the RED through the pipeline, and one unit test for each way of counting, with tracklet and player numbers that differ. Counting reviewed events as waiting, using tracklet numbers, taking the player with more events in a link doubt, or dropping the check that the track is alone makes a test fail. On the two clips, the teams missing in events are those of P13 (6) and P21 (4), and of P25 (3) and P17 (2), as the queue says."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_review_order.py: test_equal_counts_go_by_kind, test_then_the_longer_one_goes_first, test_lengths_that_look_the_same_go_by_time and test_the_order_of_the_tables_does_not_matter. Dropping the kind, the length, the rounding or the time, or swapping two kinds, makes a test fail."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "tests/test_review_order.py: exact texts for each kind with 0, 1 and more events where the kind allows it, and test_what_each_row_says_gives_its_place, which rebuilds the order from the texts. Every row of the two clips has a why that agrees with its place. R1 is about the cause given for a joined short track, not its place."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "On both clips the old and new code give the same rows in the five old columns. The assertions of tests/test_review.py are unchanged, tests/test_linking_stage.py and tests/test_corrections.py weren't touched and pass, and test_a_game_with_nothing_gets_an_empty_queue_with_every_column checks the schema. In pipeline/dag.py only review changes, so earlier stages keep their keys."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "medium",
+      "category": "implementation_defect",
+      "origin": "planning",
+      "criterion": "C3",
+      "file": "src/scout_amador/review/flags.py",
+      "problem": "A short track that linking joined to others always says \"no known event depends on it\" and counts 0, even when that track itself made an event. In the pipeline scene SceneWithBall([280.0, 100.0], [140.0, 280.0]), tracklet 2 is the only one of P1 that holds the ball, and the only event, P0->P1, comes from it. Its row still says that no known event depends on it, and it ranks after every event. If the join is wrong or the track is noise, that event is wrong too, so a person who trusts the row would skip it. The count of 0 is what the plan and ADR-021 decided; the sentence is false. On tabela and longer_video no joined short track holds the ball, so no row there is wrong.",
+      "correction": "Say only what is known, such as \"counts 0: linking already joined it to other tracks, as P1\", or count the events whose possession came from that track, which needs possession_frames. Test it with the scene above, or with a joined short track that made an event.",
+      "cause": {
+        "description": "short_tracks looks only at how many tracklets the player has, not at which of them had the ball. The plan took a joined track's events to be mostly from the other pieces. I ran the scene in a scratch copy and read the row",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_review.py",
+      "approved": true,
+      "reason": "Developer, e5522b3..86592bd: the helper queue and one direct call pass the new tracklet_players table, with each tracklet as its own player. No assertion changed."
+    },
+    {
+      "path": "tests/test_review_order.py",
+      "approved": true,
+      "reason": "Developer, e5522b3..86592bd: only adds lines. The tester's RED test is unchanged, and the new tests compare exact texts and orders."
+    }
+  ]
+}
