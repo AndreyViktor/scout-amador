@@ -1,0 +1,31 @@
+{
+  "version": "0.4.0",
+  "task": "T216",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_a_tracklet_is_cut_where_the_shirt_changes_colour_for_good",
+    "cause": "ModuleNotFoundError: No module named 'scout_amador.tracking.cuts'"
+  },
+  "tests": [
+    {
+      "path": "tests/test_cuts.py",
+      "symbols": [
+        "test_a_tracklet_is_cut_where_the_shirt_changes_colour_for_good",
+        "boxes",
+        "votes"
+      ],
+      "criteria": [
+        "C1"
+      ]
+    }
+  ],
+  "fixtures": [],
+  "limitations": [
+    "Covers only the hand example of C1: one cut, at 2.0 s, with its new number 8, and the tracklets that must stay whole. The other examples of test_strategy (cuts, and tracklets that must not be cut) are not written yet",
+    "The minimum share and the minimum seconds on each side (cuts.min_change, cuts.min_colour_s) are not tested: the example only uses the defaults",
+    "The rest of C2 is not tested: the other columns of the boxes, the cuts table when it is empty, and the order of the rows",
+    "C3, C4, C5 and C6 have no test yet. Their verifications in the plan are for the developer to write, and for the reviewer to check",
+    "The full suite also fails in this sandbox, not from this change: three tests in tests/test_attacks.py fail on the video encoder (Cannot create compression session), and tests in tests/test_labels.py and tests/test_clip_review.py fail with PermissionError on a local port"
+  ]
+}
