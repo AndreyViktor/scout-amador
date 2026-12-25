@@ -16,6 +16,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, task-evidence, progress, lint, format, test.
 
-**State:** planned. Next are the failing tests.
+**State:** the RED of C1 is written and fails with `assert 0 != 0`: both parts of the cut get player 0. Next is the linking rule.
 
 **Blockers:** none.

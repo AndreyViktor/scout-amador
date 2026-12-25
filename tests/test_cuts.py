@@ -217,6 +217,17 @@ def test_each_part_has_its_own_team_and_player(two_shirts, tmp_path, monkeypatch
     assert (drawn[11], drawn[12]) == (before, after)
 
 
+def test_linking_does_not_join_the_two_parts_of_a_cut_again(two_shirts):
+    # Both parts are uncertain and the colour limit lets them join, so only the cut can keep them apart.
+    redone(two_shirts, teams={"min_votes": 1000}, linking={"max_colour_distance": 1})
+    runs = latest_runs(two_shirts)
+    [(_, before, after)] = read_table(runs["cuts"], "cuts").rows()
+    players = dict(
+        read_table(runs["linking"], "tracklet_players").select("tracklet_id", "player_id").iter_rows()
+    )
+    assert players[before] != players[after]
+
+
 def test_a_colour_setting_redoes_the_cuts_but_not_tracking(two_shirts):
     redone(two_shirts)
     after_teams = ["linking", "possession", "events", "review", "report"]
