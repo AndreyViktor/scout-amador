@@ -1,0 +1,82 @@
+{
+  "version": "0.4.0",
+  "task": "T405",
+  "role": "reviewer",
+  "verdict": "changes_requested",
+  "summary": "One defect blocks: a later team change silently rewrites an earlier yes, also when the two places are on different tracklets, and the next run saves it as a reviewed event that nobody confirmed (R1). The rest holds. I ran the evidence's script again on both clips and got the same counts. I also checked on the real tables that the teams shown match the events table in all 36 event doubts, that the places are at the doubts' times, and that every tracklet of a joined player is marked. I changed one team in each of those 36 doubts: the answered event came out right every time. I ran the page's script in Node with a stand-in for the DOM and the server: answers, teams, parts, keys, a clip that fails and a stopped command behave as documented. Nobody has used it in a real browser yet. The tests that need a port ran only in the Runner's gate.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "docs/evidence/T405.md, whose script I ran again: 30 and 25 clips, each with the expected number of frames. test_the_page_gets_every_doubt_in_the_order_of_the_queue and test_the_parts_of_a_doubt_hold_every_frame_once. On the real tables, the marked tracklets are those of the people in doubt in all 55 doubts. The page's script, run with a stand-in for the DOM, plays the parts in order and goes on to the next doubt."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "test_answers_are_still_there_when_the_page_opens_again and test_the_same_answer_twice_is_one_line_and_a_change_is_another. In the trial on both clips, a new session finds every answer again, and after the next run the event doubts left are those answered unknown, with that answer."
+    },
+    {
+      "criterion": "C3",
+      "status": "not_proven",
+      "evidence": "What the next run applies isn't always what was answered: R1. Without a later team change, or with one on the same tracklet, it is right: the RED test, test_the_teams_of_a_yes_give_its_type, and my 36 single changes on the real tables."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "test_not_knowing_takes_back_a_yes_and_the_doubt_returns, test_answers_about_tracks_and_the_ball_redo_nothing and test_an_event_nobody_can_tell_stays_a_candidate_and_takes_back_an_answer. With the filter of unknown answers taken out of correct_events, the tests fail."
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "test_a_bad_answer_saves_nothing, the tests of each refusal at the start, test_an_empty_queue_is_said_and_is_no_error, and in the Runner's gate test_the_server_plays_and_saves_and_refuses_other_websites. The tests fail without the check of the team names or of the video."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "high",
+      "category": "implementation_defect",
+      "origin": "implementation",
+      "criterion": "C3",
+      "file": "src/scout_amador/review/doubt_review/server.py",
+      "problem": "_save_event says every earlier yes about the same player again with the new team, without looking at which tracklet each place is on. A player can be several tracklets, and linking joins some of different people. Reproduced on tabela's real tables: yes to doubt 14 of the page (P49, on #36, shown red and kept), then P49 is given black in doubt 16, where it is #20. The log gets a second line for the first event, and the next run saves it as a reviewed turnover from black to red, while tracklet_teams still has #36 as red. The team line itself is right: it goes to #20 only, and linking then splits the two. The page also shows black for P49 in every other doubt, whichever tracklet it is on.",
+      "correction": "A yes keeps a known team that the person saw and kept, unless the change is about the same tracklet. A change on another tracklet may at most fill in a team that was uncertain. The team shown and preselected in other doubts should follow the same rule, or the next yes there saves the wrong team. Test it with one player made of two tracklets with known teams, through run_pipeline: the first event keeps its team, and the second has the new one. Update ADR-025 and stage-contracts.md, which describe the present rule.",
+      "consequence": "Someone who answers both doubts correctly, about two people that linking joined by mistake, gets a wrong team and often a wrong type (turnover for pass) in the first event. It is saved as reviewed with high confidence, so it leaves the queue, and nothing on the page or in the run says that the answer was changed. T216 lists wrong joins on both real clips, some of them of tracklets cut because the shirt changed colour.",
+      "cause": {
+        "description": "The session knows people only by player number, and the rule assumes that a player is always one person with one team. The log and the next run go by tracklet.",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R2",
+      "severity": "medium",
+      "category": "missing_coverage",
+      "origin": "testing",
+      "criterion": "C1",
+      "file": "tests/test_doubt_review.py",
+      "problem": "The made-up scene has only uncertain teams and one tracklet per player, so parts of open_doubts can break with all the tests that need no port passing. I tried each of these: known teams of the run shown as uncertain, which would make a yes save possession_change; teams saved in the log not shown when the page opens again; only one tracklet of a joined player marked; the first box of the first track saved for an id_switch instead of its last; the team saved as `before` always uncertain; the two teams of an earlier yes forgotten on opening, which adds a repeated line. The code is right today, as I checked on the real tables.",
+      "correction": "Add a scene, or tables made by hand, with a player of two tracklets and a known team. Expect the team shown before and after an answer on reopening, both tracklets marked, the time of both places of an id_switch, `before` of a changed known team, and no new line for the same yes after reopening.",
+      "cause": {
+        "description": "All the cases of open_doubts use the scene of tests/test_corrections.py, where nothing is joined and no team is known.",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_clip_review.py",
+      "approved": true,
+      "reason": "Only the import of byte_range, which moved to review/local_server.py. No test changed."
+    },
+    {
+      "path": "tests/test_corrections.py",
+      "approved": true,
+      "reason": "Only new cases at the end, for unknown and for doubt lines. The existing ones are the same."
+    },
+    {
+      "path": "tests/test_doubt_review.py",
+      "approved": true,
+      "reason": "The tester's test is unchanged, and the rest is new. test_a_changed_team_reaches_the_other_doubts_about_that_player doesn't say which tracklet each place is on, so it needs that when R1 is fixed."
+    }
+  ]
+}
