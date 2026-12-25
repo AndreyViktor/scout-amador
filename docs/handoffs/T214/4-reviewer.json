@@ -1,0 +1,95 @@
+{
+  "version": "0.4.0",
+  "task": "T214",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved. The command, run again on both clips and on new runs in a temporary copy, since removed, gives every figure in the evidence. A recount I wrote apart, with another way of matching boxes, gives the same figures, changes and wrong joins. I made 22 changes to the code in a scratch copy: the tests caught 15. Six of the others are R1 and R3, and I checked those rules by hand. The seventh picks another saved run that fits, which must have the same listed rows. R2 is a name shown in the message about a list written the wrong way round. The suite has only the sandbox's failures: 4 failed, 12 errors. One slip of mine: mktemp failed, so a first script tried to write at the root of the disk. The sandbox refused it, and nothing was created or removed.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_player_score.py::test_players_are_scored_on_the_hand_example: the RED failed because the module didn't exist, and it passes unchanged. My recount gives the same figures on both clips. I called score_players on joins after a change of person: right, wrong and not judged came out as they should. No test covers those (R1)."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "The second hand example, and the tests of a lost person, a far box, two boxes over one and frames that only one run has. Without the limit on overlap, or with the wrong row of the list, they fail. On the new runs of both clips, my recount agrees with the command."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "The tests of changes, holes, short stretches and joins not judged. Without the extra frame, the time tolerance or the first pass over short holes, they fail. The rules they miss I checked by hand (R3)."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "tests/test_player_score.py: the whole output, no name in it, and no file changed, with another run as the last one. On the real clips it found the list's run by itself, scored both kinds of run, and printed no name."
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "One test for each refusal in the plan, with the file or the game in the message. Taking out either check in fits, or the one on first frames that go up, makes a test fail. Nothing is scored in any case. One kind of bad list shows a name in its message (R2)."
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "docs/evidence/T214.md: I got every figure again, with its commands' steps. The changes and right joins of the lists' own runs match docs/evidence/T213.md. I searched the page, the diff and the commit messages for all 24 names in the lists: the only match is `out`, as the English word and in T213's sense."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "medium",
+      "category": "missing_coverage",
+      "origin": "testing",
+      "criterion": "C1",
+      "file": "tests/test_player_score.py",
+      "problem": "No test has a join whose first tracklet changes person before it ends. If _joins compared the first stretch of that tracklet instead of its last, every test would pass, but the joins would be miscounted: on the new run of longer_video, 3 right and 5 wrong instead of 6 and 2. The code itself is right today.",
+      "correction": "Add a case with tracklet 1 as ana and then bia, joined to tracklet 2. The join is right if 2 is bia, wrong if 2 is ana, and not judged if 1 ends with a long nameless stretch.",
+      "cause": {
+        "description": "In the hand examples, the tracklet that changes person is never the first of a join",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R2",
+      "severity": "medium",
+      "category": "implementation_defect",
+      "origin": "implementation",
+      "criterion": "C5",
+      "file": "src/scout_amador/evaluation/players.py",
+      "problem": "A refused list can show a person's name. If names is written the wrong way round, such as {\"names\": {\"zulmira\": [1, 2]}}, the message has 'names.zulmira.0: Input should be a valid array'. _problem hides the name only in the error about the key, but pydantic also reports the values under that key, with the key in their position. The list is still refused, and a list that is read never shows a name.",
+      "correction": "In _problem, leave out any key that isn't a whole number, also in errors about the values under it. Add to the bad lists a name as the key with a bad value: today's case has a good value, so it can't catch this.",
+      "cause": {
+        "description": "The position of an error includes the key, and the key is the name when the list is the wrong way round",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R3",
+      "severity": "medium",
+      "category": "missing_coverage",
+      "origin": "testing",
+      "criterion": "C3",
+      "file": "tests/test_player_score.py",
+      "problem": "Four smaller rules can break with all the tests passing: a tracklet with only short stretches takes the shortest name instead of the longest, or loses the long nameless stretch beside it; people_listed counts ? as a person; score_run ignores scoring.same_box_iou and scoring.min_stretch_s and uses fixed values; and boxes that share exactly same_box_iou get no name. The code itself is right today.",
+      "correction": "Check which name stays through a join with a tracklet of that person, also with a long nameless stretch at the edge. Expect people_listed 1 for a list with ana and ?. Run the command with --config and a min_stretch_s that removes the change. Add a pair of boxes that share exactly half.",
+      "cause": {
+        "description": "The tests check how many people are found, not which one, and only use the default settings",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_footage.py",
+      "approved": true,
+      "reason": "The draft opus56-t112 is in clip01's labels, so an exact list of drafts can't hold. The test still requires the three from the lab, and its other checks are unchanged. The deviation is declared."
+    },
+    {
+      "path": "tests/test_player_score.py",
+      "approved": true,
+      "reason": "The diff only adds imports, helpers and cases. The tester's test and its example are untouched."
+    }
+  ]
+}
