@@ -27,6 +27,8 @@ scout = "scout_amador.cli.main:main"
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.9"]
 analysis = ["duckdb>=1.1"]
+# To train the detector (T301). On this Mac: uv sync --group train
+train = ["rfdetr[train]==1.13.2"]
 
 [build-system]
 requires = ["hatchling"]
@@ -39,6 +41,9 @@ packages = ["src/scout_amador"]
 "configs/default.yaml" = "scout_amador/default.yaml"
 
 [tool.uv]
+# rfdetr[train] asks for roboflow, which only uploads to their service, and brings a second
+# OpenCV that overwrites ours.
+override-dependencies = ["roboflow ; sys_platform == 'never'"]
 # One lockfile for both runtimes: MPS on the Mac, CUDA on Linux (ADR-002).
 environments = [
     "sys_platform == 'darwin' and platform_machine == 'arm64'",
