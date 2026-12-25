@@ -8,11 +8,13 @@ from scout_amador.evaluation.possession import read_players, read_possession, sc
 from scout_amador.storage.workspace import Workspace
 
 from .runner import MANIFEST, latest_runs
+from .split import refuse_holdout
 from .stage import read_table
 
 
 def score_game(ws: Workspace, labels_path: Path, players_path: Path | None = None) -> dict:
     """The score by team, and by player if there is a list that says who each tracklet of the run is."""
+    refuse_holdout(ws)
     info, runs = ws.info, latest_runs(ws)
     possessions = read_table(runs["possession"], "possessions")
     if "player_id" not in possessions.columns:

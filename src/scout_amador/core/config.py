@@ -166,6 +166,12 @@ class SpeedConfig(Section):
     batches: list[Annotated[int, Field(ge=1)]] = Field(min_length=1)
 
 
+class SplitConfig(Section):
+    tune: int = Field(ge=1)
+    holdout: int = Field(ge=1)
+    never_holdout: list[str]
+
+
 class EngineConfig(Section):
     pitch: PitchConfig
     detect: DetectConfig
@@ -183,6 +189,7 @@ class EngineConfig(Section):
     draft: DraftConfig
     export: ExportConfig
     speed: SpeedConfig
+    split: SplitConfig
 
 
 def default_config_path() -> Path:

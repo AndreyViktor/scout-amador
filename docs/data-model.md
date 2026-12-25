@@ -51,6 +51,21 @@ data/games/<id>/
 
 A game and a clip have the same layout. `data/` is never committed. Here it is a link to `../scout-amador-data`, which is itself a link to a folder on an external drive, so the drive must be connected. It is outside the repo so that Flexus's sessions can't change it ([ADR-017](decisions/017-flexus.md)). `SCOUT_DATA` points to another folder.
 
+### The game registry
+
+```
+data/incoming/<date>/  full recordings as the camera made them, one folder per game, YYYY-MM-DD. Never changed
+data/registry.json     every game and its place in the split, written by scout games split
+```
+
+`registry.json` holds a list, `games`, in order of date. Which games are holdout or tune is never written in the repo.
+
+| Field | Meaning |
+|---|---|
+| `id` | The game's date, as its folder is called |
+| `place` | `train`, `tune` or `holdout`: [the split](evaluation.md#splits) |
+| `files` | In playing order, each with its `path` inside `data/` and its `fingerprint`, the same one as in `game.json`. Files that are gone stay in the list |
+
 ## Tables from the pipeline
 
 **`frames`** (detect, in parts): `frame`, `time_s`. One row per analysed frame.

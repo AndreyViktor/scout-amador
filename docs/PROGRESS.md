@@ -17,6 +17,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, task-evidence, progress, lint, format, test. No session writes in `data/`, and the repo never says which games are holdout.
 
-**State:** RED written. `test_one_command_gives_every_game_its_place` fails because `scout games split` doesn't exist yet. The other criteria have no test yet. Next is the developer.
+**State:** built, with tests for the four criteria: [evidence](evidence/T107.md). Next is the review.
 
 **Blockers:** none. The docs say 40 games, but `incoming/` has 48 dated folders. The plan keeps 5 for tune and 5 for holdout, and the rest are train. The user should confirm that before the command runs on the real `data/`.

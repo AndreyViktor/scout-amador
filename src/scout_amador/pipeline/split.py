@@ -1,0 +1,90 @@
+"""Give every game its place in the split, and keep holdout games out of tuning and training (ADR-023)."""
+
+from collections.abc import Callable
+from pathlib import Path
+
+from scout_amador.core.config import SplitConfig
+from scout_amador.core.errors import ScoutError
+from scout_amador.storage.games import (
+    GameFile,
+    RegisteredGame,
+    Registry,
+    choose_places,
+    find_games,
+    playing_order,
+)
+from scout_amador.storage.workspace import Workspace
+
+
+def split_games(root: Path, config: SplitConfig, say: Callable[[str], None] = lambda _: None) -> Registry:
+    """Update data/registry.json with the games in incoming/. Nothing is written if anything is refused."""
+    found, skipped = find_games(root)
+    if not found:
+        raise ScoutError(f"no game in {root / 'incoming'}; put each game's videos in incoming/<date>/")
+    old = Registry.load(root)
+    saved = {g.id: g for g in old.games} if old else {}
+    places = choose_places(found, {i: g.place for i, g in saved.items()}, config)
+    games, missing = [], []
+    for game_id in sorted(places):
+        here = found.get(game_id, [])
+        gone = _gone(saved[game_id].files if game_id in saved else [], here)
+        if gone:
+            missing.append(game_id)
+        games.append(RegisteredGame(id=game_id, place=places[game_id], files=_in_order(here, gone)))
+    _refuse_shared_videos(games)
+    registry = Registry(games=games)
+    registry.save(root)
+
+    for g in games:
+        say(f"{g.id}  {len(g.files)} files  {g.place}")
+    count = list(places.values()).count
+    say(f"{len(games)} games: {count('train')} train, {count('tune')} tune, {count('holdout')} holdout")
+    if skipped:
+        say(f"skipped, not a date or no video in it: {', '.join(skipped)}")
+    if missing:
+        say(f"files missing, place kept: {', '.join(missing)}")
+    return registry
+
+
+def _gone(before: list[GameFile], here: list[GameFile]) -> list[GameFile]:
+    """The saved files that are no longer there, by name or by content. They still identify the game."""
+    paths, prints = {f.path for f in here}, {f.fingerprint for f in here}
+    return [f for f in before if f.path not in paths and f.fingerprint not in prints]
+
+
+def _in_order(here: list[GameFile], gone: list[GameFile]) -> list[GameFile]:
+    if not gone or not here:
+        return here or gone
+    last = (10**4, 0)  # after any recording number
+    return sorted([*here, *gone], key=lambda f: playing_order(Path(f.path).name) or last)
+
+
+def _refuse_shared_videos(games: list[RegisteredGame]) -> None:
+    """The same video in two games could be on both sides of the split."""
+    seen: dict[str, str] = {}
+    for f in (f for g in games for f in g.files):
+        if f.fingerprint in seen:
+            raise ScoutError(f"{f.path} is the same video as {seen[f.fingerprint]}")
+        seen[f.fingerprint] = f.path
+
+
+def refuse_holdout(ws: Workspace) -> None:
+    """Stop if the game or clip is from a holdout game. Whatever tunes or trains calls this first."""
+    registry = Registry.load(ws.root)
+    if registry is None:
+        return
+    holdout = [g for g in registry.games if g.place == "holdout"]
+    known = Workspace.ids(ws.root)
+    name, seen = ws.id, set()
+    while name not in seen:
+        seen.add(name)
+        info = Workspace.open(ws.root, name).info if name in known else None
+        prints = {f.fingerprint for f in info.files} if info else set()
+        for game in holdout:
+            # The id also covers a game that was encoded again, or that is no longer in games/.
+            named = name == game.id or name.startswith(f"{game.id}-")
+            if named or prints & {f.fingerprint for f in game.files}:
+                raise ScoutError(f"{ws.id!r} is from {game.id}, a holdout game: never tune or train on it")
+        if info is None or info.cut_from is None:
+            return
+        name = info.cut_from.game

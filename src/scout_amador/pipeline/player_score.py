@@ -10,11 +10,13 @@ from scout_amador.evaluation.players import Who, fits, read_who, score_players
 from scout_amador.storage.workspace import Workspace
 
 from .runner import MANIFEST, latest_runs
+from .split import refuse_holdout
 from .stage import read_table
 
 
 def score_run(ws: Workspace, config: EngineConfig) -> dict:
     """The score of the last run, and in `own_run` whether the list was made on that same run."""
+    refuse_holdout(ws)
     runs = latest_runs(ws)
     if "linking" not in runs:
         raise ScoutError(f"the last run of {ws.id!r} is from before linking; use `scout run {ws.id}` again")

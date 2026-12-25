@@ -23,6 +23,8 @@ from scout_amador.motion.candidates import motion_candidates, to_gray
 from scout_amador.storage.workspace import Workspace
 from scout_amador.tracking.ball import filter_candidates, track_ball
 
+from .split import refuse_holdout
+
 #: Candidates below this score are ignored, as in the lab benchmark.
 MIN_SCORE = 0.05
 PERSON_SCORE = 0.3
@@ -120,6 +122,7 @@ def run_benchmark(
     ws: Workspace, spec: str, config: EngineConfig, say: Callable[[str], None] = lambda _: None
 ) -> dict:
     """Score one model spec, and add the result to the clip's benchmark/results.json."""
+    refuse_holdout(ws)
     store = LabelStore(ws.labels_dir)
     meta, labels = store.meta(), store.labels()
     if labels is None:

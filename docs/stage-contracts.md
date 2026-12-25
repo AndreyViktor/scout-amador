@@ -172,6 +172,18 @@ frame,time_s,x,y,visibility,source
 
 Anything else is rejected, with the reasons. Nothing is repaired silently.
 
+### The split
+
+`scout games split` finds the games in `data/incoming/<date>/`, gives each new one a place, and saves [the registry](data-model.md#the-game-registry). It reads the first and last MiB of each video, and changes nothing in `incoming/`. **Settings:** `split`, from `configs/default.yaml` only. No stage reads it. [Why it works this way](decisions/023-game-split.md).
+
+- **Places:** by a hash of the date, first holdout, then tune, and the rest train. Games in `split.never_holdout` are passed over for holdout.
+- **Running it again** adds new games and files. A place that was saved never changes, even if the game's files are gone, which the output says.
+- **Playing order:** `GOPRnnnn`, then `GO01nnnn`, `GO02nnnn` and so on. A game with a single file may have any name.
+- **Skipped,** and named in the output: folders that aren't a date, or have no `.mp4`. Loose files and hidden ones are ignored.
+- **Refused, and nothing is written:** no games, too few to fill tune and holdout and leave one for train, several files in a game not named as a GoPro does, the same video twice, a saved holdout game that is now in `split.never_holdout`, and a registry that can't be read.
+
+**Holdout games are refused** by `scout export`, `scout bench`, `scout score-attacks`, `scout score-possession` and `scout score-players`, before any work. A game or clip counts as holdout if one of its files is in a holdout game, if it was cut from one, also through another clip, or if its id is the date or starts with it and `-`. Everything else, such as cutting, labelling and `scout run`, still works on them. Without a registry nothing is refused.
+
 ### Cutting a clip for labelling
 
 `scout clip <game> --at <second> --seconds <length>` cuts a part of a game and adds it to the data folder as a clip, ready for `scout label`. Both options are required. The time counts over all the files of the game.
@@ -194,7 +206,7 @@ Anything else is rejected, with the reasons. Nothing is repaired silently.
 - **Refused:** a clip without labels, or with no frame to export.
 - **Exporting again** replaces that format's whole folder, so keep nothing of your own in it. If it is refused or interrupted, the earlier export stays. Labels are only read. Missing frames are extracted first, as the label tool does.
 
-The folder holds footage, so [the privacy rules](risks-and-hypotheses.md#privacy) apply to every copy of it. The command doesn't check whether a clip comes from a holdout game.
+The folder holds footage, so [the privacy rules](risks-and-hypotheses.md#privacy) apply to every copy of it. Clips from a holdout game are [refused](#the-split).
 
 **COCO** is for box detectors. The images are `<clip>-<frame>.jpg`, next to `_annotations.coco.json`, with one class, `ball`. It is the layout RF-DETR reads as a `train/` or `valid/` folder. The box is a square of one size, centred on the label and scaled to the frame height. At the edge of the image it isn't cut, so it can have negative corners: [ADR-018](decisions/018-ball-box.md). **Setting:** `export.ball_box_px`, which no stage reads.
 

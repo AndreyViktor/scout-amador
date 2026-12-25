@@ -71,6 +71,7 @@ class Workspace:
     def __init__(self, root: Path, game_id: str):
         if not _ID.fullmatch(game_id):
             raise ScoutError(f"bad game id {game_id!r}: use lowercase letters, digits, - and _")
+        self.root = root
         self.dir = root / "games" / game_id
         self.id = game_id
 

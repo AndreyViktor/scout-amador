@@ -71,6 +71,14 @@ def games_add(
     typer.echo(f"added {ws.dir}")
 
 
+@games.command("split")
+def games_split() -> None:
+    """Give every game in incoming/ its place: train, tune or holdout. A saved place never changes."""
+    from scout_amador.pipeline.split import split_games
+
+    split_games(data_root(), load_config().split, typer.echo)
+
+
 @app.command()
 def run(
     game: GameId,

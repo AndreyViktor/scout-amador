@@ -184,3 +184,12 @@ speed:
   seconds: 20
   # Images given to the detector at once. TensorRT is measured with the largest only.
   batches: [1, 4, 8]
+
+# Only `scout games split` reads this, and only from this file. No stage does. Games that already have a place
+# keep it, whatever changes here (ADR-023).
+split:
+  # Whole games of each kind. All the others are train.
+  tune: 5
+  holdout: 5
+  # Games the engine was built or tuned on. In quotes, because YAML turns a bare date into a date object.
+  never_holdout: ["2026-11-11", "2026-12-09", "2026-12-13", "2026-12-16"]

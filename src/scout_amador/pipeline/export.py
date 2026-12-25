@@ -14,6 +14,7 @@ from scout_amador.labels.store import LabelMeta, LabelStore
 from scout_amador.storage.workspace import Workspace
 
 from .label import extract_missing_frames
+from .split import refuse_holdout
 
 #: The name RF-DETR looks for, in the same folder as the images.
 COCO_FILE = "_annotations.coco.json"
@@ -37,6 +38,7 @@ def export_wasb(ws: Workspace, target: Path, say: Callable[[str], None]) -> Wasb
 
 
 def _read_labels(ws: Workspace) -> tuple[pl.DataFrame, LabelMeta]:
+    refuse_holdout(ws)
     store = LabelStore(ws.labels_dir)
     labels = store.labels()
     if labels is None:
