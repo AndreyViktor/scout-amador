@@ -25,7 +25,9 @@ class Scene:
 
     def __call__(self, rgb):
         n = round(rgb[10, 10].mean() / 10)
-        xs = self.early if n < 10 else self.late if n >= 14 else []
+        return self.people(self.early if n < 10 else self.late if n >= 14 else [])
+
+    def people(self, xs):
         boxes = np.array([[x - 15.0, 100.0, x + 15.0, 180.0] for x in xs]).reshape(-1, 4)
         count = len(xs)
         return Detections(boxes, np.full(count, 0.9), np.ones(count, bool), np.zeros(count, bool))
@@ -97,8 +99,13 @@ def test_both_sides_of_a_tie_go_to_the_review_queue_with_their_times(video, tmp_
 
 def test_a_game_with_nobody_in_it_still_runs(video, tmp_path, monkeypatch):
     runs = run_scene(video, tmp_path, monkeypatch, early=[], late=[])
-    for name in ("tracklet_players", "link_doubts"):
-        saved = read_table(runs["linking"], name)
+    saved_by = {
+        "linking": ("tracklet_players", "link_doubts"),
+        "possession": ("possessions",),
+        "events": ("events",),
+    }
+    for stage, name in ((s, n) for s, names in saved_by.items() for n in names):
+        saved = read_table(runs[stage], name)
         assert saved.is_empty() and saved.columns == list(SCHEMAS[name])
     assert "report" in runs
 
@@ -133,24 +140,36 @@ def test_the_overlay_gets_the_player_of_each_tracklet(video, tmp_path, monkeypat
     assert drawn == {(before, before), (after, before)}
 
 
-def test_a_linking_setting_redoes_linking_and_the_review_only(video, tmp_path, monkeypatch):
+def test_a_linking_setting_redoes_linking_and_what_reads_it_only(video, tmp_path, monkeypatch):
     run_scene(video, tmp_path, monkeypatch, early=[100.0], late=[140.0])
     game = Workspace.open(tmp_path / "data", "scene")
     done = run_pipeline(DEFAULT_STAGES, game, load_config({"linking": {"tie_margin": 0.3}}))
-    assert [n for n, r in done.items() if not r.cached] == ["linking", "review", "report"]
+    assert [n for n, r in done.items() if not r.cached] == [
+        "linking",
+        "possession",
+        "events",
+        "review",
+        "report",
+    ]
 
 
 class SceneWithBall(Scene):
     """The scene, and a ball 8 px wide at the feet: 12 px right in even frames, left in odd ones.
 
     The ball shows only while the person does, so the person keeps the ball across the gap, then gets it back.
+    With several people it is at the feet of the first.
+    Frames before `leave` are early, and those from `back` on are late.
     """
 
+    def __init__(self, early: list[float], late: list[float], leave: int = 10, back: int = 14):
+        super().__init__(early, late)
+        self.leave, self.back = leave, back
+
     def __call__(self, rgb):
-        found = super().__call__(rgb)
         n = round(rgb[10, 10].mean() / 10)
-        xs = self.early if n < 10 else self.late if n >= 14 else []
-        centres = [x + (12.0 if n % 2 == 0 else -12.0) for x in xs]
+        xs = self.early if n < self.leave else self.late if n >= self.back else []
+        found = self.people(xs)
+        centres = [x + (12.0 if n % 2 == 0 else -12.0) for x in xs[:1]]
         ball_boxes = np.array([[c - 4.0, 172.0, c + 4.0, 180.0] for c in centres]).reshape(-1, 4)
         count = len(centres)
         boxes = np.vstack([found.xyxy, ball_boxes])
@@ -171,3 +190,43 @@ def test_a_player_who_keeps_the_ball_across_a_join_makes_no_event(video, tmp_pat
     assert not read_table(runs["possession"], "possessions").is_empty()
     assert read_table(runs["events"], "events").is_empty()
     assert read_table(runs["review"], "review_queue").filter(kind="event").is_empty()
+
+
+def run_ball_scene(video, tmp_path, monkeypatch, scene):
+    monkeypatch.setattr(detect, "make_detector", lambda *a: scene)
+    game = register(tmp_path / "data", "scene", video, "clip")
+    run_pipeline(DEFAULT_STAGES, game, load_config())
+    return latest_runs(game)
+
+
+def held_by(runs, tracklet):
+    """The times when that tracklet has the ball."""
+    return read_table(runs["possession"], "possession_frames").filter(tracklet_id=tracklet)["time_s"]
+
+
+def test_a_join_makes_one_possession_from_the_first_tracklet_to_the_second(video, tmp_path, monkeypatch):
+    runs = run_ball_scene(video, tmp_path, monkeypatch, SceneWithBall([100.0], [140.0]))
+    [before], [after] = (tracklets_in(runs, f) for f in (pl.col("frame") < 10, pl.col("frame") > 13))
+    first, second = held_by(runs, before), held_by(runs, after)
+    [row] = read_table(runs["possession"], "possessions").to_dicts()
+    assert (row["player_id"], row["start_s"], row["end_s"]) == (before, first.min(), second.max())
+    assert row["frames"] == len(first) + len(second)
+
+
+def test_a_joined_player_with_two_possessions_makes_no_event(video, tmp_path, monkeypatch):
+    # The gap is longer than possession.merge_gap_s, but short enough for linking.
+    runs = run_ball_scene(video, tmp_path, monkeypatch, SceneWithBall([100.0], [140.0], leave=7, back=19))
+    held = read_table(runs["possession"], "possessions")
+    assert len(held) == 2 and held["player_id"].n_unique() == 1
+    assert len(numbers(runs)) == 2
+    assert read_table(runs["events"], "events").is_empty()
+
+
+def test_a_doubt_is_not_a_join_so_the_change_is_still_an_event(video, tmp_path, monkeypatch):
+    runs = run_ball_scene(video, tmp_path, monkeypatch, SceneWithBall([100.0], [50.0, 150.0]))
+    [before] = tracklets_in(runs, pl.col("frame") < 10)
+    [after] = [t for t in tracklets_in(runs, pl.col("frame") > 13) if len(held_by(runs, t))]
+    [event] = read_table(runs["events"], "events").to_dicts()
+    assert (event["from_player"], event["to_player"]) == (before, after) and before != after
+    [item] = read_table(runs["review"], "review_queue").filter(kind="event").to_dicts()
+    assert item["tracklets"] == f"P{before}->P{after}"

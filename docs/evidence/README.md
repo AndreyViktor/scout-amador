@@ -20,6 +20,7 @@ Don't edit an old result. Add a new file, or a dated section, when something is 
 | [T205.md](T205.md) | Motion as a second source of candidates on clip01, by zone, and what the caps cost |
 | [T210.md](T210.md) | The linking rule on tabela and longer_video, against unreviewed drafts |
 | [T211.md](T211.md) | The linking stage on tabela and longer_video, at every frame |
+| [T212.md](T212.md) | Possession and events of tabela and longer_video by tracklet and by linked player |
 | [T302.md](T302.md) | One full-width pass and 5 overlapping tiles on clip01, by zone, on the CPU |
 | Other `Txxx.md` | One for each task done with [Flexus](../flexus.md): what was checked, and the limits |
 

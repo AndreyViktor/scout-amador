@@ -77,7 +77,7 @@ The targets are in [the plan](plans/attack-clips.md#how-we-judge-it).
 - **Nobody has the ball** where there is no label, so a possession reported there is wrong.
 - **Not judged:** time labelled `unsure` is left out. Time with a team but no player is left out of the score by player only.
 - **Team and player are scored apart.** A possession with an uncertain team isn't reported by team, which lowers recall and not precision. By player it still counts.
-- **By player** needs a list that says who each tracklet of that run is. Without it, only teams are scored.
+- **By player** needs a list that says who each tracklet of that run is. Without it, only teams are scored. A possession belongs to the person the list gives for the player's number, which is their first tracklet. So when linking joins two people, the second one's time counts against the engine.
 - **No value:** a ratio with nothing to divide by is shown as `-`, not as 0.
 - **Edges count.** Nobody marks the start and end of a possession to the frame, and there is no tolerance. Possessions are often about a second long, so small differences lower the score even when the engine is right.
 - **It covers the whole clip,** not each zone.

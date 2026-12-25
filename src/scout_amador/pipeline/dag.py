@@ -43,10 +43,12 @@ def _ball(ctx: Context) -> None:
 def _possession(ctx: Context) -> None:
     c = ctx.config.possession
     by_frame = possession_by_frame(ctx.read("players", "tracklets"), ctx.read("ball", "ball"), c)
-    teams = ctx.read("teams", "tracklet_teams")
+    players, teams = ctx.read("linking", "tracklet_players"), ctx.read("teams", "tracklet_teams")
+    player_of = dict(zip(players["tracklet_id"], players["player_id"], strict=True))
     team_of = dict(zip(teams["tracklet_id"], teams["team"], strict=True))
     ctx.write("possession_frames", by_frame)
-    ctx.write("possessions", possession_segments(by_frame, team_of, ctx.workspace.info.fps, c))
+    fps = ctx.workspace.info.fps
+    ctx.write("possessions", possession_segments(by_frame, player_of, team_of, fps, c))
 
 
 def _events(ctx: Context) -> None:
@@ -77,9 +79,9 @@ DEFAULT_STAGES = (
     Stage("teams", 1, ("detect", "players"), _sections("teams"), run_teams),
     Stage("linking", 1, ("detect", "players", "teams"), _sections("linking"), run_linking),
     Stage("ball", 4, ("detect",), _sections("ball", "ball_path", "pitch"), _ball),
-    Stage("possession", 2, ("players", "teams", "ball"), _sections("possession"), _possession),
-    Stage("events", 1, ("possession",), _sections("events"), _events),
-    Stage("review", 2, ("events", "players", "linking", "ball"), _sections("review"), _review),
+    Stage("possession", 3, ("players", "teams", "linking", "ball"), _sections("possession"), _possession),
+    Stage("events", 2, ("possession",), _sections("events"), _events),
+    Stage("review", 3, ("events", "players", "linking", "ball"), _sections("review"), _review),
     Stage("report", 2, ("teams", "ball", "possession", "events", "review"), _detect_settings, run_report),
 )
 

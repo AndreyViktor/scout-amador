@@ -99,7 +99,7 @@ A game and a clip have the same layout. `data/` is never committed. Here it is a
 
 **`possession_frames`** (possession): one row per frame. `frame`, `time_s`, `tracklet_id` (null if nobody has the ball), `ball_visible` (true only where the ball was `detected`).
 
-**`possessions`** (possession): `start_s`, `end_s`, `tracklet_id`, `team`, `frames`, `state`.
+**`possessions`** (possession): one row per stretch of a player. `start_s`, `end_s`, `player_id` (as in `tracklet_players`), `team` (the known team of any of the player's tracklets, or `uncertain`), `frames` (those with the ball, in all of the player's tracklets), `state`.
 
 **`events`** (events)
 
@@ -107,14 +107,14 @@ A game and a clip have the same layout. `data/` is never committed. Here it is a
 |---|---|---|
 | `time_s` | float | When the first player last had the ball |
 | `type` | string | `pass_candidate`, `turnover_candidate`, or `possession_change` when a team is uncertain |
-| `from_tracklet`, `from_team`, `to_tracklet`, `to_team` | int, string | |
+| `from_player`, `from_team`, `to_player`, `to_team` | int, string | Two different player numbers, as in `tracklet_players`, and their teams |
 | `gap_s` | float | Time between the two possessions |
 | `ball_visible_in_gap` | float | Share of frames in the gap where the ball was seen |
 | `confidence` | string | `medium` or `low`. Rules alone never give `high` |
 | `flags` | string | Any of `team_unknown`, `long_gap`, `ball_not_visible`, joined by `;` |
 | `state` | string | `inferred` |
 
-**`review_queue`** (review): `time_s`, `end_s`, `kind` (`event`, `short_track`, `id_switch`, `ball_gap`), `reason`, `tracklets`. Every `id_switch` is a row of `link_doubts`, with the same times.
+**`review_queue`** (review): `time_s`, `end_s`, `kind` (`event`, `short_track`, `id_switch`, `ball_gap`), `reason`, `tracklets`. In `tracklets`, an `event` has player numbers with a `P`, as in the overlay, such as `P3->P7`. The other kinds have tracklet numbers. Every `id_switch` is a row of `link_doubts`, with the same times.
 
 **`attacks`** (attacks): one row per visit of the ball to a goal region. `start_s`, `end_s` (first and last sighting), `goal` (`left` or `right`), `sightings`, `best_score`, `clip`, `state`.
 
@@ -191,7 +191,7 @@ tracklet,player
 
 | Column | Meaning |
 |---|---|
-| `tracklet` | The number, without `#`, once each. Every tracklet in `possessions` must be here; the others may be |
+| `tracklet` | The number, without `#`, once each. Every player number in `possessions` must be here: it is the player's first tracklet, the number after `P` in the overlay. The others may be |
 | `player` | The name, as in the labels. A player can have several tracklets. For someone who isn't in the labels, such as a referee, use any other name |
 
 **The list is for one run.** When players are tracked again, the numbers can mean other people. The command only notices if a number is missing or doesn't exist, so write the list again.

@@ -12,7 +12,7 @@ from scout_amador.storage.workspace import GameInfo, SourceFile, Workspace
 FPS = 10.0
 FRAMES = 120  # 12 s at 10 fps
 
-# Engine: start_s, end_s (its last frame included), tracklet, team, frames.
+# Engine: start_s, end_s (its last frame included), player number, team, frames.
 ENGINE = [
     (0.5, 2.4, 1, "red", 20),
     (2.5, 3.9, 2, "red", 15),
@@ -33,8 +33,8 @@ LABELS = [
 
 def _possessions():
     rows = [
-        {"start_s": s, "end_s": e, "tracklet_id": t, "team": team, "frames": n, "state": "inferred"}
-        for s, e, t, team, n in ENGINE
+        {"start_s": s, "end_s": e, "player_id": p, "team": team, "frames": n, "state": "inferred"}
+        for s, e, p, team, n in ENGINE
     ]
     return table("possessions", rows)
 
@@ -86,12 +86,12 @@ def _label(start_s, end_s, team="red", player="ana") -> dict:
     return {"start_s": start_s, "end_s": end_s, "team": team, "player": player}
 
 
-def _held(start_s, end_s, tracklet=1, team="red") -> dict:
+def _held(start_s, end_s, player=1, team="red") -> dict:
     frames = round((end_s - start_s) * FPS) + 1
     return {
         "start_s": start_s,
         "end_s": end_s,
-        "tracklet_id": tracklet,
+        "player_id": player,
         "team": team,
         "frames": frames,
         "state": "inferred",
@@ -336,5 +336,14 @@ def test_a_game_without_a_run_is_refused(game, tmp_path):
     from scout_amador.pipeline.possession_score import score_game
 
     (game.runs_dir / "latest.json").unlink()
+    with pytest.raises(ScoutError, match="scout run clip1"):
+        score_game(game, _labels_file(tmp_path))
+
+
+def test_a_run_from_before_possession_went_by_player_is_refused(game, tmp_path):
+    from scout_amador.pipeline.possession_score import score_game
+
+    old = _possessions().rename({"player_id": "tracklet_id"})
+    old.write_parquet(game.runs_dir / "possession/k2/possessions.parquet")
     with pytest.raises(ScoutError, match="scout run clip1"):
         score_game(game, _labels_file(tmp_path))

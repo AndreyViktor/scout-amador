@@ -60,6 +60,15 @@ def test_tracks_that_linking_did_not_doubt_are_not_listed(config):
     assert queue(track(1, 0, 20) + track(2, 25, 50, x=120), config) == []
 
 
+def test_a_weak_event_names_its_players_as_the_overlay_does(config):
+    event = {"time_s": 1.0, "type": "possession_change", "from_player": 3, "to_player": 7, "gap_s": 0.5}
+    rows = [{**event, "confidence": c, "flags": "team_unknown"} for c in ("low", "medium")]
+    tables = table("events", rows), table("tracklets"), table("link_doubts"), ball(set(range(60)))
+    [item] = review_queue(*tables, config.review).to_dicts()
+    assert (item["kind"], item["tracklets"]) == ("event", "P3->P7")
+    assert (item["time_s"], item["end_s"]) == (1.0, 1.5)
+
+
 def test_short_tracks_are_flagged(config):
     items = queue(track(1, 0, 50) + track(2, 30, 33, x=900), config)
     assert [(i["kind"], i["tracklets"]) for i in items] == [("short_track", "2")]

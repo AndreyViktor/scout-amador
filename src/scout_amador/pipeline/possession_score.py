@@ -15,13 +15,15 @@ def score_game(ws: Workspace, labels_path: Path, players_path: Path | None = Non
     """The score by team, and by player if there is a list that says who each tracklet of the run is."""
     info, runs = ws.info, latest_runs(ws)
     possessions = read_table(runs["possession"], "possessions")
+    if "player_id" not in possessions.columns:
+        raise ScoutError(f"the last run of {ws.id!r} is from an older version; use `scout run {ws.id}` again")
     names = json.loads((runs["teams"] / MANIFEST).read_text())["settings"]["teams"]["names"]
     labels = read_possession(labels_path, names, info.frames / info.fps)
     players = None
     if players_path is not None:
         players = read_players(players_path)
         tracklets = set(read_table(runs["teams"], "tracklet_teams")["tracklet_id"])
-        _check_players(players_path, players, set(possessions["tracklet_id"]), tracklets)
+        _check_players(players_path, players, set(possessions["player_id"]), tracklets)
     return score_possession(possessions, labels, info.frames, info.fps, players)
 
 
@@ -32,7 +34,8 @@ def _check_players(path: Path, players: dict[int, str], holders: set[int], track
         )
     if missing := sorted(holders - players.keys()):
         raise ScoutError(
-            f"{path} must say who every tracklet with a possession is; missing: {_join(missing)}"
+            f"{path} must say who every player with a possession is, by the number after P in the overlay; "
+            f"missing: {_join(missing)}"
         )
 
 

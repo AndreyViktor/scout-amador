@@ -42,17 +42,17 @@ What each stage reads, writes and does. Columns are in [data-model.md](data-mode
 
 ## possession
 
-- **Reads:** `tracklets`, `tracklet_teams`, `ball`. **Settings:** `possession`.
+- **Reads:** `tracklets`, `tracklet_teams`, `tracklet_players`, `ball`. **Settings:** `possession`.
 - **Writes:** `possession_frames`, `possessions`.
-- **Does:** the player whose feet are nearest to the ball has it, if they are within `max_distance` player heights. Only a `detected` ball counts: a filled position gives nobody the ball. Short losses don't end a possession, and very short possessions are dropped.
-- **Limits:** a ball flying past a player counts as near them. No ball means no possession.
+- **Does:** the player whose feet are nearest to the ball has it, if they are within `max_distance` player heights. Only a `detected` ball counts: a filled position gives nobody the ball. Tracklets that linking joined count as one player. Short losses don't end a possession, and very short possessions are dropped. The team is the known one of any of the player's tracklets.
+- **Limits:** a wrong join gives one person's possession to another. A ball flying past a player counts as near them. No ball means no possession.
 
 ## events
 
 - **Reads:** `possessions`, `possession_frames`. **Settings:** `events`.
 - **Writes:** `events`.
-- **Does:** turns each pair of consecutive possessions into a candidate. Same team is a pass, different teams a turnover, and an uncertain team a change of possession. Long or unseen gaps lower the confidence.
-- **Limits:** no shots, goals or restarts. A broken track looks like a pass from a player to themselves: possession and events don't use the linked players until T212.
+- **Does:** turns each pair of consecutive possessions of two players into a candidate. Two in a row by the same player make none, however long the gap. Same team is a pass, different teams a turnover, and an uncertain team a change of possession. Long or unseen gaps lower the confidence.
+- **Limits:** no shots, goals or restarts. A broken track that linking didn't join can still look like a pass from a player to themselves. A wrong join hides a real pass, and nothing warns about it. A pass and its return give no event if the other player's touch wasn't seen.
 
 ## review
 
@@ -89,7 +89,7 @@ Runs with `scout attacks`, not with `scout run`.
 
 ### Possession score
 
-`scout score-possession <game> <labels.csv> [--players <players.csv>]` says how much of the time the last `scout run` was right about who had the ball: [definitions](evaluation.md#possession). It reads `possessions`, `tracklet_teams`, the team names that run used, and [the two files](data-model.md#labels). It runs no stage and writes nothing. If settings changed since the last run, it still scores that run. A file with a mistake is refused, and then nothing is scored.
+`scout score-possession <game> <labels.csv> [--players <players.csv>]` says how much of the time the last `scout run` was right about who had the ball: [definitions](evaluation.md#possession). It reads `possessions`, `tracklet_teams`, the team names that run used, and [the two files](data-model.md#labels). It runs no stage and writes nothing. If settings changed since the last run, it still scores that run. A run from before possession went by player is refused: use `scout run` again. A file with a mistake is refused, and then nothing is scored.
 
 ### Cleaning
 

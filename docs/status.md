@@ -39,7 +39,8 @@
 - The `ball` stage uses it, and so do `scout bench` and `scout attacks`. Short gaps are filled and marked `inferred`, and a filled position gives nobody possession. **The attack clips didn't get better:** the game of 2026-11-11 has as many goals and shots with a clip as before, and at a few looks per second the search chooses almost the same balls as the baseline: [check](evidence/T204.md).
 - The tracker can use motion blobs beside the detector's candidates, and `scout bench` compares the two by zone. **On clip01 motion helps the tracker little:** the ball is among the candidates far more often, but the search finds only a few more, none in the air, and reports many more wrong balls. The default is still the detector only: [check](evidence/T205.md).
 - The rule that links broken tracks exists as a function, `link_tracklets`: [a rough check](evidence/T210.md).
-- The `linking` stage uses it in every `scout run`, and saves which player each tracklet belongs to. The joins it wasn't sure about are the `id_switch` items of the review queue. The overlay shows the player's number beside the tracklet's, such as `#29 P10`: [check](evidence/T211.md). Possession and events still go by tracklet.
+- The `linking` stage uses it in every `scout run`, and saves which player each tracklet belongs to. The joins it wasn't sure about are the `id_switch` items of the review queue. The overlay shows the player's number beside the tracklet's, such as `#29 P10`: [check](evidence/T211.md).
+- Possession and events go by linked player, so a joined track no longer looks like a pass to oneself. On tabela and longer_video at every frame that changes little: [check](evidence/T212.md). A run from before this needs `scout run` again before `scout score-possession`. Detection isn't redone.
 
 ## Done for the final score (M3)
 
@@ -59,7 +60,7 @@
 
 ## Next step
 
-- **Claude:** T207, WASB with its published weights in the benchmark, the next step of [improving the ball tracker](decisions/019-ball-tracker-next.md) that needs no labels. T206, which decides on motion, waits for the tune clips (T201). For linking, T212 comes next: possession and events by player. [Flexus](flexus.md) does the coding tasks.
+- **Claude:** T207, WASB with its published weights in the benchmark, the next step of [improving the ball tracker](decisions/019-ball-tracker-next.md) that needs no labels. T206, which decides on motion, waits for the tune clips (T201). For linking, T214 waits for the user's T213. [Flexus](flexus.md) does the coding tasks.
 - **The user, for M1:** T118, renting an L4 for [the speed test](evidence/T117.md#for-t118). And T112, allowing a few test drafts on the Claude subscription. [The command](evidence/T111.md#for-t112) needs another `--name`.
 - **The user, for M2:** T213, saying who is who on tabela and longer_video. `uv run scout run tabela --overlay`, and the same for `longer_video`, writes `overlay.mp4` in the game's folder. The list goes by the tracklet's number, the one after `#`, and is good only for that run.
 
@@ -79,7 +80,7 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 | Nothing has run on Linux or CUDA. The lockfile covers it, untested | T118 |
 | At a few looks per second the path search fills no gaps, and mostly picks the strongest candidate: [why](evidence/T204.md#what-the-divided-price-does) | None yet |
 | Motion candidates are saved but not used by default. With them the search [doesn't pick the ball in the air](evidence/T205.md), though it is often there | T206, T207 |
-| Possession and events don't use the linked players yet, so a player with a broken track can seem to pass to themselves | T212 |
+| A wrong join hides a real pass, and nothing warns about it: [limits](evidence/T212.md#limits) | T214 |
 | How often linking is right isn't known: it was only compared with unreviewed drafts | T213, T214 |
 | No training notebook yet | T301, T305 |
 | Corrections cover ball and clip labels only | T404, T405 |

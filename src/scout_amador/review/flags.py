@@ -29,7 +29,7 @@ def weak_events(events: pl.DataFrame) -> list[dict]:
             "event",
             e["time_s"],
             f"{e['type']} with low confidence ({e['flags'] or 'weak evidence'})",
-            f"{e['from_tracklet']}->{e['to_tracklet']}",
+            f"P{e['from_player']}->P{e['to_player']}",
             e["time_s"] + e["gap_s"],
         )
         for e in events.filter(pl.col("confidence") == "low").iter_rows(named=True)

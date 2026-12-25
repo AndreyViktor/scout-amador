@@ -15,6 +15,8 @@ def candidate_events(possessions: pl.DataFrame, by_frame: pl.DataFrame, c: Event
     visibility = BallVisibility(by_frame)
     events = []
     for a, b in pairwise(possessions.iter_rows(named=True)):
+        if a["player_id"] == b["player_id"]:
+            continue  # they lost the ball and got it back: nobody else was seen with it
         gap = b["start_s"] - a["end_s"]
         visible = visibility.between(a["end_s"], b["start_s"])
         flags = []
@@ -32,9 +34,9 @@ def candidate_events(possessions: pl.DataFrame, by_frame: pl.DataFrame, c: Event
             {
                 "time_s": a["end_s"],
                 "type": kind,
-                "from_tracklet": a["tracklet_id"],
+                "from_player": a["player_id"],
                 "from_team": a["team"],
-                "to_tracklet": b["tracklet_id"],
+                "to_player": b["player_id"],
                 "to_team": b["team"],
                 "gap_s": gap,
                 "ball_visible_in_gap": visible,

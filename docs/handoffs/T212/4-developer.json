@@ -1,0 +1,34 @@
+{
+  "version": "0.4.0",
+  "task": "T212",
+  "role": "developer",
+  "summary": "Possessions and events go by linked player. Two possessions in a row by one player make no event, the team comes from any of the player's tracklets, the review queue shows P3->P7, and score-possession looks people up by player number and refuses an older run. At every frame the two clips had only one event from a player to themselves, within one tracklet; at 5 looks a second each had one from a joined track.",
+  "evidence": ["docs/evidence/T212.md"],
+  "decisions": [
+    "The main count uses the full every-frame runs now saved in data/ for both clips, which are what scout run really gives. The count at 5 looks a second that the plan asked for is there too",
+    "An older run is recognised by possessions having no player_id, and is refused even when only teams are scored",
+    "The message about a missing player says that the number is the one after P in the overlay, and keeps `missing: 3, 5`"
+  ],
+  "deviations": [],
+  "components": [
+    {"path": "src/scout_amador/core/schemas.py", "symbols": ["SCHEMAS"]},
+    {"path": "src/scout_amador/events/possession.py", "symbols": ["possession_segments"]},
+    {"path": "src/scout_amador/events/rules.py", "symbols": ["candidate_events"]},
+    {"path": "src/scout_amador/pipeline/dag.py", "symbols": ["_possession", "DEFAULT_STAGES"]},
+    {"path": "src/scout_amador/review/flags.py", "symbols": ["weak_events"]},
+    {"path": "src/scout_amador/evaluation/possession.py", "symbols": ["score_possession"]},
+    {"path": "src/scout_amador/pipeline/possession_score.py", "symbols": ["score_game", "_check_players"]}
+  ],
+  "tests_added": [
+    {"path": "tests/test_events.py", "symbols": ["test_the_pieces_of_one_player_are_one_possession", "test_a_player_has_the_known_team_of_any_of_their_tracklets", "test_a_player_never_makes_an_event_with_themselves", "test_the_event_after_a_ball_got_back_starts_at_the_second_possession", "test_a_real_possession_in_between_makes_two_events"]},
+    {"path": "tests/test_linking_stage.py", "symbols": ["test_a_join_makes_one_possession_from_the_first_tracklet_to_the_second", "test_a_joined_player_with_two_possessions_makes_no_event", "test_a_doubt_is_not_a_join_so_the_change_is_still_an_event"]},
+    {"path": "tests/test_review.py", "symbols": ["test_a_weak_event_names_its_players_as_the_overlay_does"]},
+    {"path": "tests/test_possession_score.py", "symbols": ["test_a_run_from_before_possession_went_by_player_is_refused"]}
+  ],
+  "test_changes": [
+    {"path": "tests/test_events.py", "reason": "Adds cases for C1, C2 and C4. The helpers segments and events use the new signature of possession_segments and the player_id column, through a new helper, possessions. The existing tests keep their inputs and expected results"},
+    {"path": "tests/test_linking_stage.py", "reason": "Adds three pipeline tests. The test of what a linking setting redoes now expects possession and events too, and was renamed for that. The test of a game with nobody also checks the empty possessions and events. Scene gets a helper, people, and SceneWithBall takes its frame limits as arguments and gives the ball to the first person only. The RED test is unchanged"},
+    {"path": "tests/test_review.py", "reason": "Only adds the test of the text of an event's item"},
+    {"path": "tests/test_possession_score.py", "reason": "The helpers _possessions and _held write player_id in place of tracklet_id, with the same numbers and expected results. Adds the test that an older run is refused"}
+  ]
+}

@@ -85,7 +85,7 @@ def score_possession(
 ) -> dict:
     """Seconds labelled, reported and right, with recall and precision, by team and by player.
 
-    `players` says who each tracklet with a possession is. Without it, `players` in the result is None.
+    `players` says who each player number with a possession is. Without it, `players` in the result is None.
     """
     # Divided by NumPy, as the saved time_s was: polars can differ in the last digit and lose an edge frame.
     times = np.arange(frames) / fps
@@ -106,7 +106,7 @@ def score_possession(
         who = labelled(r["player"] or _NOBODY for r in labels)
         # Someone has the ball, but the label doesn't say who.
         judged = sure & ((teams == _NOBODY) | (who != _NOBODY))
-        given = reported(players[r["tracklet_id"]] for r in rows)
+        given = reported(players[r["player_id"]] for r in rows)
         score["players"] = _score(who[judged], given[judged], fps)
     return score
 

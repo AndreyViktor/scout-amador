@@ -57,7 +57,7 @@ SCHEMAS: dict[str, dict[str, pl.DataType | type[pl.DataType]]] = {
     "possessions": {
         "start_s": pl.Float64,
         "end_s": pl.Float64,
-        "tracklet_id": pl.Int64,
+        "player_id": pl.Int64,
         "team": pl.String,
         "frames": pl.Int64,
         "state": pl.String,
@@ -65,9 +65,9 @@ SCHEMAS: dict[str, dict[str, pl.DataType | type[pl.DataType]]] = {
     "events": {
         "time_s": pl.Float64,
         "type": pl.String,
-        "from_tracklet": pl.Int64,
+        "from_player": pl.Int64,
         "from_team": pl.String,
-        "to_tracklet": pl.Int64,
+        "to_player": pl.Int64,
         "to_team": pl.String,
         "gap_s": pl.Float64,
         "ball_visible_in_gap": pl.Float64,

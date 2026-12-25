@@ -19,10 +19,16 @@ def by_frame(holders: list[int | None], hidden: set[int] = frozenset()):
     )
 
 
-def segments(holders, config, teams=None):
-    df = possession_segments(by_frame(holders), teams or {}, FPS, config.possession)
+def possessions(frames, config, teams=None, joined=None):
+    """`joined` gives the player of the tracklets that linking joined. The others are their own player."""
+    player_of = {t: t for t in frames["tracklet_id"].drop_nulls()} | {t: t for t in teams or {}}
+    return possession_segments(frames, player_of | (joined or {}), teams or {}, FPS, config.possession)
+
+
+def segments(holders, config, joined=None):
+    df = possessions(by_frame(holders), config, joined=joined)
     return [
-        (s["tracklet_id"], round(s["start_s"], 2), round(s["end_s"], 2), s["frames"]) for s in df.to_dicts()
+        (s["player_id"], round(s["start_s"], 2), round(s["end_s"], 2), s["frames"]) for s in df.to_dicts()
     ]
 
 
@@ -36,6 +42,30 @@ def test_one_frame_touches_are_not_possession(config):
 
 def test_a_long_loss_splits_possession(config):
     assert segments([1] * 3 + [None] * 15 + [1] * 3, config) == [(1, 0.0, 0.2, 3), (1, 1.8, 2.0, 3)]
+
+
+@pytest.mark.parametrize(
+    ("holders", "expected"),
+    [
+        ([0] * 5 + [2] * 5, [(0, 0.0, 0.9, 10)]),
+        ([0, 2], [(0, 0.0, 0.1, 2)]),  # one frame each: too short alone, enough together
+        ([0] * 5 + [None] * 8 + [2] * 5, [(0, 0.0, 1.7, 10)]),  # longer than gap_tolerance_s
+        ([0] * 5 + [1] + [2] * 5, [(0, 0.0, 1.0, 10)]),  # someone else for one frame
+        ([0] * 5 + [None] * 3 + [3] * 5, [(0, 0.0, 1.2, 10)]),  # tracklet 2 never has the ball
+        ([0] * 5 + [None] * 15 + [2] * 5, [(0, 0.0, 0.4, 5), (0, 2.0, 2.4, 5)]),
+    ],
+)
+def test_the_pieces_of_one_player_are_one_possession(holders, expected, config):
+    assert segments(holders, config, joined={0: 0, 2: 0, 3: 0}) == expected
+
+
+def test_a_player_has_the_known_team_of_any_of_their_tracklets(config):
+    teams = {1: "red", 2: "uncertain", 3: "red", 4: "uncertain"}
+    frames = by_frame([2] * 5 + [3] * 5 + [4] * 5)
+    found = possessions(frames, config, teams, joined={2: 1})
+    assert found.select("player_id", "team").rows() == [(1, "red"), (3, "red"), (4, "uncertain")]
+    kinds = candidate_events(found, frames, config.events)["type"].to_list()
+    assert kinds == ["pass_candidate", "possession_change"]
 
 
 def _player(tid, foot_x, frame=0):
@@ -81,9 +111,9 @@ def test_visibility_matches_a_direct_count():
         assert math.isclose(v.between(a, b), sum(inside) / len(inside) if inside else 1.0)
 
 
-def events(holders, teams, config, hidden=frozenset()):
+def events(holders, teams, config, hidden=frozenset(), joined=None):
     frames = by_frame(holders, hidden)
-    found = possession_segments(frames, teams, FPS, config.possession)
+    found = possessions(frames, config, teams, joined)
     return candidate_events(found, frames, config.events).to_dicts()
 
 
@@ -104,3 +134,21 @@ def test_long_unseen_gaps_are_flagged(config):
 
 def test_no_possession_means_no_events(config):
     assert events([None] * 10, {}, config) == []
+
+
+@pytest.mark.parametrize("second", [1, 2])  # the same tracklet, or another one that linking joined
+@pytest.mark.parametrize("gap", [15, 100])
+def test_a_player_never_makes_an_event_with_themselves(gap, second, config):
+    holders = [1] * 5 + [None] * gap + [second] * 5
+    assert len(segments(holders, config, joined={2: 1})) == 2
+    assert events(holders, {}, config, joined={2: 1}) == []
+
+
+def test_the_event_after_a_ball_got_back_starts_at_the_second_possession(config):
+    found = events([1] * 5 + [None] * 15 + [2] * 5 + [3] * 5, {}, config, joined={2: 1})
+    assert [(e["from_player"], e["to_player"], e["time_s"]) for e in found] == [(1, 3, 2.4)]
+
+
+def test_a_real_possession_in_between_makes_two_events(config):
+    found = events([1] * 5 + [3] * 5 + [2] * 5, {}, config, joined={2: 1})
+    assert [(e["from_player"], e["to_player"]) for e in found] == [(1, 3), (3, 1)]

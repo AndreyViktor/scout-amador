@@ -39,17 +39,26 @@ def possession_by_frame(tracklets: pl.DataFrame, ball: pl.DataFrame, c: Possessi
 
 
 def possession_segments(
-    by_frame: pl.DataFrame, team_of: dict[int, str], fps: float, c: PossessionConfig
+    by_frame: pl.DataFrame,
+    player_of: dict[int, int],
+    team_of: dict[int, str],
+    fps: float,
+    c: PossessionConfig,
 ) -> pl.DataFrame:
-    """Join frames into stretches of possession, dropping stretches too short to trust."""
+    """Join frames into stretches of possession by one player, dropping stretches too short to trust.
+
+    `player_of` and `team_of` go by tracklet. Linking never puts two known teams in one player.
+    """
+    team_of_player = {player_of[t]: team for t, team in team_of.items() if team != UNCERTAIN}
     raw: list[dict] = []
     held = by_frame.filter(pl.col("tracklet_id").is_not_null())
-    for t, tid in held.select("time_s", "tracklet_id").iter_rows():
-        if raw and raw[-1]["tracklet_id"] == tid and t - raw[-1]["end_s"] <= c.gap_tolerance_s:
+    for t, tracklet in held.select("time_s", "tracklet_id").iter_rows():
+        player = player_of[tracklet]
+        if raw and raw[-1]["player_id"] == player and t - raw[-1]["end_s"] <= c.gap_tolerance_s:
             raw[-1]["end_s"] = t
             raw[-1]["frames"] += 1
         else:
-            raw.append({"tracklet_id": tid, "start_s": t, "end_s": t, "frames": 1})
+            raw.append({"player_id": player, "start_s": t, "end_s": t, "frames": 1})
 
     min_frames = max(2, math.ceil(c.min_segment_s * fps))
     joined: list[dict] = []
@@ -57,13 +66,13 @@ def possession_segments(
         if s["frames"] < min_frames:
             continue
         last = joined[-1] if joined else None
-        if last and last["tracklet_id"] == s["tracklet_id"] and s["start_s"] - last["end_s"] <= c.merge_gap_s:
+        if last and last["player_id"] == s["player_id"] and s["start_s"] - last["end_s"] <= c.merge_gap_s:
             last["end_s"] = s["end_s"]
             last["frames"] += s["frames"]
         else:
             joined.append(s)
     for s in joined:
-        s["team"] = team_of.get(s["tracklet_id"], UNCERTAIN)
+        s["team"] = team_of_player.get(s["player_id"], UNCERTAIN)
         s["state"] = State.INFERRED.value
     return table("possessions", joined)
 
