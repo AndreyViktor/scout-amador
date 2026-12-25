@@ -1,0 +1,260 @@
+{
+  "version": "0.4.0",
+  "task": "T107",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "One command, `scout games split`, finds every game in data/incoming/<date>/, gives each one a place (train, tune or holdout) and saves it all in data/registry.json: the game's id, which is its date, its files in playing order with their fingerprints, and its place. 5 games are holdout, 5 tune, and all the others train.",
+      "verification": "tests/test_split.py, suggested RED: test_one_command_gives_every_game_its_place runs the command on the hand example in `test_strategy` and expects exactly the places given there. It fails today because the command doesn't exist. Another test checks the order GOPR, GO01, GO02, GO03 and the relative paths."
+    },
+    {
+      "id": "C2",
+      "criterion": "The same games always get the same places. The order in which the folder is read doesn't matter, nor does the machine. A second run leaves every place as it was. A game that arrives later gets a place without moving another, and a game whose files are gone keeps its own.",
+      "verification": "tests/test_split.py: the exact places of the hand example, from ids in two orders. A second run leaves the file byte for byte the same. After adding a game with an id that hashes before the others, the earlier places are unchanged. After removing the folder of a holdout game, it is still there as holdout, and the command says that its files are missing."
+    },
+    {
+      "id": "C3",
+      "criterion": "The games we have used, 2026-12-09, 2026-12-13 and 2026-12-16, and 2026-11-11 are never put in holdout.",
+      "verification": "tests/test_split.py: in the hand example 2026-11-11 would be holdout without the rule. A second case excludes all games but 5, and the holdout is exactly those 5. A third reads the four dates from the real defaults. A saved holdout game that is later added to the list is refused, and nothing is written."
+    },
+    {
+      "id": "C4",
+      "criterion": "Commands that tune or train refuse a holdout game and any clip cut from one, before doing any work: `scout export`, `scout bench`, `scout score-attacks`, `scout score-possession` and `scout score-players`. Train and tune games, clips that can't be linked to a game, and a data folder without a registry work as today. Commands that prepare or label a holdout clip still work.",
+      "verification": "tests/test_split.py, one parametrized test over the five commands: each is refused with a message that names the game and says holdout, and writes nothing. The same workspace isn't refused for that reason when its game is train. Further cases for the ways to recognise a game in `test_strategy`. The existing tests of the five commands pass unchanged."
+    }
+  ],
+  "steps": [
+    "Settings: a section `split` in configs/default.yaml with tune: 5, holdout: 5 and never_holdout: the four dates, in quotes, because YAML turns a bare date into a date object. SplitConfig in core/config.py: both sizes at least 1, never_holdout a list of strings. Say in the comment that no stage reads it.",
+    "Create storage/games.py, importing core and its own module storage/workspace.py only: pydantic models Registry, RegisteredGame (id, place, files) and GameFile (path, fingerprint), with load and save. A missing file is None. A file that can't be read or checked is a ScoutError, so the five commands stop instead of guessing. Save through a .tmp file, as pipeline/goals.py does.",
+    "In the same file, find_games(root): for each folder of incoming/ whose name is a real date YYYY-MM-DD, its .mp4 files, in any capitals and without hidden ones, in playing order. Paths are relative to the data folder. Reuse storage.workspace.fingerprint. It also returns the folders it skipped, for the command to name.",
+    "Playing order: GOPRnnnn, then GO01nnnn, GO02nnnn and so on, so sort by recording number, then by part, with PR as part 0. Sorting by name is wrong, because GO01 comes before GOPR. A single file may have any name. With several, one that doesn't follow the pattern is refused by its name.",
+    "In the same file, a pure function choose_places(ids, saved, config) -> dict of id to place. Order the ids without a saved place by the SHA-256 of the id. In that order, the first ones not in never_holdout fill the holdout up to its size, the next of all the rest fill tune up to its size, and the others are train. Saved places are never touched.",
+    "Refuse, with nothing written: no incoming/ folder or no game in it; a holdout or tune that can't be filled, or no game left for train; a saved holdout game that is in never_holdout; and the same video, by fingerprint, in two games, because it could then be on both sides.",
+    "Create pipeline/split.py: split_games(root, config, say) puts it together and returns the registry. refuse_holdout(ws) raises ScoutError if the workspace is from a holdout game.",
+    "refuse_holdout recognises the game in three ways, and any one is enough: a file's fingerprint is in the registry; the workspace has cut_from, and the game it was cut from is recognised, following cut_from; or an id on that chain, or the name in cut_from, is a registry id or starts with one plus `-`, such as 2026-11-11-part1. The last covers a game that was re-encoded, or whose folder is gone.",
+    "Give Workspace a `root` attribute, set in __init__, so that refuse_holdout finds the registry without a new argument in five functions.",
+    "Call refuse_holdout first in export._read_labels (both formats use it), bench.run_benchmark, score.score_attacks, possession_score.score_game and player_score.score_run. In the pipeline and not in cli/, because the training notebooks (T301, T305) import the package.",
+    "cli/main.py: `scout games split`, beside games list and add. One line per game with id, number of files and place, then one with the totals, the skipped folders and the games whose files are missing. It has no --config: the places must not depend on an option.",
+    "Check on the real games without writing in data/: a temporary folder with a link named `incoming` to the real one, and SCOUT_DATA pointing at it. Run the command twice, compare the two files, and remove the folder. It takes seconds: the planner's trial read all the fingerprints in about 10 s.",
+    "Write docs/evidence/T107.md and docs/decisions/023-game-split.md, link the evidence in the T107 row as [Evidências](evidence/T107.md), and update the docs in `files`. In status.md, the next step for a normal session is to run `scout games split` on the real data/."
+  ],
+  "files": [
+    {
+      "path": "tests/test_split.py",
+      "symbols": [],
+      "reason": "RED of C1, then C2 to C4",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/storage/games.py",
+      "symbols": [
+        "Registry",
+        "find_games",
+        "choose_places"
+      ],
+      "reason": "The registry file, the games in incoming/, and the rule",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/pipeline/split.py",
+      "symbols": [
+        "split_games",
+        "refuse_holdout"
+      ],
+      "reason": "Joins them, and recognises a holdout game from a workspace",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/storage/workspace.py",
+      "symbols": [
+        "Workspace"
+      ],
+      "reason": "Keeps its root"
+    },
+    {
+      "path": "src/scout_amador/pipeline/export.py",
+      "symbols": [
+        "_read_labels"
+      ],
+      "reason": "Refuses a holdout game"
+    },
+    {
+      "path": "src/scout_amador/pipeline/bench.py",
+      "symbols": [
+        "run_benchmark"
+      ],
+      "reason": "Refuses a holdout game"
+    },
+    {
+      "path": "src/scout_amador/pipeline/score.py",
+      "symbols": [
+        "score_attacks"
+      ],
+      "reason": "Refuses a holdout game"
+    },
+    {
+      "path": "src/scout_amador/pipeline/possession_score.py",
+      "symbols": [
+        "score_game"
+      ],
+      "reason": "Refuses a holdout game"
+    },
+    {
+      "path": "src/scout_amador/pipeline/player_score.py",
+      "symbols": [
+        "score_run"
+      ],
+      "reason": "Refuses a holdout game"
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "games"
+      ],
+      "reason": "The command `scout games split`"
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "EngineConfig"
+      ],
+      "reason": "SplitConfig, and its section"
+    },
+    {
+      "path": "configs/default.yaml",
+      "symbols": [
+        "split"
+      ],
+      "reason": "The sizes, and the games never in holdout"
+    },
+    {
+      "path": "README.md",
+      "symbols": [],
+      "reason": "A row for the command"
+    },
+    {
+      "path": "docs/data-model.md",
+      "symbols": [],
+      "reason": "data/registry.json and data/incoming/, beside the workspace layout"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "A section on the split under Outside the pipeline, and the Export sentence that says it doesn't check for holdout"
+    },
+    {
+      "path": "docs/evaluation.md",
+      "symbols": [],
+      "reason": "Splits: 5 tune, 5 holdout and the rest train, how it is made, and which commands refuse holdout"
+    },
+    {
+      "path": "docs/roadmap.md",
+      "symbols": [],
+      "reason": "M1 says 30/5/5 and 30 train games"
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "The storage/ and pipeline/ rows, and ADR-023"
+    },
+    {
+      "path": "docs/decisions/023-game-split.md",
+      "symbols": [],
+      "reason": "Why by a hash of the date, why saved places never move, and why the extra games go to train",
+      "new": true
+    },
+    {
+      "path": "docs/evidence/T107.md",
+      "symbols": [],
+      "reason": "What checks each criterion, the trial on the real folders in counts only, and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/evidence/README.md",
+      "symbols": [],
+      "reason": "A row for T107.md, if it holds a number that others need"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "What is done, the next step, and the gap about the final score (T313)"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T107 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/pipeline/goals.py: writes a file through .tmp and replaces it",
+    "src/scout_amador/storage/workspace.py: small pydantic models with extra=forbid, saved with model_dump_json(indent=2)",
+    "src/scout_amador/pipeline/draft.py: draft_clips checks what a workspace is before any work, and says why it refuses",
+    "src/scout_amador/pipeline/clip.py: cut_clip sets cut_from and names the clip <game>-<first frame>",
+    "tests/test_export.py: _clip builds a labelled clip without a video, and the CLI runs through CliRunner with SCOUT_DATA. CliRunner doesn't turn a ScoutError into a message: it is in result.exception",
+    "src/scout_amador/cli/main.py: games_add imports its pipeline module inside the function"
+  ],
+  "constraints": [
+    "Never write in data/. A normal session runs the real command later, as the task says",
+    "Don't write which games are holdout or tune in the repo: not in the evidence, docs, tests, handoffs or commit messages. The task keeps the split out of git. The evidence gives counts",
+    "storage/ imports core only, and tests/test_architecture.py checks it",
+    "Defaults live only in configs/default.yaml, the four dates included",
+    "Don't change the hash, or add a seed, after seeing which games it picks. The split has to be blind",
+    "Import the new modules inside each test function, so that pytest names the RED test"
+  ],
+  "dependencies": [
+    "T103: docs/evidence/README.md says which game each clip comes from",
+    "The external drive, connected, for the trial on the real folders"
+  ],
+  "decisions": [
+    "Every game gets a place, and what is left after 5 tune and 5 holdout is train. evaluation.md says 30/5/5 for 40 games, but incoming/ has 48 dated folders. With 40 games this gives the same 30/5/5",
+    "A hash of the id, not random with a seed: it needs no state, so the split comes out the same if the drive is lost, and nobody can draw again until they like it",
+    "Saved places win over the hash. Otherwise one new game could move a labelled train game into holdout, or the other way round. So a split made in two steps can differ from one made at once",
+    "The four games may be in tune or train, as the hash says. The task only keeps them out of holdout",
+    "The registry holds fingerprints, not frames or sizes. Counting frames means reading every file, and `scout games add` does it when a game is added",
+    "This command doesn't add the games to data/games/. T109 or T110 can do that with `register`, from the files in the registry",
+    "The three score commands count as tuning, because settings are chosen from what they say. `run`, `attacks`, `clip`, `label`, `draft`, `import-draft`, `mark-goals`, `review-clips`, `inspect`, `clean` and `speed` don't: T114, T312 and T313 need holdout clips cut, labelled and analysed",
+    "A clip that can't be linked to a game is allowed: clip01, tabela and longer_video are like that, and their games are never holdout. `scout clip` always saves cut_from, so new clips are recognised"
+  ],
+  "test_strategy": [
+    "Files of a few different bytes are enough: fingerprint reads any file, and the command never opens a video.",
+    "Hand example, with the real defaults: one GOPR file in each of 2027-01-01 to 2027-01-09, 2026-11-11, 2026-12-09, 2026-12-13 and 2026-12-16. Holdout: 2027-01-01, 02, 06, 07, 09. Tune: 2026-11-11, 2026-12-09, 2026-12-13, 2027-01-05, 2027-01-08. Train: 2026-12-16, 2027-01-03, 2027-01-04. The planner worked it out with hashlib. The 2027 dates are made up, so this isn't the real split.",
+    "Its order by hash is 2027-01-07, 01-02, 01-09, 2026-11-11, 2027-01-01, 01-06, 2026-12-13, 2026-12-09, 2027-01-05, 01-08, 2026-12-16, 2027-01-04, 01-03. Without never_holdout, 2026-11-11 would be holdout.",
+    "C4, recognised as holdout: a game with the file's fingerprint and an unrelated id; a clip with cut_from of that game; a clip of a clip; a game called <date>-part1 with another fingerprint; a clip whose game folder is gone but whose cut_from is the date. Not recognised: a clip without cut_from, and an id that only shares the first digits.",
+    "C4, order: the refusal comes before a missing-labels or missing-run error, so a bare workspace is enough for all five commands. For bench it comes before the detector is loaded.",
+    "Commands that must still work: `scout games list` and `scout label`'s open_session on a holdout clip."
+  ],
+  "edge_cases": [
+    "A loose video in incoming/, such as GO010934.MP4, which is a copy of one in 2026-12-09: ignored, because it is in no dated folder",
+    "A folder that isn't a date, or a dated one without videos, such as a copy not started: skipped, and named in the output",
+    "Hidden files (.DS_Store, ._GOPR0862.MP4), the subfolder sheets/ and the .csv files: ignored",
+    ".mp4 and .MP4 in the same game, as on 2026-09-23",
+    "The same file name in several games, because the camera's counter repeats: 0915 and 0920. Different videos, so not refused",
+    "A game that gets another file later: its files are updated and its place stays",
+    "A registry that can't be read: the command and the five others stop, and the file isn't replaced"
+  ],
+  "invariants": [
+    "Every existing test passes unchanged",
+    "No stage key changes: no stage declares `split`",
+    "Without data/registry.json every command works as today",
+    "The command never changes, moves or opens for writing anything in incoming/"
+  ],
+  "out_of_scope": [
+    "A way to give the final score on holdout games. T313 needs one, and should add it on purpose. Put it in the known gaps of status.md",
+    "Refusing tune games in `scout export`. evaluation.md says that only train games give training labels, but this task asks only about holdout. T109 cuts training bursts only in train games",
+    "Adding the games to data/games/, checking the videos, and choosing moments (T109, T110)",
+    "OneDrive paths (T105)",
+    "Balancing the places by venue, light or month"
+  ],
+  "risks": [
+    "The docs say 40 games and incoming/ has 48 dated folders. The user should confirm, before the command runs on the real data/, that all of them are games and that the extra ones go to train. It is one setting, and nothing is labelled yet",
+    "2026-09-30 has only a first file, so part of that game may be missing. It still gets a place",
+    "The split is random over dates, so one venue or kind of light may be missing from tune or holdout. 2026-09-09 is at another venue, by its picture",
+    "Protection starts only when the real registry exists. Until then nothing is refused"
+  ]
+}
