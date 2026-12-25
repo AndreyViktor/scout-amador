@@ -1,0 +1,62 @@
+{
+  "version": "0.4.0",
+  "task": "T109",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved. I repeated the trial on the recording of 2026-11-11 in a temporary data folder, since removed: the same six ids, 1,020 of 1,020 frames right, and the margins and sizes of the evidence. I made 18 changes to the code in a scratch copy, and tests/test_moments.py caught 17. The other one is R1. Notes that don't block: the planned refusals all come before the first cut, and a length of less than one frame is refused by cut_clip at the first moment, also with nothing cut. Changing the settings, or adding a missing file later, leaves the old clips beside the new ones. The ADR and the evidence say that the moments move, but not that the old clips stay, so T110 should start only once the amounts and the two recordings to copy again are settled. ffprobe confirms the problem of both recordings. The T110 row still says 40 games, and the evidence counts 48.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "test_a_train_game_gives_four_one_second_bursts, which failed because the command didn't exist, and test_a_tune_or_holdout_game_gives_two_fifteen_second_clips. Treating holdout as train, or starting at the middle instead of around it, makes them fail. On the real recording: four clips of 30 frames as train, two of 450 as tune."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "test_a_second_run_changes_nothing_and_a_lost_clip_is_cut_again and test_a_moment_already_cut_by_hand_is_kept. On the real recording a second run cut nothing and left every file with the same checksum. test_only_the_length_of_the_game_counts gives the same ids in another data folder."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "test_each_moment_is_in_its_own_part_of_the_game, over six frame rates and five amounts, and test_moments_are_spread_over_all_the_files_of_a_game, with a moment over the join. Counting only the first file, or moving the limit of a short game by one frame either way, makes a test fail."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "choose_moments takes only the frames, the frame rate, the amount and the length, and cut_moments reads no picture, run or setting of the game before choosing. test_only_the_length_of_the_game_counts fails if the game's config.yaml counts, and a choice that also used the fingerprint made the exact first frames fail."
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "test_what_is_refused_cuts_nothing: nine cases, each with its own message and the same files before and after. Taking out the check of the files, their order, or the game, start or length of an existing clip makes its case fail. The real recording without a registry was refused too."
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "docs/evidence/T109.md, repeated by me with my own comparison: every frame of the six clips is closest to the expected source frame among the five around it, and the next best is at least 1.51 times as different. The ids are the ones in the plan."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "medium",
+      "category": "missing_coverage",
+      "origin": "testing",
+      "criterion": "C1",
+      "file": "tests/test_moments.py",
+      "problem": "No test checks what the command itself prints. With typer.echo left out of the call in cli/main.py, all the tests pass: they check the lines only through cut_moments. scout moments would then say nothing, and a game cut without one of its files would give no sign of it. The code prints every line today, as I saw on the real recording.",
+      "correction": "In test_a_train_game_gives_four_one_second_bursts, also expect the id of each clip and the total, with the place of the game, in result.output.",
+      "cause": {
+        "description": "The two tests that run the command use result.output only as the message of a failed exit code",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_moments.py",
+      "approved": true,
+      "reason": "Only adds imports, helpers and cases after the tester's two tests, which are the same line by line"
+    }
+  ]
+}
