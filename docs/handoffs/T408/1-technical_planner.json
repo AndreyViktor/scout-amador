@@ -1,0 +1,137 @@
+{
+  "version": "0.4.0",
+  "task": "T408",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "The `short_track` row of a track that linking joined to others never says that no known event depends on it when its player is in a known event. It says how many events that player has, and that they may depend on the track.",
+      "verification": "RED in tests/test_review_order.py, through the pipeline: SceneWithBall([280.0, 100.0], [140.0, 280.0]), where tracklet 2 is joined into P1 and made the only event, P0->P1. The `why` of the short_track row of tracklet 2 has `1 event of P1 may depend on it` and not `no known event depends on it`. Fails today. The exact text for 3 events is in test_a_short_track_counts_its_events_only_if_the_player_is_that_track_alone."
+    },
+    {
+      "id": "C2",
+      "criterion": "Nothing else in the queue changes: the same rows in the same order, and the same texts for tracks that are a player alone, for players without events and for the other kinds.",
+      "verification": "The other tests of tests/test_review_order.py and tests/test_review.py pass unchanged, above all test_what_each_row_says_gives_its_place and test_doubts_that_could_change_the_most_events_come_first."
+    },
+    {
+      "id": "C3",
+      "criterion": "`scout run` writes the new text for games already run: `review` and `report` are redone once, and no earlier stage is.",
+      "verification": "The version of `review` in DEFAULT_STAGES goes from 4 to 5, and git diff of src/scout_amador/pipeline/dag.py shows no other change. The reviewer checks it."
+    }
+  ],
+  "steps": [
+    "Tester: add the pipeline test of C1 to tests/test_review_order.py. Import SceneWithBall and run_ball_scene inside the function, as the first test of that file does. Also change the expected text of tracklet 5 in test_a_short_track_counts_its_events_only_if_the_player_is_that_track_alone, and declare it in test_changes.",
+    "Tester: add a joined short track whose player has no event. It says `no known event depends on it: P<n> has none`. It can go in that same existing test.",
+    "review/flags.py, short_tracks: check first if the player has no known event, and keep the text `no known event depends on it: P4 has none`. Then, if the player has several tracklets, changes stays 0 and the text is `no known event is counted: linking already joined it to other tracks, as P4, but 3 events of P4 may depend on it`. Else, as today.",
+    "Take the plural of `event` out of _could_change into a small helper, and use it in both places.",
+    "pipeline/dag.py: review goes from version 4 to 5.",
+    "Make the queue of tabela and longer_video again with the script in docs/evidence/T403.md, with the old code (git archive of the initial commit) and the new. Only `why` of joined short tracks may differ. Write docs/evidence/T408.md, link it in the T408 row as [Evidências](evidence/T408.md), and update the docs in `files`."
+  ],
+  "files": [
+    {
+      "path": "tests/test_review_order.py",
+      "symbols": [
+        "test_a_short_track_counts_its_events_only_if_the_player_is_that_track_alone"
+      ],
+      "reason": "RED of C1, and the exact text that changes"
+    },
+    {
+      "path": "src/scout_amador/review/flags.py",
+      "symbols": [
+        "short_tracks",
+        "_could_change"
+      ],
+      "reason": "The sentence"
+    },
+    {
+      "path": "src/scout_amador/pipeline/dag.py",
+      "symbols": [
+        "DEFAULT_STAGES"
+      ],
+      "reason": "Version 5 of review"
+    },
+    {
+      "path": "docs/decisions/021-review-order.md",
+      "symbols": [],
+      "reason": "The short_track bullet: it still counts 0, but `why` says how many events its player has, because some may come from that track"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "Limits of review: a joined short track counts 0 even if it made an event, and `why` says so"
+    },
+    {
+      "path": "docs/evidence/T408.md",
+      "symbols": [],
+      "reason": "What checks each criterion, the rows of the two clips that changed, how to run it again, and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/evidence/README.md",
+      "symbols": [],
+      "reason": "A row for T408.md"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "The review queue line in `Done for corrections`, with the one-time redo, and T408 out of the next step"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T408 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "tests/test_review_order.py: rows_of and tables_of build a queue from a few lines, and test_doubts_that_could_change_the_most_events_come_first goes through the pipeline",
+    "tests/test_linking_stage.py: SceneWithBall and run_ball_scene",
+    "src/scout_amador/review/flags.py: unsure_links builds its text from Stakes in the same way",
+    "docs/evidence/T403.md: the table of what checks each criterion, and the script that makes the queue again without writing in data/"
+  ],
+  "constraints": [
+    "A text with a count of 0 must start with `no known event `: test_what_each_row_says_gives_its_place reads the rank from the text, and its data has a joined short track whose player has events",
+    "The track may have made the events or not, and the queue can't tell. The text says `may`, never that they do",
+    "Never write in data/",
+    "Measured numbers go only in docs/evidence/",
+    "docs/evidence/T403.md stays as it is: it is the measurement of that day",
+    "Only the user changes the state of T403/4#R1 in docs/FINDINGS.md"
+  ],
+  "dependencies": [
+    "T403: the order of the queue and `why`"
+  ],
+  "decisions": [
+    "Correct the sentence and keep the count of 0, the first of the two corrections in the finding. ADR-021 decided the count, and the criterion is about what the queue says",
+    "Say how many events the player has instead of only leaving the claim out. Stakes.known already has the number, and it tells the reader when the row is worth a look",
+    "Don't count the events that came from the track. That needs possession_frames and a rule for possessions that several tracklets share and for reviewed events, and it would change the order that ADR-021 set",
+    "If the player has no known event, the row says so for a joined track too. That is true, and it is the text that a track alone already has"
+  ],
+  "test_strategy": [
+    "The planner ran the scene in a temporary copy. Tracklets 1 and 2 are P1, only 2 holds the ball, and the only event is P0->P1. Both get a short_track row, and tracklet 0 gets none. Pick the row by kind and tracklets `2`",
+    "Assert on the text with a message that has the cause, so the RED output shows it",
+    "With the prototype, of test_review_order, test_review, test_doubt_review, test_corrections and test_linking_stage, only the exact text of tracklet 5 failed. Two tests of test_doubt_review that use the local server had errors in the sandbox"
+  ],
+  "edge_cases": [
+    "One event and several: `1 event of P1`, `3 events of P4`",
+    "A joined short track whose player has no event",
+    "A joined short track that never had the ball, whose player has events from another track: it gets the same `may` text, as tracklet 1 of the scene does"
+  ],
+  "invariants": [
+    "The order of the queue and its columns don't change",
+    "Player numbers with P, tracklet numbers without",
+    "The keys of every stage before review don't change"
+  ],
+  "out_of_scope": [
+    "Knowing which tracklet made each event",
+    "Raising joined short tracks in the order",
+    "The texts of event, id_switch and ball_gap",
+    "Running the stages in data/: the user's next `scout run` does it"
+  ],
+  "risks": [
+    "The row still comes after every event, so someone who stops partway may not reach it. ADR-021 accepts that"
+  ]
+}
