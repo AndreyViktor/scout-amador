@@ -1,0 +1,32 @@
+{
+  "version": "0.4.0",
+  "task": "T119",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_a_good_draft_leaves_no_temporary_file",
+    "cause": "AssertionError: assert [PosixPath('/...-claude.txt')] == []"
+  },
+  "tests": [
+    {"path": "tests/test_draft.py", "symbols": ["test_a_good_draft_leaves_no_temporary_file"], "criteria": ["C1"]},
+    {"path": "tests/test_draft.py", "symbols": ["test_claude_gets_the_command_that_worked_and_only_the_frames"], "criteria": ["C1"]},
+    {"path": "tests/test_draft.py", "symbols": ["test_a_draft_that_is_refused_or_stopped_leaves_no_temporary_file"], "criteria": ["C2"]},
+    {"path": "tests/test_draft.py", "symbols": ["test_an_interrupted_run_leaves_no_draft_and_no_copies"], "criteria": ["C3"]},
+    {"path": "tests/test_draft.py", "symbols": ["test_the_prompt_states_the_format_for_this_clip"], "criteria": ["C4"]}
+  ],
+  "fixtures": [
+    {"path": "tests/test_draft.py", "symbols": ["FAKE_CLAUDE", "system_tmp", "CHILD"]}
+  ],
+  "limitations": [
+    "Only the fake claude runs. Whether the real claude writes only where the prompt says, and whether its commands stop on SIGTERM, is not proven here.",
+    "C3 uses a real scout process with SIGINT, SIGTERM and SIGHUP, and sends the signal once the fake has written its pid. It does not cover a signal sent during setup, or a second signal during the wait.",
+    "C4 checks that the prompt names the folder by its name and mentions /tmp. It does not check that the wording is clear to the model.",
+    "The sandbox fails test_attacks.py (video encoder) and test_labels.py, test_clip_review.py, test_doubt_review.py (local port, PermissionError). Not run on the base commit; they do not use the draft code.",
+    "SIGKILL and power cuts are out of scope, as in the plan."
+  ],
+  "test_changes": [
+    {"path": "tests/test_draft.py", "reason": "C1: the env check now expects CLAUDE_CODE_TMPDIR to be passed, inside the draft's folder, and the user's own value is replaced"},
+    {"path": "tests/test_draft.py", "reason": "C4: the prompt must name the tmp folder and /tmp, and the folder must exist when claude starts"},
+    {"path": "tests/test_draft.py", "reason": "C3: the test that replaced subprocess.run with a raise is now a real scout process per signal (SIGINT, SIGTERM, SIGHUP), with the same assertions: no draft and no folder left"}
+  ]
+}

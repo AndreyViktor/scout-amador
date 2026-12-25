@@ -3,10 +3,16 @@
 No test runs the real `claude`: a fake one comes first on the PATH and writes what the test gives it.
 """
 
+import contextlib
 import json
 import os
+import re
+import signal
 import stat
+import subprocess
 import sys
+import tempfile
+import time
 from pathlib import Path
 
 import pytest
@@ -27,22 +33,39 @@ DONE = '{"type": "result", "is_error": false, "result": "done"}'
 # Copies draft.csv to the working folder, then replies as `claude --output-format json` does.
 # Logs each run in log.jsonl. Run n does what runs.json says in place n, if it is there.
 FAKE_CLAUDE = """#!PYTHON
-import json, os, pathlib, sys
+import json, os, pathlib, signal, sys, tempfile, time
 here = pathlib.Path(__file__).resolve().parent
 folder = pathlib.Path.cwd()
 files = {str(p.relative_to(folder)): p.is_symlink() for p in folder.rglob("*") if not p.is_dir()}
-call = {"args": sys.argv[1:], "folder": str(folder), "files": files, "stdin": sys.stdin.read()}
+call = {
+    "args": sys.argv[1:],
+    "folder": str(folder),
+    "files": files,
+    "stdin": sys.stdin.read(),
+    "tmp_dir": (folder / "tmp").is_dir(),
+}
 log = here / "log.jsonl"
 n = len(log.read_text().splitlines()) if log.exists() else 0
 with open(log, "a") as f:
     f.write(json.dumps({**call, "env": dict(os.environ)}) + "\\n")
 runs = json.loads((here / "runs.json").read_text()) if (here / "runs.json").exists() else []
 run = runs[n] if n < len(runs) else {}
-csv = run.get("csv", (here / "draft.csv").read_text() if (here / "draft.csv").exists() else None)
+# Like Claude Code, leave temporary files in the system's folder and in CLAUDE_CODE_TMPDIR.
+pathlib.Path(tempfile.gettempdir(), "from-claude.txt").write_text("temporary")
+user_tmp = os.environ.get("CLAUDE_CODE_TMPDIR", tempfile.gettempdir())
+pathlib.Path(user_tmp, "from-claude-code.txt").write_text("temporary")
+csv =run.get("csv", (here / "draft.csv").read_text() if (here / "draft.csv").exists() else None)
 if csv is not None:
     pathlib.Path("draft.csv").write_text(csv)
 print(run.get("reply", 'DONE'))
 print(run.get("stderr", ""), file=sys.stderr)
+if run.get("hang"):  # stands for a claude that goes on until it is told to stop
+    def stopped(signum, _):
+        (here / "stopped.txt").write_text(str(signum))
+        sys.exit(0)
+    signal.signal(signal.SIGTERM, stopped)
+    (here / "pid.txt").write_text(str(os.getpid()))
+    time.sleep(60)
 sys.exit(run.get("exit", 0))
 """
 
@@ -57,6 +80,15 @@ def fake_claude(tmp_path: Path, monkeypatch) -> Path:
     script.chmod(script.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
     return bin_dir
+
+
+@pytest.fixture(autouse=True)
+def system_tmp(tmp_path_factory, monkeypatch) -> Path:
+    """The system's temporary folder, for `scout` and the fake `claude`. Apart from the test's own folder."""
+    folder = tmp_path_factory.mktemp("system-tmp")
+    monkeypatch.setenv("TMPDIR", str(folder))
+    monkeypatch.setattr(tempfile, "tempdir", str(folder))
+    return folder
 
 
 def add(root: Path, name: str, kind: str = "clip", frames: int = FRAMES, fps: float = 10.0) -> Workspace:
@@ -125,12 +157,22 @@ def test_a_good_draft_is_saved_as_a_draft_of_the_clip(clip, fake_claude):
     assert set(drafts["opus56"]["state"]) == {"detected", "inferred", "unavailable"}
 
 
+def test_a_good_draft_leaves_no_temporary_file(clip, fake_claude, scout, system_tmp):
+    (fake_claude / "draft.csv").write_text(GOOD_CSV)
+
+    assert scout("draft", "clip1")[0] == 0
+
+    assert drafts(clip) == {"opus56"}
+    assert list(system_tmp.iterdir()) == []  # claude's temporary files are gone too
+
+
 def test_claude_gets_the_command_that_worked_and_only_the_frames(
     clip, fake_claude, scout, tmp_path, monkeypatch
 ):
     monkeypatch.setenv("CLAUDE_X", "1")
     monkeypatch.setenv("CLAUDECODE", "1")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "key")
+    monkeypatch.setenv("CLAUDE_CODE_TMPDIR", str(tmp_path / "users-own"))
     (fake_claude / "draft.csv").write_text(GOOD_CSV)
 
     assert scout("draft", "clip1")[0] == 0
@@ -143,11 +185,15 @@ def test_claude_gets_the_command_that_worked_and_only_the_frames(
     )
     assert " ".join(call["args"]) == command
     assert call["files"] == {f"frames/{n}.jpg": False for n in range(FRAMES)}  # False: not a link
-    assert not [k for k in call["env"] if k.startswith(("CLAUDE", "ANTHROPIC_", "SCOUT_"))]
+    assert [k for k in call["env"] if k.startswith(("CLAUDE", "ANTHROPIC_", "SCOUT_"))] == [
+        "CLAUDE_CODE_TMPDIR"
+    ]
     repo = Path(__file__).resolve().parents[1]
     folder = Path(call["folder"])
     assert not folder.is_relative_to(repo) and not folder.is_relative_to(tmp_path.resolve())
     assert not folder.exists()  # the copies of the footage are gone
+    for name in ("TMPDIR", "CLAUDE_CODE_TMPDIR"):  # claude's temporary files go in the folder
+        assert Path(call["env"][name]).resolve().is_relative_to(folder.resolve())
     seen = " ".join([*call["args"], call["folder"], call["stdin"]])
     assert "clip1" not in seen and str(tmp_path) not in seen
 
@@ -166,6 +212,9 @@ def test_the_prompt_states_the_format_for_this_clip(fake_claude, scout, tmp_path
     assert "7 frames at 29.97003 fps, each 320x240 pixels" in text
     assert "frames/0.jpg to frames/6.jpg" in text and "one row for every frame, in order, from 0 to 6" in text
     assert "leave x, y and source empty" in text
+    assert calls(fake_claude)[0]["tmp_dir"]  # the folder the prompt names exists when claude starts
+    assert re.search(r"(?<![/\w])tmp\b", text)  # the folder, by its name
+    assert "/tmp" in text  # and /tmp, which claude must not use
 
 
 def test_the_example_rows_in_the_prompt_pass_the_importer(tmp_path):
@@ -198,6 +247,26 @@ def test_a_refused_draft_is_kept_and_the_next_clip_still_drafted(three, fake_cla
     assert (folder / "opus56.json").read_text().strip() == DONE
     kept = folder / "opus56.csv"
     assert (kept.read_text() if kept.exists() else None) == csv
+
+
+@pytest.mark.parametrize(
+    ("run", "kept_csv"),
+    [({"csv": SHORT_CSV}, SHORT_CSV), ({"csv": None}, None), ({"exit": 1}, None)],
+    ids=["short-csv", "no-csv", "exit-1"],
+)
+def test_a_draft_that_is_refused_or_stopped_leaves_no_temporary_file(
+    clip, fake_claude, scout, system_tmp, run, kept_csv
+):
+    (fake_claude / "runs.json").write_text(json.dumps([run]))
+
+    code, _ = scout("draft", "clip1")
+
+    assert code == 1
+    assert list(system_tmp.iterdir()) == []  # claude's temporary files are gone
+    folder = clip.labels_dir / "drafts"
+    assert (folder / "opus56.json").read_text().strip() == DONE  # the reply is kept
+    kept = folder / "opus56.csv"
+    assert (kept.read_text() if kept.exists() else None) == kept_csv
 
 
 STOPS = [
@@ -291,20 +360,46 @@ def test_claude_that_is_not_installed_is_an_error(clip, scout, tmp_path, monkeyp
     assert drafts(clip) == set()
 
 
-def test_an_interrupted_run_leaves_no_draft_and_no_copies(clip, fake_claude, tmp_path, monkeypatch):
-    from scout_amador.core.config import load_config
-    from scout_amador.labels import drafting
-    from scout_amador.pipeline.draft import draft_clips
+CHILD = """\
+import signal, sys
+signal.signal(signal.SIGINT, signal.default_int_handler)
+signal.signal(signal.SIGTERM, signal.SIG_DFL)
+signal.signal(signal.SIGHUP, signal.SIG_DFL)
+sys.argv = ["scout", "draft", "clip1"]
+from scout_amador.cli.main import main
+main()
+"""
 
-    folders = []
 
-    def interrupted(*_, cwd, **__):
-        folders.append(cwd)
-        (cwd / "draft.csv").write_text(GOOD_CSV)
-        raise KeyboardInterrupt
+@pytest.mark.parametrize(
+    "sig", [signal.SIGINT, signal.SIGTERM, signal.SIGHUP], ids=["ctrl-c", "kill", "hangup"]
+)
+def test_an_interrupted_run_leaves_no_draft_and_no_copies(clip, fake_claude, system_tmp, tmp_path, sig):
+    (fake_claude / "draft.csv").write_text(GOOD_CSV)
+    (fake_claude / "runs.json").write_text(json.dumps([{"hang": True}]))
+    env = {"PATH": os.environ["PATH"], "TMPDIR": str(system_tmp), "SCOUT_DATA": str(tmp_path)}
+    scout_process = subprocess.Popen(
+        [sys.executable, "-c", CHILD], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+    )
+    pid_file = fake_claude / "pid.txt"
+    try:
+        deadline = time.monotonic() + 20
+        while not pid_file.exists() and scout_process.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert pid_file.exists(), "claude never started"
+        claude_pid = int(pid_file.read_text())
 
-    monkeypatch.setattr(drafting.subprocess, "run", interrupted)
-    with pytest.raises(KeyboardInterrupt):
-        draft_clips([clip], load_config().draft, print)
-    assert drafts(clip) == set()
-    assert len(folders) == 1 and not folders[0].exists()
+        scout_process.send_signal(sig)
+        scout_process.communicate(timeout=30)
+
+        assert scout_process.returncode != 0
+        assert drafts(clip) == set()
+        assert list(system_tmp.iterdir()) == []  # the temporary files are gone too
+        assert (fake_claude / "stopped.txt").read_text() == str(signal.SIGTERM)  # claude was asked to stop
+        with pytest.raises(ProcessLookupError):
+            os.kill(claude_pid, 0)  # and it is no longer running
+    finally:
+        scout_process.kill()
+        if pid_file.exists():
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(int(pid_file.read_text()), signal.SIGKILL)
