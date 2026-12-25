@@ -1,0 +1,36 @@
+{
+  "version": "0.4.0",
+  "task": "T217",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "tests/test_cuts.py::test_linking_does_not_join_the_two_parts_of_a_cut_again",
+    "cause": "AssertionError: both parts of a cut are one player"
+  },
+  "tests": [
+    {
+      "path": "tests/test_cuts.py",
+      "symbols": ["test_linking_does_not_join_the_two_parts_of_a_cut_again"],
+      "criteria": ["C1"]
+    }
+  ],
+  "fixtures": [
+    {
+      "path": "tests/test_cuts.py",
+      "symbols": ["two_shirts", "redone"]
+    }
+  ],
+  "limitations": [
+    "The RED covers only the direct join of the two parts of a cut, through the stages. It does not prove the chain where a third tracklet brings the two parts together (C1, the example hole).",
+    "The examples pair, hole, other and back of test_strategy in tests/test_linking.py are not written yet. The developer adds them; this RED does not check them.",
+    "Nothing here proves the version of linking (C3) or the text of the cut doubt in the review queue (C3).",
+    "Nothing here proves the measurement of C4 or the reasons of C5.",
+    "Failing tests outside this change, all from the sandbox: test_attacks.py (h264_videotoolbox: Cannot create compression session), test_labels.py, test_clip_review.py and test_doubt_review.py (PermissionError on local ports). They were not changed, and their output was not opened again in this session."
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_cuts.py",
+      "reason": "adds the RED of C1, test_linking_does_not_join_the_two_parts_of_a_cut_again, at the end of the file, with a message on its assertion so that the cause line is in the output; no existing test is changed or removed"
+    }
+  ]
+}

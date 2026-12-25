@@ -225,7 +225,7 @@ def test_linking_does_not_join_the_two_parts_of_a_cut_again(two_shirts):
     players = dict(
         read_table(runs["linking"], "tracklet_players").select("tracklet_id", "player_id").iter_rows()
     )
-    assert players[before] != players[after]
+    assert players[before] != players[after], "both parts of a cut are one player"
 
 
 def test_a_colour_setting_redoes_the_cuts_but_not_tracking(two_shirts):
