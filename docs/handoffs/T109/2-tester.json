@@ -1,0 +1,28 @@
+{
+  "version": "0.4.0",
+  "task": "T109",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_a_train_game_gives_four_one_second_bursts",
+    "cause": "AssertionError: Usage: root [OPTIONS] COMMAND [ARGS]..."
+  },
+  "tests": [
+    {
+      "path": "tests/test_moments.py",
+      "symbols": [
+        "test_a_train_game_gives_four_one_second_bursts",
+        "test_a_tune_or_holdout_game_gives_two_fifteen_second_clips"
+      ],
+      "criteria": ["C1"]
+    }
+  ],
+  "fixtures": [],
+  "limitations": [
+    "Only C1 has a RED. C2 to C5 (same moments on every run, spread over all the game, choice blind to the video, refusals) and the settings bounds have no test yet: the developer writes them",
+    "C6, the real recording, is not tested here: it is a manual trial in docs/evidence/T109.md",
+    "The made-up game has one file and no config.yaml, goals.yaml or runs/, so the test does not show that the choice ignores them",
+    "The clips are checked by their ids, frame counts and the numbers in their first pictures, not frame by frame",
+    "numbered and numbers are copies of the helpers in tests/test_clip.py, as the test files here keep their own helpers"
+  ]
+}
