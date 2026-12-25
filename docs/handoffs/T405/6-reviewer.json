@@ -1,0 +1,93 @@
+{
+  "version": "0.4.0",
+  "task": "T405",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved: R1 is fixed. On the real tables of tabela and longer_video, in a temporary folder since removed, I gave 60 random series of 25 answers per clip, with random team changes: every standing yes kept the teams it was given, unless the same tracklet's team changed later. Halfway through each, a reopened page showed the same teams and answers. In 30 of the series I ran the pipeline after them, and all 204 events with a yes came out reviewed with those teams. On first opening, the teams shown are those of the events table in all 36 event doubts. I also made 11 changes to the code: the tests catch the 7 about the new rule, and the other 4 are what is left of R2. R3 is new and small: I reproduced it by running the page's script in Node with a stand-in for the DOM. The tests that need a port ran only in the Runner's gate. Nobody has used the page in a real browser yet, and docs/status.md asks the user to.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "docs/evidence/T405.md: all 55 clips with the expected frames, which the first review ran again; the code for clips and parts hasn't changed since. test_the_page_gets_every_doubt_in_the_order_of_the_queue and test_the_parts_of_a_doubt_hold_every_frame_once pass here."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "test_answers_are_still_there_when_the_page_opens_again and test_the_same_answer_twice_is_one_line_and_a_change_is_another. In my 120 random series on the real tables, a reopened page had the same answers and teams."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "test_a_yes_with_its_teams_is_applied_by_the_next_run (the RED) and test_a_team_on_another_tracklet_of_the_player_leaves_an_earlier_yes_alone, which fails if a team is given to the whole player again. In my random series on the real tables, all 204 events with a yes came out of the next run as answered."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "test_not_knowing_takes_back_a_yes_and_the_doubt_returns, test_answers_about_tracks_and_the_ball_redo_nothing and test_an_event_nobody_can_tell_stays_a_candidate_and_takes_back_an_answer. In my random series, the number of reviewed events was exactly that of the standing yeses."
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "test_a_bad_answer_saves_nothing, the tests of each refusal at the start and test_an_empty_queue_is_said_and_is_no_error pass here. test_the_server_plays_and_saves_and_refuses_other_websites passed in the Runner's gate at aef5502."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R2",
+      "severity": "medium",
+      "category": "missing_coverage",
+      "origin": "testing",
+      "criterion": "C1",
+      "file": "tests/test_doubt_review.py",
+      "problem": "Four parts of the page's data can still break with all the tests that need no port passing. I tried each again: known teams of the run shown as uncertain, which would make a yes save possession_change; only one tracklet of a joined player marked in the clip; the first box of the first track saved for an id_switch instead of its last; the team saved as `before` always uncertain. The new scene has a joined player, but its known teams also come from lines in the log, and no test looks at the marks or at `before` there. The code is right today. The two other cases of the first review, teams in the log and the teams of an earlier yes on reopening, are now covered.",
+      "correction": "With the scene of two tracklets for one player, expect both marked, and `before` with the known team when it is changed. Add a run whose teams are known without lines in the log, and expect them on the page. Expect the time of both places of an id_switch.",
+      "cause": {
+        "description": "The scenes never have a known team that comes only from the run, and the joined player is used only to test the rule of R1.",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R3",
+      "severity": "low",
+      "category": "implementation_defect",
+      "origin": "implementation",
+      "criterion": "C3",
+      "file": "src/scout_amador/review/doubt_review/ui.html",
+      "problem": "If the person moves to another doubt before the reply to an answer arrives, the teams preselected there stay the old ones, although the reply brings new ones. If that doubt is about the tracklet whose team was just changed, answering it sends the old team back, and the earlier yes is said again with it. I reproduced it by holding the reply: P1 set to blue in doubt 1, right arrow, reply, then yes in doubt 2 sends uncertain for P1. The reply takes about 3 ms at most on tabela, also while a clip is being made, so it is unlikely by hand, and the page does show the old team.",
+      "correction": "When the reply arrives and another doubt is open, take its teams from the reply again, unless the person already chose one there. Or don't change doubt while an answer is being saved.",
+      "cause": {
+        "description": "answer() replaces `doubts` but only open() sets `teams`, and the branch for a person who already moved calls draw() alone.",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "previous_findings": [
+    {
+      "finding": "R1",
+      "status": "resolved",
+      "reason": "Teams are kept by tracklet, and only a yes about the changed tracklet is said again. Its test goes through run_pipeline and fails with the old rule. My random series on the real tables found no yes changed by another tracklet, on the page, after reopening or after the next run. ADR-025 and stage-contracts.md describe the new rule."
+    },
+    {
+      "finding": "R2",
+      "status": "persists",
+      "reason": "Four of the six cases still pass unnoticed. The new tests cover the other two."
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_clip_review.py",
+      "approved": true,
+      "reason": "Only the import of byte_range, which moved to review/local_server.py."
+    },
+    {
+      "path": "tests/test_corrections.py",
+      "approved": true,
+      "reason": "Only new cases at the end, for unknown and for doubt lines."
+    },
+    {
+      "path": "tests/test_doubt_review.py",
+      "approved": true,
+      "reason": "First change: new cases after the tester's test, which is unchanged. Second change: three new tests for R1, and the test of a changed team now names tracklets instead of players, with the same expected lines."
+    }
+  ]
+}
