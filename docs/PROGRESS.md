@@ -15,6 +15,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, task-evidence, progress, lint, format, test.
 
-**State:** planned. Next are the failing tests.
+**State:** the tests are written and fail before the fix: three clips and the join in `test_clip.py`, and the cut in `test_several_files.py`. Next is the developer's fix in `_read` and `video_delay`.
 
 **Blockers:** none.

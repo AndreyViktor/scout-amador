@@ -72,6 +72,21 @@ def numbers(ws: Workspace) -> list[int]:
     return [sum(1 << b for b, block in enumerate(p) if block.mean() > 127) for p in pictures]
 
 
+def late(path: Path, game: Path) -> Path:
+    """The game's pictures 0.1 s after its sound, which starts at 0 s, as a late video starts."""
+    audio = "pcm_s16le" if path.suffix == ".avi" else "aac"
+    sound = ["-f", "lavfi", "-i", "sine=d=5", "-itsoffset", 0.1, "-i", game]
+    ffmpeg(*sound, "-map", "1:v", "-map", "0:a", "-c:v", "copy", "-c:a", audio, path)
+    return path
+
+
+def video_start(path: Path) -> float:
+    """When the first picture of a file comes, as ffprobe reads it."""
+    cmd = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=start_time"]
+    done = subprocess.run([*cmd, "-of", "csv=p=0", str(path)], check=True, capture_output=True, text=True)
+    return float(done.stdout.strip())
+
+
 @pytest.fixture
 def halves(video, tmp_path) -> list[Path]:
     """The test video in two files, split at frame 13 without re-encoding."""
@@ -121,6 +136,37 @@ def test_every_frame_of_a_camera_rate_game_can_start_a_clip(tmp_path):
         clip = cut_clip(tmp_path, "dot", first / game.info.fps, 0.1)
         assert clip.id == f"dot-{first:06d}"
         assert numbers(clip) == [first, first + 1, first + 2]
+
+
+@pytest.fixture
+def late_halves(tmp_path) -> list[Path]:
+    """The numbered game in two files, split at frame 25, each with its pictures 0.1 s after its sound."""
+    game = numbered(tmp_path / "game.avi", "30000/1001", 60)
+    split = ["-f", "segment", "-segment_frames", 25, "-reset_timestamps", 1]
+    ffmpeg("-i", game, "-c", "copy", *split, tmp_path / "part%d.avi")
+    return [late(tmp_path / f"late{n}.mp4", tmp_path / f"part{n}.avi") for n in (0, 1)]
+
+
+@pytest.mark.parametrize("first", [0, 1, 50, 105])
+def test_a_clip_starts_on_its_frame_when_the_video_starts_late(tmp_path, first):
+    from scout_amador.pipeline.clip import cut_clip
+
+    late_file = late(tmp_path / "late.mp4", numbered(tmp_path / "game.mp4", "30000/1001", 120))
+    assert video_start(late_file) == pytest.approx(0.1, abs=0.02)  # the file really is late
+    game = add(tmp_path, late_file)
+    clip = cut_clip(tmp_path, "dot", first / game.info.fps, 0.5)
+    assert clip.id == f"dot-{first:06d}"
+    assert numbers(clip) == list(range(first, first + 15))
+
+
+def test_a_clip_across_the_join_of_two_late_files_starts_on_its_frame(late_halves, tmp_path):
+    from scout_amador.pipeline.clip import cut_clip
+
+    assert [video_start(p) for p in late_halves] == pytest.approx([0.1, 0.1], abs=0.02)
+    game = add(tmp_path, *late_halves)
+    clip = cut_clip(tmp_path, "dot", 20 / game.info.fps, 0.5)
+    assert clip.id == "dot-000020"
+    assert numbers(clip) == list(range(20, 35))  # across the join at frame 25
 
 
 def test_a_clip_says_which_game_and_when_its_first_frame_is(video, tmp_path):

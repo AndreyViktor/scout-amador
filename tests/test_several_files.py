@@ -376,6 +376,34 @@ def test_the_sound_of_a_cut_follows_the_game_across_the_join(rising, tmp_path, l
     assert tones(tmp_path / "clip.mp4")[:12] == pytest.approx(expected, abs=12)
 
 
+def video_start(path: Path) -> float:
+    """When the first picture of a file comes, as ffprobe reads it."""
+    cmd = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=start_time"]
+    done = subprocess.run([*cmd, "-of", "csv=p=0", str(path)], check=True, capture_output=True, text=True)
+    return float(done.stdout.strip())
+
+
+@pytest.fixture
+def late_tone(video, tmp_path) -> Path:
+    """The test video whose pictures start 0.3 s after a tone of 400 + 400t Hz at time t."""
+    tone = "aevalsrc='0.5*sin(2*PI*(400*t+200*t*t))':d=3:s=48000"
+    late = tmp_path / "late.mov"
+    sound = ["-f", "lavfi", "-i", tone, "-itsoffset", 0.3, "-i", video]
+    ffmpeg(*sound, "-map", "1:v", "-map", "0:a", "-c:v", "copy", "-c:a", "pcm_s16le", late)
+    return late
+
+
+def test_a_late_video_is_cut_on_its_frame_with_the_sound_of_those_frames(late_tone, tmp_path, libx264):
+    from scout_amador.video.encode import cut as cut_clip
+
+    assert video_start(late_tone) == pytest.approx(0.3, abs=0.02)  # the file really is late
+    cut_clip(late_tone, tmp_path / "clip.mp4", 0.8, 2.0)
+    assert shown(tmp_path / "clip.mp4") == list(range(8, 20))
+    # The pictures start 0.3 s after the sound, so the tenth at 0.8 s of the game is the sound at 1.15 s.
+    expected = [400 + 400 * (1.15 + i / 10) for i in range(12)]
+    assert tones(tmp_path / "clip.mp4")[:12] == pytest.approx(expected, abs=12)
+
+
 def test_a_part_of_one_frame_keeps_its_length(rising, tmp_path, libx264):
     from scout_amador.video.encode import cut as cut_clip
 

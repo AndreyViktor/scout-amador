@@ -1,0 +1,48 @@
+{
+  "version": "0.4.0",
+  "task": "T120",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_a_clip_starts_on_its_frame_when_the_video_starts_late[50]",
+    "cause": "assert [47, 48, 49, 50, 51, 52, ...] == [50, 51, 52, 53, 54, 55, ...]"
+  },
+  "tests": [
+    {
+      "path": "tests/test_clip.py",
+      "symbols": [
+        "test_a_clip_starts_on_its_frame_when_the_video_starts_late",
+        "test_a_clip_across_the_join_of_two_late_files_starts_on_its_frame"
+      ],
+      "criteria": ["C1"]
+    },
+    {
+      "path": "tests/test_several_files.py",
+      "symbols": ["test_a_late_video_is_cut_on_its_frame_with_the_sound_of_those_frames"],
+      "criteria": ["C2"]
+    }
+  ],
+  "fixtures": [
+    {"path": "tests/test_clip.py", "symbols": ["late", "video_start", "late_halves", "numbered", "numbers", "add"]},
+    {"path": "tests/test_several_files.py", "symbols": ["late_tone", "video_start", "shown", "tones", "libx264"]},
+    {"path": "tests/conftest.py", "symbols": ["video"]}
+  ],
+  "limitations": [
+    "The late files are made by remuxing with -itsoffset. No real late recording is tried: the planner found none in data/ that starts late.",
+    "C3 has no new test. The existing tests of test_clip, test_several_files, test_attacks and test_moments must pass unchanged, which the developer's gate run shows.",
+    "Only delays of 0.1 s (29.97 fps) and 0.3 s (10 fps) are tested. A delay longer than the clip's distance from the start, such as 0.5 s at frame 1, is not.",
+    "The join test covers two late files. A late file after an on-time file is not tested.",
+    "The clip tests use libx264 in place of the Mac's h264_videotoolbox encoder, as the other clip tests do.",
+    "The direct test of video_delay is not written here: it belongs to the developer, with 0, 0.1 and an unreadable file."
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_clip.py",
+      "reason": "adds two tests of C1 with helpers late and video_start and fixture late_halves; no existing test changed"
+    },
+    {
+      "path": "tests/test_several_files.py",
+      "reason": "adds one test of C2 with helper video_start and fixture late_tone; no existing test changed"
+    }
+  ]
+}
