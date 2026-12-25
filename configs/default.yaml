@@ -41,6 +41,14 @@ players:
   high_conf_det_threshold: 0.50
   minimum_consecutive_frames: 2
 
+# Cutting a tracklet where the shirt changes colour for good (ADR-022), in the `cuts` stage.
+# Both values were picked by eye on two clips.
+cuts:
+  # Cut where the share of votes for some team differs by at least this much before and after. 1 is a full change.
+  min_change: 0.6
+  # Each side needs at least this many seconds of frames with a clear colour.
+  min_colour_s: 0.5
+
 teams:
   # Vest colours in this game. Set per game.
   names: [red, blue]

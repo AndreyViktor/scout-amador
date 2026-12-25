@@ -409,3 +409,86 @@ def test_the_scoring_settings_are_checked():
     for bad in ({"same_box_iou": 0}, {"same_box_iou": 1.1}, {"min_stretch_s": -1}):
         with pytest.raises(ScoutError, match=next(iter(bad))):
             load_config({"scoring": bad})
+
+
+def _save_cuts(ws, key: str, tracklets: pl.DataFrame, cuts: list[tuple[float, int, int]]) -> None:
+    folder = ws.runs_dir / "cuts" / key
+    folder.mkdir(parents=True)
+    tracklets.write_parquet(folder / "tracklets.parquet")
+    rows = [dict(zip(("time_s", "from_tracklet", "to_tracklet"), row, strict=True)) for row in cuts]
+    table("cuts", rows).write_parquet(folder / "cuts.parquet")
+
+
+def _cut_run() -> tuple[list[dict], dict[int, int], list[tuple[float, int, int]]]:
+    """The second run with 17 in two parts, and three cuts: one right, one wrong and one of nobody listed."""
+    boxes, players = _second_run()
+    boxes = [
+        row | {"tracklet_id": 18} if row["tracklet_id"] == 17 and row["frame"] >= 20 else row for row in boxes
+    ]
+    return boxes, players | {18: 18}, [(2.0, 11, 12), (1.2, 15, 16), (2.0, 17, 18)]
+
+
+def test_cuts_are_right_when_someone_else_comes_after_them():
+    from scout_amador.evaluation.players import score_players
+
+    first, _, who = _hand_example()
+    boxes, players, cuts = _cut_run()
+    run, pairs = table("tracklets", boxes), [c[1:] for c in cuts]
+    score = score_players(run, players, first, who, FPS, SAME_BOX_IOU, MIN_STRETCH_S, pairs)
+    assert score["cuts"] == {"right": 1, "wrong": 1, "unjudged": 1}
+    [wrong] = score["wrong_cuts"]
+    assert wrong == {"from_tracklet": 15, "to_tracklet": 16, "time_s": pytest.approx(1.2)}
+
+
+def test_a_cut_is_judged_by_the_people_beside_it():
+    from scout_amador.evaluation.players import score_players
+
+    # The first part goes from ana to bia, so only its end counts.
+    run = table("tracklets", _boxes(1, 0, 19, 100) + _boxes(2, 20, 29, 100))
+    for after, expected in (("bia", "wrong"), ("ana", "right")):
+        who = {1: [(0, "ana"), (10, "bia")], 2: [(20, after)]}
+        score = score_players(run, {1: 1, 2: 2}, run, who, FPS, SAME_BOX_IOU, MIN_STRETCH_S, [(1, 2)])
+        assert score["cuts"] == {"right": 0, "wrong": 0, "unjudged": 0} | {expected: 1}
+
+
+def test_a_run_without_cuts_says_none_only_when_it_had_none_to_give():
+    from scout_amador.evaluation.players import score_players
+
+    run, players, who = _hand_example()
+    assert _score(run.to_dicts(), players, who)["cuts"] is None
+    score = score_players(run, players, run, who, FPS, SAME_BOX_IOU, MIN_STRETCH_S, [])
+    assert score["cuts"] == {"right": 0, "wrong": 0, "unjudged": 0}
+
+
+def test_the_command_scores_the_cut_tracklets_and_lists_wrong_cuts(game, tmp_path):
+    boxes, players, cuts = _cut_run()
+    second, _ = _second_run()
+    _save_run(game, "cut", table("tracklets", second), players)
+    _save_cuts(game, "cut", table("tracklets", boxes), cuts)
+    _set_last(game, "cut", stages=("players", "cuts", "linking"))
+    assert _run_command(tmp_path) == [
+        "scored: the last run, not the one the list was made on",
+        "boxes: 100.0% of the list's named ones found, 74.4% of the run's have a name",
+        "people: 3 of 3 found",
+        "tracklets: 8, 2.00 per person",
+        "players: 6, 1.33 per person",
+        "changes of person inside a tracklet: 0",
+        "cuts where the shirt changes colour: 1 right, 1 wrong, 1 not judged",
+        "  #15 -> #16 at 1.2 s",
+        "joins: 2 right, 0 wrong, 0 not judged",
+    ]
+
+
+def test_the_list_still_names_its_own_run_after_the_cuts(game):
+    run, players, _ = _hand_example()
+    late = (pl.col("tracklet_id") == 1) & (pl.col("frame") >= 20)
+    parts = run.with_columns(tracklet_id=pl.when(late).then(7).otherwise("tracklet_id"))
+    _save_cuts(game, "own", parts, [(2.0, 1, 7)])
+    linked = [{"tracklet_id": t, "player_id": p, "state": "inferred"} for t, p in (players | {7: 7}).items()]
+    table("tracklet_players", linked).write_parquet(game.runs_dir / "linking/own/tracklet_players.parquet")
+    _set_last(game, "own", stages=("players", "cuts", "linking"))
+    score = _score_run(game)
+    assert score["own_run"] is True
+    assert score["changes"] == []
+    assert score["list_found"] == pytest.approx(1.0)
+    assert score["cuts"] == {"right": 1, "wrong": 0, "unjudged": 0}

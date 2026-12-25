@@ -16,7 +16,15 @@ What each stage reads, writes and does. Columns are in [data-model.md](data-mode
 - **Reads:** `frames`, `persons`. **Settings:** `players`, `pitch`.
 - **Writes:** `tracklets`.
 - **Does:** drops weak boxes and people whose feet are off the pitch, then links boxes with ByteTrack.
-- **Limits:** no appearance, so tracks break in duels, and one person gets several. A referee or a person standing inside the pitch polygon is tracked like a player.
+- **Limits:** no appearance, so tracks break in duels, and one person gets several. A referee or a person standing inside the pitch polygon is tracked like a player. When two people cross, a tracklet can go on with the other one.
+
+## cuts
+
+- **Reads:** `tracklets` of `players`, `persons`. **Settings:** `cuts`, and of `teams` only `names`, `colors`, `min_share` and `min_ratio`.
+- **Writes:** `tracklets`, `cuts`.
+- **Does:** cuts a tracklet where the shirt changes colour for good, because it is probably someone else from there on ([ADR-022](decisions/022-cut-by-colour.md)). Each frame votes for a vest colour, as in `teams`. The cut goes where the share of votes for some team differs most before and after, if it differs by `min_change` and each side has `min_colour_s` of votes. Then it looks again inside each part. No box is changed or lost: the later parts only get new numbers.
+- **Every later stage reads these `tracklets`,** not those of `players`. So do the overlay and `scout score-players`.
+- **Limits:** a change between two players of one team isn't seen, nor is a colour that comes back after equal times. A change of light can look like a change of shirt, mostly with a `black` team. Linking may join the two parts again: [how often](evidence/T216.md).
 
 ## teams
 
@@ -31,7 +39,7 @@ What each stage reads, writes and does. Columns are in [data-model.md](data-mode
 - **Reads:** `tracklets`, `persons`, `tracklet_teams`. **Settings:** `linking`.
 - **Writes:** `tracklet_players`, `link_doubts`.
 - **Does:** finds the tracklets that are the same player, over the whole recording ([ADR-016](decisions/016-tracklet-linking.md)). Two are joined when the second starts soon after the first ends and near it, their teams don't clash, their torso colours are similar, and no other partner fits about as well. A player's number is that of their first tracklet. When it isn't sure, it joins nothing and saves the pair as a doubt.
-- **Limits:** a tracklet joined to none is `unavailable`: it may still be a piece of another player. A player who comes back after more than `max_gap_s` gets a new number. A pair that the rule refuses outright leaves no doubt. A tracklet that holds two people stays that way.
+- **Limits:** a tracklet joined to none is `unavailable`: it may still be a piece of another player. A player who comes back after more than `max_gap_s` gets a new number. A pair that the rule refuses outright leaves no doubt. A tracklet that still holds two people after `cuts` stays that way. The parts of a cut are linked like any others, so it can join them again, mostly when the team of one is uncertain.
 
 ## ball
 
@@ -95,7 +103,7 @@ Runs with `scout attacks`, not with `scout run`.
 
 ### Player score
 
-`scout score-players <game>` says how well the last `scout run` follows each person: [definitions](evaluation.md#tracking-and-linking). It reads `tracklets` and `tracklet_players` of that run, `labels/players.json`, and the `tracklets` of [the saved run the list was made on](data-model.md#labels), which it finds by itself. It prints tracklet numbers and times, never a name. It runs no stage and writes nothing. **Settings:** `scoring.same_box_iou` and `scoring.min_stretch_s`, which no stage reads. It refuses a list with a mistake, one that fits no saved run or several that differ, and a last run from before linking.
+`scout score-players <game>` says how well the last `scout run` follows each person: [definitions](evaluation.md#tracking-and-linking). It reads `tracklets` and `tracklet_players` of that run, `labels/players.json`, and the `tracklets` of [the saved run the list was made on](data-model.md#labels), which it finds by itself. If that run has a `cuts` stage, it scores the cut tracklets and says which cuts were wrong. It prints tracklet numbers and times, never a name. It runs no stage and writes nothing. **Settings:** `scoring.same_box_iou` and `scoring.min_stretch_s`, which no stage reads. It refuses a list with a mistake, one that fits no saved run or several that differ, and a last run from before linking.
 
 ### Cleaning
 
@@ -108,7 +116,7 @@ Runs with `scout attacks`, not with `scout run`.
 
 **Don't use `--remove` while the game is being analysed, or after a run that failed.** A record is written only when the whole run ends, so until then the new `detect` folder counts as old. Finish the run first.
 
-**`--remove` also removes the run that a list of who is who was made on,** once another run is the last one. `scout score-players` then can't use the list until that run is made again.
+**`--remove` also removes the run that a list of who is who was made on,** once the last run has another `players` folder, such as after a change of tracking settings. Changing only `cuts` or `teams` keeps it. `scout score-players` then can't use the list until that run is made again.
 
 Going back to the settings of a removed folder means running its stage again. For `detect`, that needs the footage.
 

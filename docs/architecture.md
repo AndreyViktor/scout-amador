@@ -26,22 +26,24 @@ flowchart TD
   video[/source video/] --> detect
   detect --> players
   detect --> teams
-  players --> teams
+  detect --> cuts
+  players --> cuts
+  cuts --> teams
   detect --> linking
-  players --> linking
+  cuts --> linking
   teams --> linking
   detect --> ball
-  players --> possession
+  cuts --> possession
   teams --> possession
   linking --> possession
   ball --> possession
-  players --> events
+  cuts --> events
   linking --> events
   possession --> events
   log[/corrections.jsonl/] --> teams
   log --> events
   events --> review
-  players --> review
+  cuts --> review
   linking --> review
   ball --> review
   teams & ball & possession & events & review --> report
@@ -73,7 +75,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | `video/` | Probe, frame reader, H.264 writer, constant-rate conversion, cutters for attack clips and for label clips | |
 | `detection/` | The detector interface, RF-DETR, model specs, roof crop, overlapping tiles, and batches, half precision and TensorRT for the speed test | Trained weights (M3) |
 | `motion/` | Ball candidates from frame differences | |
-| `tracking/` | Player tracklets, ball candidate filters, offline ball search and the linking rule | |
+| `tracking/` | Player tracklets, cutting them by shirt colour, ball candidate filters, offline ball search and the linking rule | |
 | `teams/` | Torso histogram, colour vote, mean colour of a tracklet | |
 | `events/` | Possession, candidate events, attacks | |
 | `review/` | Review queue, corrections log and its format, label tool, goal marking, clip review | |
@@ -126,6 +128,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | [019](decisions/019-ball-tracker-next.md) | Improve the ball tracker before the attack clips' rule | Accepted |
 | [020](decisions/020-applying-corrections.md) | Corrections point at a time and place, and are an input of the stages | Accepted |
 | [021](decisions/021-review-order.md) | Review first the doubts that could change the most events | Accepted |
+| [022](decisions/022-cut-by-colour.md) | A stage of its own cuts a tracklet where the shirt changes colour | Accepted |
 
 ## Where later features plug in
 

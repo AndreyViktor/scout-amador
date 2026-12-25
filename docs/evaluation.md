@@ -94,10 +94,12 @@ The targets are in [the plan](plans/attack-clips.md#how-we-judge-it).
 | **Players per person** | The same with player numbers. The difference is what linking repaired |
 | **Change of person** | A tracklet goes from one person to another, also with a stretch without a name between them |
 | **Join** | Two consecutive tracklets of one player number. It is right if the person at the end of the first is the one at the start of the second, and wrong if it is someone else |
+| **Cut** | A place where a tracklet was cut because the shirt changed colour. It is right if someone else comes after it, and wrong if it is the same person |
 
-- **Not judged:** `?`, an empty name and a tracklet missing from the list give no person. A join with no person at its edge is counted apart.
+- **Not judged:** `?`, an empty name and a tracklet missing from the list give no person. A join or a cut with no person at its edge is counted apart.
 - **Short stretches don't count.** A name, or a hole, shorter than `scoring.min_stretch_s` is ignored: people who overlap can swap names for a few frames, and nobody marks a change to the frame. A tracklet with only short ones counts for the longest.
 - **A tracklet that changes person counts for each of them,** so changes raise both figures per person.
+- **Read changes, cuts and joins together.** If linking joins the two parts of a right cut again, the change of person is gone from the tracklet, but the player still has it, as a wrong join. If it joins those of a wrong cut, no harm is left.
 - **Every name is a person,** also one the user gave to someone who isn't playing.
 - **No value:** a figure with nothing to divide by is shown as `-`.
 

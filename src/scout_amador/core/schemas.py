@@ -28,6 +28,7 @@ SCHEMAS: dict[str, dict[str, pl.DataType | type[pl.DataType]]] = {
         "score": pl.Float32,
         "state": pl.String,
     },
+    "cuts": {"time_s": pl.Float64, "from_tracklet": pl.Int64, "to_tracklet": pl.Int64},
     "tracklet_teams": {
         "tracklet_id": pl.Int64,
         "team": pl.String,

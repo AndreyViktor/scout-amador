@@ -43,6 +43,8 @@
 - Possession and events go by linked player, so a joined track no longer looks like a pass to oneself. On tabela and longer_video at every frame that changes little: [check](evidence/T212.md). A run from before this needs `scout run` again before `scout score-possession`. Detection isn't redone.
 - `scout score-players` scores tracking and linking against the user's list of who is who, also for a run the list wasn't made on. **People are still split into several "players", and both clips have wrong joins and tracklets that change person:** [numbers](evidence/T214.md).
 
+- The `cuts` stage cuts a tracklet where the shirt changes colour for good, and every later stage uses the parts. **On both clips most changes of person inside a tracklet are gone, but there are more wrong joins,** partly because linking joins some parts again: [numbers](evidence/T216.md), [why a stage](decisions/022-cut-by-colour.md). The next `scout run` of each game redoes `teams` and what follows it once, but not detection or tracking.
+
 ## Done for corrections (M4)
 
 - What a person says about an event or a player's team goes in `corrections.jsonl`, and every `scout run` applies it. A corrected event is `reviewed`, and stays so with other settings and other player numbers: [check](evidence/T404.md), [why it works this way](decisions/020-applying-corrections.md). Only tests write such lines so far: the page is T405. The next `scout run` of each game redoes `events` and what follows it once, but not detection.
@@ -66,10 +68,10 @@
 
 ## Next step
 
-- **Claude, with [Flexus](flexus.md):** T216, cutting a tracklet where the shirt changes colour. `scout score-players` shows whether it helps. Then T107 and T109, towards the clips to label, and T405.
+- **Claude, with [Flexus](flexus.md):** T107 and T109, towards the clips to label, and T405.
 - **Claude, in a normal session:** the test drafts of T112, which the user allowed on 2026-12-24 ([the command](evidence/T111.md#for-t112) needs another `--name`), and T207, WASB in the benchmark, the next step of [improving the ball tracker](decisions/019-ball-tracker-next.md) that needs no labels. T206, which decides on motion, waits for the tune clips (T201).
 - **The user, for M1:** T118, renting an L4 for [the speed test](evidence/T117.md#for-t118).
-- **The user, for M2:** four doubts left in [who is who](evidence/T213.md#limits). They can change [the score](evidence/T214.md#limits) a little.
+- **The user, for M2:** decide whether linking may join the two parts of a cut again: [what it costs](evidence/T216.md#every-cut). It needs a new task. Also, four doubts left in [who is who](evidence/T213.md#limits). They can change [the score](evidence/T214.md#limits) a little.
 
 ## Pending decisions
 
@@ -87,9 +89,10 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 | Nothing has run on Linux or CUDA. The lockfile covers it, untested | T118 |
 | At a few looks per second the path search fills no gaps, and mostly picks the strongest candidate: [why](evidence/T204.md#what-the-divided-price-does) | None yet |
 | Motion candidates are saved but not used by default. With them the search [doesn't pick the ball in the air](evidence/T205.md), though it is often there | T206, T207 |
-| A wrong join hides a real pass, and nothing warns about it: [how many there are](evidence/T214.md) | None yet |
-| `scout clean --remove` removes the run a list of who is who was made on, once another run is the last one, such as after T216. `scout score-players` then can't use the list: [limits](evidence/T214.md#limits) | None yet |
-| A tracklet can change person midway, and its team is then wrong for part of it: [how often](evidence/T214.md) | T216 |
+| A wrong join hides a real pass, and nothing warns about it: [how many there are](evidence/T216.md) | None yet |
+| `scout clean --remove` removes the run a list of who is who was made on, once the last run has other tracking settings. `scout score-players` then can't use the list: [limits](evidence/T214.md#limits) | None yet |
+| Linking can join the two parts of a cut tracklet again, so the player still mixes two people: [how often](evidence/T216.md#every-cut) | None yet |
+| A tracklet can still change person midway where the shirt doesn't show it, such as between players of one team: [what is left](evidence/T216.md) | None yet |
 | No training notebook yet | T301, T305 |
 | No page saves corrections to events and teams. The engine applies them if they are in the log | T405 |
 | No correction can say whether two tracks are one player, so the answer to an `id_switch` doubt can't be applied | None yet |

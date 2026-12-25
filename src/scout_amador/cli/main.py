@@ -246,6 +246,13 @@ def score_players(game: GameId, config: ConfigFile = None) -> None:
     typer.echo(f"changes of person inside a tracklet: {len(r['changes'])}")
     for c in r["changes"]:
         typer.echo(f"  #{c['tracklet']} at {c['time_s']:.1f} s")
+    if cuts := r["cuts"]:
+        typer.echo(
+            f"cuts where the shirt changes colour: {cuts['right']} right, {cuts['wrong']} wrong, "
+            f"{cuts['unjudged']} not judged"
+        )
+    for c in r["wrong_cuts"]:
+        typer.echo(f"  #{c['from_tracklet']} -> #{c['to_tracklet']} at {c['time_s']:.1f} s")
     joins = r["joins"]
     typer.echo(f"joins: {joins['right']} right, {joins['wrong']} wrong, {joins['unjudged']} not judged")
     for j in r["wrong_joins"]:

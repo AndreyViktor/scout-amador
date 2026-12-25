@@ -54,6 +54,11 @@ class PlayersConfig(Section):
     minimum_consecutive_frames: int = Field(ge=1)
 
 
+class CutsConfig(Section):
+    min_change: float = Field(gt=0, le=1)
+    min_colour_s: float = Field(gt=0, allow_inf_nan=False)
+
+
 class KeeperZone(Section):
     team: str
     polygon: Polygon = Field(min_length=3)
@@ -165,6 +170,7 @@ class EngineConfig(Section):
     pitch: PitchConfig
     detect: DetectConfig
     players: PlayersConfig
+    cuts: CutsConfig
     teams: TeamsConfig
     ball: BallConfig
     ball_path: BallPathConfig

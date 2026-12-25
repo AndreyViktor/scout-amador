@@ -20,15 +20,20 @@ def score_run(ws: Workspace, config: EngineConfig) -> dict:
         raise ScoutError(f"the last run of {ws.id!r} is from before linking; use `scout run {ws.id}` again")
     path = ws.labels_dir / "players.json"
     who = read_who(path)
-    tracklets = read_table(runs["players"], "tracklets")
+    # A run from before the `cuts` stage is scored as tracking left it.
+    tracklets = read_table(runs["cuts" if "cuts" in runs else "players"], "tracklets")
+    cuts = None
+    if "cuts" in runs:
+        cuts = list(read_table(runs["cuts"], "cuts").select("from_tracklet", "to_tracklet").iter_rows())
     players = dict(
         read_table(runs["linking"], "tracklet_players").select("tracklet_id", "player_id").iter_rows()
     )
     found = _list_runs(ws, path, who)
     own_run = runs["players"] in found
-    listed = tracklets if own_run else next(iter(found.values()))
+    # The list's numbers are those from before any cut.
+    listed = found[runs["players"]] if own_run else next(iter(found.values()))
     c = config.scoring
-    score = score_players(tracklets, players, listed, who, ws.info.fps, c.same_box_iou, c.min_stretch_s)
+    score = score_players(tracklets, players, listed, who, ws.info.fps, c.same_box_iou, c.min_stretch_s, cuts)
     return {"own_run": own_run, **score}
 
 

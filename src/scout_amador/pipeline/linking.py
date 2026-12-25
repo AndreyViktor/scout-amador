@@ -13,7 +13,7 @@ from .stage import Context
 
 
 def run_linking(ctx: Context) -> None:
-    tracklets, persons = ctx.read("players", "tracklets"), ctx.read("detect", "persons")
+    tracklets, persons = ctx.read("cuts", "tracklets"), ctx.read("detect", "persons")
     torsos = tracklets.select("tracklet_id", "det_id").join(
         persons.select("det_id", "torso"), on="det_id", how="left", validate="1:1"
     )

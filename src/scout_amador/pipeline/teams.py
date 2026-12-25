@@ -49,7 +49,7 @@ def assign_teams(tracklets: pl.DataFrame, persons: pl.DataFrame, c: TeamsConfig)
 
 
 def run_teams(ctx: Context) -> None:
-    tracklets, persons = ctx.read("players", "tracklets"), ctx.read("detect", "persons")
+    tracklets, persons = ctx.read("cuts", "tracklets"), ctx.read("detect", "persons")
     teams = assign_teams(tracklets, persons, ctx.config.teams)
     if ctx.corrections:
         said = read_teams(ctx.corrections, ctx.config.teams.names)

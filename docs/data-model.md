@@ -67,7 +67,14 @@ A game and a clip have the same layout. `data/` is never committed. Here it is a
 
 **`ball_candidates`** (detect, in parts): `frame`, `time_s`, `x`, `y`, `size`, `score`, `source`. `x, y` is the centre. `size` is the longer side of the box, and null for motion. `source` is `detector` or `motion`. For motion, the score is the mean brightness change of the blob.
 
-**`tracklets`** (players): one row per tracked player per frame. `frame`, `time_s`, `tracklet_id`, `det_id`, box, `foot_x`, `foot_y` (bottom centre of the box), `score`, `state`. One person can have several tracklets.
+**`tracklets`** (players, and again in cuts): one row per tracked player per frame. `frame`, `time_s`, `tracklet_id`, `det_id`, box, `foot_x`, `foot_y` (bottom centre of the box), `score`, `state`. One person can have several tracklets. The table of `cuts` has the same rows, but the later parts of a cut tracklet have new numbers. Every later table uses the numbers of `cuts`.
+
+**`cuts`** (cuts): one row per cut of a tracklet where the shirt changes colour. It has no `state`, because a cut is always a guess.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `time_s` | float | Time of the first box of the new part |
+| `from_tracklet`, `to_tracklet` | int | The part just before the cut, and the new part. The first part keeps the tracklet's number. The others get numbers that no tracklet had |
 
 **`tracklet_teams`** (teams)
 
@@ -225,7 +232,7 @@ tracklet,player
 
 **Who is who, with the times:** `labels/players.json`, from the page used in [T213](evidence/T213.md). `names` has, for each tracklet, a list of `[first frame, name]`: the person from that frame on. A tracklet that changes person has several. `?` means the user didn't know, and an empty name that nobody answered. The first frames of a tracklet must go up. Capitals and spaces around a name don't matter, and other keys are ignored.
 
-`scout score-players` reads it. The list was made on one saved run and doesn't say which, so the command looks in `runs/players/` for the run whose tracklets start, and change person, on the list's frames. **It can score any other run of the same clip too,** because it compares boxes, not numbers. It needs that saved run, so keep it: [cleaning](stage-contracts.md#cleaning) can remove it.
+`scout score-players` reads it. The list was made on one saved run and doesn't say which, so the command looks in `runs/players/` for the run whose tracklets start, and change person, on the list's frames. **It can score any other run of the same clip too,** because it compares boxes, not numbers. The numbers are those of the `players` stage, before any cut. It needs that saved run, so keep it: [cleaning](stage-contracts.md#cleaning) can remove it.
 
 In the two CSV files, capitals in teams and players don't matter, nor do spaces around a value. Extra columns, blank lines, quotes and bad lines work as in the list of goals and shots.
 

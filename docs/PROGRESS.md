@@ -17,6 +17,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, task-evidence, progress, lint, format, test. No session writes in `data/`.
 
-**State:** the failing test is written, in `tests/test_cuts.py`. It fails on the missing `tracking/cuts.py`. Next is the rule, which the developer writes.
+**State:** implemented, with tests for every criterion, and both clips scored before and after: [evidence](evidence/T216.md). Most changes of person are gone, but there are more wrong joins. Next is the review.
 
 **Blockers:** none.

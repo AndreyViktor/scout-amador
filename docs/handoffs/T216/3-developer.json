@@ -1,0 +1,106 @@
+{
+  "version": "0.4.0",
+  "task": "T216",
+  "role": "developer",
+  "summary": "The new cuts stage cuts a tracklet where its shirt changes colour for good, and every later stage, the overlay and scout score-players use the parts. On both clips most changes of person inside a tracklet are gone, with few wrong cuts, but wrong joins went up, partly because linking joins some right cuts again. The evidence shows both.",
+  "evidence": [
+    "docs/evidence/T216.md"
+  ],
+  "decisions": [
+    "The rule, the two limits, the stage and its settings are as the plan decided (ADR-022)",
+    "Each side of a cut needs at least one vote, however small cuts.min_colour_s is, because a share of no votes doesn't exist",
+    "score_players takes the cuts as pairs of tracklets, and gives the time of a wrong one from the first box of its new part",
+    "The linking rule stays as it is. docs/status.md asks the user to decide whether it may join the two parts of a cut again"
+  ],
+  "deviations": [],
+  "components": [
+    {
+      "path": "src/scout_amador/tracking/cuts.py",
+      "symbols": [
+        "cut_tracklets",
+        "_splits"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/cuts.py",
+      "symbols": [
+        "run_cuts"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/dag.py",
+      "symbols": [
+        "DEFAULT_STAGES",
+        "_cuts_settings"
+      ]
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "CutsConfig"
+      ]
+    },
+    {
+      "path": "src/scout_amador/core/schemas.py",
+      "symbols": [
+        "SCHEMAS"
+      ]
+    },
+    {
+      "path": "src/scout_amador/evaluation/players.py",
+      "symbols": [
+        "score_players",
+        "_same_person",
+        "_joins",
+        "_cuts"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/player_score.py",
+      "symbols": [
+        "score_run"
+      ]
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "score_players"
+      ]
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_cuts.py",
+      "symbols": [
+        "test_where_a_tracklet_is_cut",
+        "test_the_least_votes_are_a_time_not_a_number_of_frames",
+        "test_the_least_change_is_a_setting",
+        "test_the_settings_are_checked",
+        "test_a_cut_only_renumbers",
+        "test_without_tracklets_both_tables_are_empty",
+        "test_each_part_has_its_own_team_and_player",
+        "test_a_colour_setting_redoes_the_cuts_but_not_tracking"
+      ]
+    },
+    {
+      "path": "tests/test_player_score.py",
+      "symbols": [
+        "test_cuts_are_right_when_someone_else_comes_after_them",
+        "test_a_cut_is_judged_by_the_people_beside_it",
+        "test_a_run_without_cuts_says_none_only_when_it_had_none_to_give",
+        "test_the_command_scores_the_cut_tracklets_and_lists_wrong_cuts",
+        "test_the_list_still_names_its_own_run_after_the_cuts"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_cuts.py",
+      "reason": "Adds the cases for C1 to C3, with their imports at the top. The tester's test and its helpers are unchanged"
+    },
+    {
+      "path": "tests/test_player_score.py",
+      "reason": "Adds the cases for C4 and C5 at the end. The existing tests are unchanged"
+    }
+  ]
+}

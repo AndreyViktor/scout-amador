@@ -2,7 +2,7 @@
 
 from bisect import bisect_right
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from itertools import groupby, pairwise
 from pathlib import Path
@@ -94,11 +94,13 @@ def score_players(
     fps: float,
     same_box_iou: float,
     min_stretch_s: float,
+    cuts: Sequence[tuple[int, int]] | None = None,
 ) -> dict:
-    """Tracklets and players per person, changes of person inside a tracklet, and right and wrong joins.
+    """Tracklets and players per person, changes of person in a tracklet, and right and wrong joins and cuts.
 
     `players` gives the player number of each tracklet of the run. `listed` is the tracklets table of the run
     that `who` was written for. The two runs are compared by their boxes only, never by tracklet number.
+    `cuts` has the two tracklets of each cut, the earlier first. None means that the run cut nothing up.
     """
     tracklets = tracklets.sort("tracklet_id", "frame")
     truth = [
@@ -115,7 +117,9 @@ def score_players(
     }
     people = {(s.name, t) for t, all_of_it in stretches.items() for s in all_of_it if s.name is not None}
     n_people = len({name for name, _ in people})
-    joins, wrong_joins = _joins(stretches, _spans(tracklets), players)
+    spans = _spans(tracklets)
+    joins, wrong_joins = _joins(stretches, spans, players)
+    judged_cuts, wrong_cuts = (None, []) if cuts is None else _cuts(stretches, spans, cuts)
     return {
         "people_listed": len({name for entries in who.values() for _, name in entries} - {None}),
         "people": n_people,
@@ -128,6 +132,8 @@ def score_players(
         "changes": _changes(stretches),
         "joins": joins,
         "wrong_joins": wrong_joins,
+        "cuts": judged_cuts,
+        "wrong_cuts": wrong_cuts,
     }
 
 
@@ -220,6 +226,12 @@ def _spans(tracklets: pl.DataFrame) -> dict[int, tuple[float, float]]:
     return {t: (start, end) for t, start, end in ends.iter_rows()}
 
 
+def _same_person(stretches: Mapping[int, list[_Stretch]], before: int, after: int) -> bool | None:
+    """Whether one tracklet ends and the next starts with the same person. None if either isn't known."""
+    old, new = stretches[before][-1].name, stretches[after][0].name
+    return None if old is None or new is None else old == new
+
+
 def _joins(
     stretches: Mapping[int, list[_Stretch]],
     spans: Mapping[int, tuple[float, float]],
@@ -232,10 +244,10 @@ def _joins(
     count: Counter[str] = Counter()
     wrong = []
     for before, after in (pair for chain in pieces.values() for pair in pairwise(chain)):
-        old, new = stretches[before][-1].name, stretches[after][0].name
-        if old is None or new is None:
+        same = _same_person(stretches, before, after)
+        if same is None:
             count["unjudged"] += 1
-        elif old == new:
+        elif same:
             count["right"] += 1
         else:
             count["wrong"] += 1
@@ -247,4 +259,20 @@ def _joins(
                     "start_s": spans[after][0],
                 }
             )
+    return {k: count[k] for k in ("right", "wrong", "unjudged")}, wrong
+
+
+def _cuts(
+    stretches: Mapping[int, list[_Stretch]],
+    spans: Mapping[int, tuple[float, float]],
+    cuts: Sequence[tuple[int, int]],
+) -> tuple[dict[str, int], list[dict]]:
+    """Each cut: right if someone else comes after it, wrong if it is the same person, or not known."""
+    count: Counter[str] = Counter()
+    wrong = []
+    for before, after in cuts:
+        same = _same_person(stretches, before, after)
+        count["unjudged" if same is None else "wrong" if same else "right"] += 1
+        if same:
+            wrong.append({"from_tracklet": before, "to_tracklet": after, "time_s": spans[after][0]})
     return {k: count[k] for k in ("right", "wrong", "unjudged")}, wrong
