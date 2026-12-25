@@ -1,8 +1,8 @@
-# The first ten one-second bursts drafted by Claude
+# The first thirty one-second bursts drafted by Claude
 
-**2026-12-25, M1 Mac.** `scout draft` with Opus 5.6 at low effort and the code of commit `4887c2b`, on the second and third burst of 5 train games: 2026-01-21, 04-08, 06-17, 08-12 and 10-28. The drafts are named `opus56`. **The user hasn't reviewed them yet.**
+**2026-12-25, M1 Mac.** `scout draft` with Opus 5.6 at low effort and the code of commit `4887c2b`, on the second and third burst of 5 train games: 2026-01-21, 04-08, 06-17, 08-12 and 10-28. The drafts are named `opus56`. Twenty more were drafted the same day, and the user reviewed all thirty: [the review](#the-review-of-all-thirty).
 
-**Result:** the positions look right where they were checked. A frame costs almost 3 times what it did on [clip01](T112.md).
+**Result:** the user changed 15 of the 900 frames, and moved no position. In the first ten, a frame costs almost 3 times what it did on [clip01](T112.md).
 
 | | Ten bursts | clip01 |
 |---|---|---|
@@ -17,11 +17,28 @@
 - **Four frames show part of a ball marked "out"** (`2026-10-28-073660`, 4 to 7), because its centre is below the image.
 - **Nothing was left in `/tmp`,** though this code is from before [T119](T119.md).
 
+## The review of all thirty
+
+30 bursts of 25 train games, 900 frames. The user reviewed them on a page made for this, which plays 6 seconds of video around the burst: still frames weren't enough to tell the ball. The page isn't in the repository yet.
+
+| The draft said | Frames | The user kept it | The user changed it |
+|---|---|---|---|
+| Visible, with a position | 633 | 633, none moved | 0 |
+| Hidden | 109 | 94 | 15, all to visible |
+| Out of the image | 158 | 158 | 0 |
+| All | 900 | 885 | 15 (1.7%) |
+
+- **The only mistake found is giving up too early:** 14% of the frames marked hidden show the ball. They are in 4 bursts: `2026-01-21-041077` (9), `2026-03-18-102349` (3), `2026-11-04-100775` (2) and `2026-12-02-045460` (1).
+- **Six bursts have no ball in any frame:** five are out of the image and one is hidden throughout.
+- **The review is quick:** the last 28 bursts were saved within 14 minutes.
+
 ## What the rest would use
 
-An estimate, with the price per frame above: the 134 train bursts left, $66 at list, or 1.8 limits of 5 hours, and about 1 h 45 min one at a time. The 9,000 tune and holdout frames, if they cost what clip01 did: $53, or 1.4 limits. Their clips are longer than clip01, so this has to be measured.
+The thirty cost $13.62 at list, $0.45 a burst. At that price, the 114 train bursts left cost about $52. By the estimate of T112 that is 1.5 limits of 5 hours. The user's own meter, which also counted other work, gives at most 3.3.
+
+The 9,000 tune and holdout frames, if they cost what clip01 did: $53, or 1.4 limits. Their clips are longer than clip01, so this has to be measured.
 
 ## Limits
 
-- **No labels to compare with.** Looking at six frames of a draft isn't a review.
-- **Five games,** all indoors at one venue.
+- **The review started from the draft,** and one key accepts a whole burst. An error of a few pixels could go unnoticed, so "none moved" doesn't measure the precision of the positions.
+- **All bursts are from train games.**

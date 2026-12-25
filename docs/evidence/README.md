@@ -16,7 +16,7 @@ Don't edit an old result. Add a new file, or a dated section, when something is 
 | [2026-12-every-frame.md](2026-12-every-frame.md) | Attack clips from every frame, not 5 per second, on half of that game |
 | [2026-12-wasb-first-look.md](2026-12-wasb-first-look.md) | WASB's published soccer weights on clip01, outside the benchmark |
 | [T110.md](T110.md) | The moments cut from every readable game: amounts, size and time |
-| [2026-12-first-bursts.md](2026-12-first-bursts.md) | The first ten bursts drafted by Claude: a look at them, and the cost |
+| [2026-12-first-bursts.md](2026-12-first-bursts.md) | The first thirty bursts drafted by Claude: what the user changed in the review, and the cost |
 | [T112.md](T112.md) | A test draft of clip01 by Claude: agreement with the labels, time and share of the limit |
 | [T202.md](T202.md) | The ball tracker's baseline on clip01, by zone |
 | [T203.md](T203.md) | The offline path search on clip01, by zone and by setting |
