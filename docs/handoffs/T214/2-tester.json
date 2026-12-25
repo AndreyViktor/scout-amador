@@ -1,0 +1,27 @@
+{
+  "version": "0.4.0",
+  "task": "T214",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "tests/test_player_score.py::test_players_are_scored_on_the_hand_example",
+    "cause": "ModuleNotFoundError: No module named 'scout_amador.evaluation.players'"
+  },
+  "tests": [
+    {
+      "path": "tests/test_player_score.py",
+      "symbols": ["test_players_are_scored_on_the_hand_example", "_hand_example", "_boxes"],
+      "criteria": ["C1"]
+    }
+  ],
+  "fixtures": [
+    {"path": "tests/test_player_score.py", "symbols": ["_hand_example", "_boxes"]}
+  ],
+  "limitations": [
+    "Only C1 has a test. C2 to C5 (other runs, the share found, the missing-name cases, the command, the refusals) have no test yet and need their own REDs",
+    "The test calls score_players with the keyword names of the plan: tracklets, players, listed, who, fps, same_box_iou, min_stretch_s. The developer must keep them",
+    "players is a dict from tracklet_id to player number, as the plan says, and who is a dict from tracklet_id to a list of (frame, name)",
+    "The hand example expects wrong_joins end_s to be the last time_s of the earlier stretch (1.9), as the plan's worked example says. The plan's rule that a stretch lasts one frame longer is not applied to end_s here",
+    "The test only proves the figures of the first example. It does not prove the ignored short stretches, the unjudged joins, or the None handling in the names"
+  ]
+}
