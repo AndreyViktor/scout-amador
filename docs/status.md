@@ -65,9 +65,10 @@
 
 ## Next step
 
-- **Claude:** T207, WASB with its published weights in the benchmark, the next step of [improving the ball tracker](decisions/019-ball-tracker-next.md) that needs no labels. T206, which decides on motion, waits for the tune clips (T201). For linking, T214 waits for the user's T213. [Flexus](flexus.md) does the coding tasks.
-- **The user, for M1:** T118, renting an L4 for [the speed test](evidence/T117.md#for-t118). And T112, allowing a few test drafts on the Claude subscription. [The command](evidence/T111.md#for-t112) needs another `--name`.
-- **The user, for M2:** T213, saying who is who on tabela and longer_video. `uv run scout run tabela --overlay`, and the same for `longer_video`, writes `overlay.mp4` in the game's folder. The list goes by the tracklet's number, the one after `#`, and is good only for that run.
+- **Claude, with [Flexus](flexus.md):** T214, scoring tracking and linking against the user's list, then T216, cutting a tracklet where the shirt changes colour. Then T107 and T109, towards the clips to label, and T405.
+- **Claude, in a normal session:** the test drafts of T112, which the user allowed on 2026-12-24 ([the command](evidence/T111.md#for-t112) needs another `--name`), and T207, WASB in the benchmark, the next step of [improving the ball tracker](decisions/019-ball-tracker-next.md) that needs no labels. T206, which decides on motion, waits for the tune clips (T201).
+- **The user, for M1:** T118, renting an L4 for [the speed test](evidence/T117.md#for-t118).
+- **The user, for M2:** four doubts left in [who is who](evidence/T213.md#limits).
 
 ## Pending decisions
 
@@ -79,14 +80,14 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 |---|---|
 | Attack clips miss some goals and more than half of the listed shots: [numbers](evidence/T003.md). The path search [didn't change that](evidence/T204.md) | T206, then training: T303 |
 | Attack clips have only been tried on full games at one venue. The game of 2026-09-09 is at another one, by its picture | None yet |
-| Footage must be on a local drive. The 2026 games were copied from OneDrive by hand | T105 |
-| The labels have no backup: the only copy is on the external drive | None yet |
+| Footage must be on a local drive. All of the 2026 games are on the external one, copied from OneDrive by hand | T105 |
+| The copy of the labels on the Mac, in `../scout-amador-backup`, is made by hand | None yet |
 | `scout draft` has never run the real `claude` | T112 |
 | Nothing has run on Linux or CUDA. The lockfile covers it, untested | T118 |
 | At a few looks per second the path search fills no gaps, and mostly picks the strongest candidate: [why](evidence/T204.md#what-the-divided-price-does) | None yet |
 | Motion candidates are saved but not used by default. With them the search [doesn't pick the ball in the air](evidence/T205.md), though it is often there | T206, T207 |
 | A wrong join hides a real pass, and nothing warns about it: [limits](evidence/T212.md#limits) | T214 |
-| How often linking is right isn't known: it was only compared with unreviewed drafts | T213, T214 |
+| A tracklet can change person midway, and its team is then wrong for part of it: [a first look](evidence/T213.md) | T214, T216 |
 | No training notebook yet | T301, T305 |
 | No page saves corrections to events and teams. The engine applies them if they are in the log | T405 |
 | No correction can say whether two tracks are one player, so the answer to an `id_switch` doubt can't be applied | None yet |

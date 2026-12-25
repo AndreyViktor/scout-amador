@@ -16,7 +16,7 @@ Comes before M1. A clip each time the ball gets near a goal, over a full game, w
 
 ## M1 Data
 
-Labelled frames from our own games: fetch them from OneDrive, split them 30/5/5, cut clips, let Opus draft the labels, review them, and export them for training. The first speed test on an L4 is here too, because the cost of a game is still an estimate. [Tasks](TASKS.md#m1-data).
+Labelled frames from our own games: take them from the external drive, split them 30/5/5, cut clips, let Opus draft the labels, review them, and export them for training. The first speed test on an L4 is here too, because the cost of a game is still an estimate. [Tasks](TASKS.md#m1-data).
 
 **Done when** there are about 4,000 labelled training frames, as roughly 130 one-second bursts with at least 4 from each of the 30 train games, and labelled clips for the holdout games.
 
