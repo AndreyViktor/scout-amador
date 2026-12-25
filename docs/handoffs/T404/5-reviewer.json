@@ -1,0 +1,76 @@
+{
+  "version": "0.4.0",
+  "task": "T404",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved. In a scratch copy, since removed, I made 20 changes to the code: the tests caught 8. The 12 others are right in the code today, and those that matter are R1 and R2. I checked them with my own tests, except the count for a rejection, which I only read. With no corrections, the keys of detect to possession are the same as at the initial commit. The suite here has only the sandbox's failures, the same as in the evidence: 4 failed, 12 errors. Two notes that don't block: a line with a misspelled kind, such as `events`, is ignored without a word, which T405 should keep in mind; and a correction that gives an event exactly the times of another reviewed one replaces it, as the documented rule for the same event says.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_corrections.py: the RED failed because the row was still inferred, which is the requirement, and that test passes unchanged. The rejection test finds no row and no event item. My own test: a candidate whose event was moved to other seconds is gone too, and its neighbour stays."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_corrections.py: the settings part of the first test, test_a_corrected_event_follows_its_people_when_their_numbers_change, and test_a_person_who_is_not_tracked_is_null. In those tests tracklet and player numbers are equal, so I ran a scene through the pipeline where tracklet 2 is player 1: the reviewed event had players 0 and 1, like the candidate, and a rejection removed it. No test covers that (R1)."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "tests/test_corrections.py: test_corrected_teams_reach_possession_and_events, test_linking_uses_a_corrected_team, test_a_team_that_cannot_be_told_is_never_reviewed and test_a_correction_that_finds_nobody_is_said_and_noted. Letting the first answer win, or dropping the check of the time range, makes a test fail."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "tests/test_corrections.py: test_each_kind_of_line_redoes_only_what_depends_on_it has exact lists, without detect. I computed the keys with the code of 2db9c2c and of ab26570, without corrections: detect, players, teams, linking, ball and possession are equal. events changes once, as ADR-020 says."
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "tests/test_corrections.py: one case for each mistake in the criterion, and the broken lines, with the log's bytes compared afterwards. I compared docs/data-model.md with the models in review/corrections.py: fields, types, required `before` and null `after` agree. Whole numbers are accepted, and an unknown team in `before` is refused."
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "tests/test_corrections.py: test_a_second_correction_replaces_the_first, test_corrected_then_rejected_is_gone_and_can_come_back and test_neighbouring_reviewed_events_that_overlap_both_stay. Keeping only the last `before` of an event makes the second one fail."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "medium",
+      "category": "missing_coverage",
+      "origin": "implementation",
+      "criterion": "C2",
+      "file": "tests/test_corrections.py",
+      "problem": "No test corrects an event of a player whose tracklet number isn't also their player number, as happens after linking joins a broken track. If correct_events used the tracklet number, all the tests would pass, but reviewed events would name the wrong player, and a rejected candidate of a joined player would stay in events. The code itself is right today.",
+      "correction": "Add a pipeline test with SceneWithBall([280.0, 100.0], [140.0, 280.0]), where linking makes tracklet 2 player 1. A corrected event keeps the candidate's from_player and to_player, and a rejected one is gone.",
+      "cause": {
+        "description": "In the pipeline scenes the two numbers are equal, and the helper corrected_events maps each tracklet to itself. With the player lookup removed in a scratch copy, the 47 tests passed, and my test of this scene failed",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R2",
+      "severity": "medium",
+      "category": "missing_coverage",
+      "origin": "implementation",
+      "criterion": "C1",
+      "file": "tests/test_corrections.py",
+      "problem": "No test checks gap_s, ball_visible_in_gap, confidence or flags of a reviewed event. All the tests pass with a gap of 0, with visibility 0, with confidence medium, or with the flag team_unknown. Also untested: that a corrected event moved to other seconds still removes its first candidate, and that a rejection whose people aren't tracked is counted as unplaced. The code itself is right today.",
+      "correction": "In the first test, compare gap_s and ball_visible_in_gap with the candidate's, and expect confidence high and empty flags. Add a case with the event moved to 3.0-3.5 s, where the candidate at 0.9 s is gone, and one with a rejection at a place without anybody, where the count is 1.",
+      "cause": {
+        "description": "The tests compare only the type, teams, players, time and state of the rows, and the helper corrected_events drops the count. I made each change in a scratch copy, and the 47 tests passed",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_corrections.py",
+      "approved": true,
+      "reason": "Developer, 8fff6cb..ab26570: only adds lines. The tester's test and its helper are unchanged, and no assertion was weakened. The new tests check exact rows, except for what R1 and R2 say."
+    }
+  ]
+}
