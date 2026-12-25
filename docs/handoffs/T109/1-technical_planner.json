@@ -1,0 +1,218 @@
+{
+  "version": "0.4.0",
+  "task": "T109",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "`scout moments <game>` cuts the moments to label in a game and adds them to data/ as clips: one-second bursts if the registry says the game is train, two 15 s clips if it is tune or holdout.",
+      "verification": "tests/test_moments.py, suggested RED: test_a_train_game_gives_four_one_second_bursts runs the command on the hand example in `test_strategy` and expects exactly those clips, of 30 frames each. It fails today because the command doesn't exist. The same game as tune and as holdout gives the two clips of 450 frames in the example."
+    },
+    {
+      "id": "C2",
+      "criterion": "The same game always gives the same moments. A second run adds and changes nothing, and a run after an interrupted one cuts only what is missing.",
+      "verification": "tests/test_moments.py: the exact first frames of the hand example. A second run leaves the clip folders byte for byte the same. With one clip's folder removed, a third run cuts only that one, under the same id. The same game in another data folder gives the same ids."
+    },
+    {
+      "id": "C3",
+      "criterion": "The moments are spread over all of the game, also when it is in several files: one in the middle of each of as many equal parts as there are moments, without overlaps, and all inside the game.",
+      "verification": "tests/test_moments.py, on the pure function: for several lengths, counts and frame rates, 29.97 included, moment i lies in part i, none overlap, and the last one ends inside the game. One test through the command with a game in two files, where a moment falls in the second."
+    },
+    {
+      "id": "C4",
+      "criterion": "The choice doesn't depend on where the detector finds the ball, nor on anything else but the game's length and frame rate, its place in the split, and the defaults.",
+      "verification": "tests/test_moments.py: two games of the same length with different pictures, one of them also with a config.yaml, a goals.yaml and files in runs/, give the same first frames. It would fail if the choice looked at the video, the runs or the game's settings."
+    },
+    {
+      "id": "C5",
+      "criterion": "The command refuses, with a reason and before cutting anything: a data folder without a registry, a workspace whose id isn't a game in the registry (a clip or a part of a game included), a workspace with a file that isn't that game's, a game too short for its moments, and a clip already there under the same id that isn't the one asked for.",
+      "verification": "tests/test_moments.py, one parametrized test: each case raises ScoutError with its own message, and Workspace.ids is the same before and after."
+    },
+    {
+      "id": "C6",
+      "criterion": "On a real recording in two files, the clips are the expected moments, frame by frame.",
+      "verification": "docs/evidence/T109.md: the recording of 2026-11-11 in a temporary data folder with a registry written by hand, once as train and once as tune. The ids are those in `test_strategy`, and every frame is compared with the source by the method of docs/evidence/T108.md. A wrong start or length shows as frames that don't match."
+    }
+  ],
+  "steps": [
+    "Settings: a section `moments` in configs/default.yaml with bursts: 4, burst_s: 1.0, clips: 2, clip_s: 15.0, and MomentsConfig in core/config.py, with counts of at least 1 and lengths above 0. Say in the comment that no stage reads it, that only `scout moments` does, and only from this file, as `split` says.",
+    "Create pipeline/moments.py with a pure function choose_moments(frames, fps, count, seconds) -> list of first frames. length = frame_at(seconds, fps), in frames of the game. Moment i starts at (2*i+1)*frames//(2*count) - length//2. Refuse if length > frames//count, because the parts couldn't hold them. The planner checked by brute force that this never overlaps or leaves the game.",
+    "In the same file, cut_moments(root, game_id, config, say) -> list of workspaces: open the workspace, load Registry, find the game by its id, compare the files' fingerprints with the registry's, take count and seconds from the place, and choose.",
+    "The files: one that isn't in the registry's game is refused. If the workspace has only some of the game's files, go on and name the missing ones, because a recording with a broken file can only be added without it.",
+    "Take the clip id out of cut_clip in pipeline/clip.py into a small function that both use, so that the format <game>-<first frame, 6 digits> is written once. cut_clip's behaviour stays the same.",
+    "Before cutting, look at every clip id that already exists. If it is a clip cut from this game with the expected number of frames, it is skipped. If not, refuse and name it. Then cut the others with cut_clip(root, game_id, first / fps, seconds), which gives back exactly that first frame.",
+    "cli/main.py: `scout moments <game>`, next to `scout clip`, without options for amounts, lengths or settings. One line per clip, saying whether it was cut or already there, then a total with the game's place.",
+    "Try it on data/incoming/2026-11-11 in a temporary data folder, with SCOUT_DATA pointing at it: `scout games add 2026-11-11` with the two files, then a registry.json written by hand with that one game. Run it as train, run it again, then change the place to tune. Compare the frames with the source, note the time and the size of the clips, and remove the folder: the clips are footage.",
+    "Write docs/evidence/T109.md and docs/decisions/024-moments-to-label.md, link the evidence in the T109 row as [Evidências](evidence/T109.md), and update the docs in `files`. In docs/status.md, tell the user about the two recordings in `risks`, and say what a normal session does for T110: split, add each game under its date with the files in the registry's order, then `scout moments` on each."
+  ],
+  "files": [
+    {
+      "path": "tests/test_moments.py",
+      "symbols": [],
+      "reason": "RED of C1, then C2 to C5, and the bounds of the new settings",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/pipeline/moments.py",
+      "symbols": [
+        "choose_moments",
+        "cut_moments"
+      ],
+      "reason": "The rule, and the cutting",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/pipeline/clip.py",
+      "symbols": [
+        "cut_clip"
+      ],
+      "reason": "The clip id becomes a function that moments.py also uses"
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "clip"
+      ],
+      "reason": "The command `scout moments`, next to this one"
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "EngineConfig",
+        "SplitConfig"
+      ],
+      "reason": "MomentsConfig, and its section"
+    },
+    {
+      "path": "configs/default.yaml",
+      "symbols": [
+        "split"
+      ],
+      "reason": "The new section `moments`, after this one"
+    },
+    {
+      "path": "README.md",
+      "symbols": [],
+      "reason": "A row for the command"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "A section after Cutting a clip for labelling: the rule, the settings, what is skipped and what is refused"
+    },
+    {
+      "path": "docs/evaluation.md",
+      "symbols": [],
+      "reason": "Splits: how many moments each kind of game gives, with a link"
+    },
+    {
+      "path": "docs/roadmap.md",
+      "symbols": [],
+      "reason": "M1: how the bursts are spread, if the sentence no longer fits. Its amounts stay"
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "The pipeline/ row, and ADR-024 in the list"
+    },
+    {
+      "path": "docs/decisions/024-moments-to-label.md",
+      "symbols": [],
+      "reason": "Why evenly spaced, why a fixed amount per game, and why nothing about the ball counts",
+      "new": true
+    },
+    {
+      "path": "docs/decisions/011-labels.md",
+      "symbols": [],
+      "reason": "A link to ADR-024 where it speaks of bursts"
+    },
+    {
+      "path": "docs/evidence/T109.md",
+      "symbols": [],
+      "reason": "What checks each criterion, the trial on a real recording, and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/evidence/README.md",
+      "symbols": [],
+      "reason": "A row for T109.md, if it holds a number that others need, such as the time and size of the clips"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "What is done, the next step, and the two recordings the user has to copy again"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T109 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/pipeline/split.py: split_games(root, config, say) takes its own settings section, so tests change it with model_copy and the command passes load_config().split",
+    "src/scout_amador/storage/games.py: Registry.load gives None when there is no registry, and raises ScoutError when it can't be read",
+    "src/scout_amador/pipeline/draft.py: draft_clips skips what is already done, and says so",
+    "src/scout_amador/cli/main.py: each command imports its pipeline module inside the function",
+    "tests/test_clip.py: `numbered` makes a video whose pictures show their number, and `numbers` reads them back from a clip. Test files here keep their own helpers",
+    "tests/test_split.py: made-up games in 2027. CliRunner doesn't turn a ScoutError into a message: it is in result.exception"
+  ],
+  "constraints": [
+    "Never write in data/. The trial uses a temporary folder and reads incoming/ only",
+    "Don't write in the repo which real games are holdout or tune, and don't run the real split to find out. For the trial, 2026-11-11 gets its place by hand, which says nothing about the real one",
+    "Don't change the rule after looking at what the moments show. The choice has to stay blind",
+    "Defaults live only in configs/default.yaml. Neither a game's config.yaml nor an option can change the moments",
+    "Measured numbers only in docs/evidence/",
+    "Import the new module inside each test function, so that pytest names the RED test"
+  ],
+  "dependencies": [
+    "T107: storage/games.py and data/registry.json. The real registry doesn't exist yet, so tests and the trial write their own",
+    "T108: pipeline/clip.py",
+    "The external drive, connected, for C6"
+  ],
+  "decisions": [
+    "The middle of equal parts, not a random or hashed moment. It is the simplest rule that is the same every time and spread over the game, and it stays away from the very start and end, where people gather",
+    "4 bursts per train game. The roadmap asks for roughly 130 over all the train games, and 3 from each wouldn't reach that. It was also the roadmap's first plan. The amount is a setting, and the user can stop reviewing at any point",
+    "A fixed amount per game, not 130 shared among the train games. Otherwise a new game would change the moments of the others, against the task's 'always the same'",
+    "The workspace has to have the game's id in the registry, its date. The parts 2026-11-11-part1 and -part2, already in data/games/, would otherwise give moments of their own. It also makes every clip recognisable by its id, which avoids finding T107/7#R3",
+    "Without a registry the command stops instead of taking the game for train: a holdout game cut as train would be a mistake that nobody sees",
+    "The command needs a game already added with `scout games add`, and does one game at a time. T110 loops over them",
+    "Cutting isn't tuning or training, so holdout games aren't refused here. `scout export` and the others still refuse their clips"
+  ],
+  "test_strategy": [
+    "Hand example: `numbered(path, \"30\", 960)`, a game of 32 s at 30 fps, added as 2027-01-04, and a registry.json with that one game, its fingerprint and its place. An .avi is quick to make. Train: parts of 240 frames with middles at 120, 360, 600 and 840, so clips 2027-01-04-000105, -000345, -000585 and -000825, of 30 frames each. Tune or holdout: parts of 480 with middles at 240 and 720, so -000015 and -000495, of 450 frames each.",
+    "Read the numbers in the pictures of one or two clips, to see that they are the moment and not only its name. test_clip.py already covers the cutting itself.",
+    "The real recording, 91,992 frames at 30000/1001 fps. As train: 011484, 034482, 057480 and 080478, of 30 frames. As tune: 022773 and 068769, of 450. The planner worked them out with the formula in `steps`.",
+    "The pure function needs no video, so most cases of C3 are quick. `cut_moments` with a changed config allows shorter videos than the defaults do.",
+    "C5: a bare workspace made with Workspace.create, as in tests/test_split.py, is enough for every refusal, because they all come before the video is opened."
+  ],
+  "edge_cases": [
+    "A game exactly as long as its moments together: accepted, and they touch without overlapping",
+    "A moment that starts in one file and ends in the next: cut_clip already joins them",
+    "A moment that a person already cut with `scout clip`, with the same start and length: skipped. With another length: refused by name",
+    "A folder left by an interrupted cut, without game.json: Workspace.ids doesn't list it, so it is cut again",
+    "A game with only some of the registry's files: the moments are spread over what is there, and the missing files are named",
+    "A registry that can't be read: the ScoutError of Registry.load stops the command"
+  ],
+  "invariants": [
+    "Every existing test passes unchanged, those of `scout clip` included",
+    "No stage key changes: no stage declares `moments`",
+    "The game's workspace and data/registry.json are only read"
+  ],
+  "out_of_scope": [
+    "Adding the games to data/games/, and running this over all of them (T110)",
+    "Replacing a moment without play or without a visible ball. Doing it by hand would favour easy balls. A person labels those frames as hidden or out",
+    "Skipping warm-ups and breaks. Nobody has marked where they are, except roughly in 2026-12-13",
+    "Drafting and reviewing the clips (T113, T114, T201)",
+    "Refusing tune games in `scout export`, a known gap in docs/status.md"
+  ],
+  "risks": [
+    "Two recordings in data/incoming/ can't be added whole by `scout games add`, which T110 needs. GO010915.MP4 of 2026-09-02 can't be read (no moov atom, so probably a copy that was cut short). In 2026-09-23, GOPR0918.mp4 has 30 fps and GO010918.MP4 has 29.97, so the first was probably encoded again. The user should copy the originals from OneDrive before the split is saved, because the registry keeps fingerprints",
+    "The amount of 4 bursts gives somewhat more than the 130 of the roadmap, so more to review. The user may prefer 3. It is one setting, but changing it moves all the moments, so it should be settled before T110",
+    "Some moments will fall in a break or have no visible ball. The evidence should say so as a limit"
+  ]
+}
