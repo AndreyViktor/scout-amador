@@ -1,0 +1,80 @@
+{
+  "version": "0.4.0",
+  "task": "T120",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved, with one medium and two low findings. In a scratch copy I took out the delay, or used it at only one end of the range: 5 or 6 tests failed each time. I also cut 77 labelling clips and 77 attack clips from 11 kinds of made file: 0.1 to 1.7 s late, B-frames, 59.94 fps, a timecode track, late sound, no sound, and files whose own clock starts at 5 s. All showed the right frames, and with the old `_read` the late ones were wrong. I ran the comparison in the evidence again: 101 files, 170,424 ranges, none different. The delays of the recordings, sources and attack clips are as it says. Notes that don't block: (1) I found no file that `scout games add` accepts and that has no start time, so the branch that returns 0 has no test and may never run. (2) Three tests of test_attacks.py fail in my sandbox, as the evidence says; the Runner's test gate passed. (3) T108/4#R1 is still `aberto` in docs/FINDINGS.md: only a person can change that.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_clip.py: the clips from frames 0, 1, 50 and 105 of a file 0.1 s late, and the one across the join of two late files, have the right id and every frame expected. They read the number drawn in each picture, and first check that the file is late. Without the delay in `_read`, 1, 50, 105 and the join fail with the RED's cause. My own cuts from other kinds of late file were right too."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_several_files.py: test_a_late_video_is_cut_on_its_frame_with_the_sound_of_those_frames expects frames 8 to 19 and the tones from 0.3 s later, and fails without the fix. I measured the tones again with delays of 0, 0.3 and 0.8 s: each was the sound of its frames. The 77 attack cuts I made had the right frames."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "docs/evidence/T120.md: I ran its script again, and `_read` gives the same arguments as commit 56bcd6e in 170,424 ranges of the 101 readable recordings. No line of an existing test was removed or changed, and the Runner's test gate passed on fb10641, test_attacks.py included."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "medium",
+      "category": "missing_coverage",
+      "origin": "testing",
+      "criterion": "C1",
+      "file": "tests/test_clip.py",
+      "problem": "No test has a file whose own clock doesn't start at 0. If video_delay returned the start of the video alone, without taking away the start of the file, test_clip, test_several_files and test_moments would all pass. I tried it: a file without sound whose video starts at 0.1 s then gives clips 3 frames late with no warning, and a file whose clock starts at 5 s gives no clip. Both worked before this task, and work today. The name of test_the_delay_of_a_video_counts_from_the_start_of_its_file promises this check, but in its files the start is always 0.",
+      "correction": "In that test, also expect a delay of 0 from a file without sound made with -itsoffset 0.1, whose video and file both start at 0.1 s. Check that start with video_start.",
+      "cause": {
+        "description": "The plan names this as a constraint, but asks for a direct test with only 0, 0.1 and an unreadable file",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R2",
+      "severity": "low",
+      "category": "unnecessary_code",
+      "origin": "testing",
+      "criterion": null,
+      "file": "tests/test_clip.py",
+      "problem": "The helper `late` picks another sound codec for .avi, but every call makes an .mp4. An .avi made that way couldn't be used here anyway: I tried one, and `scout games add` refuses it for an uneven frame rate.",
+      "correction": "Take out the choice and write aac in the command.",
+      "cause": {
+        "description": "A case that no test uses was left in the helper",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R3",
+      "severity": "low",
+      "category": "incorrect_documentation",
+      "origin": "documentation",
+      "criterion": null,
+      "file": "docs/status.md",
+      "problem": "The next step says that Flexus has nothing to start now. In docs/TASKS.md, T104 and T301 are TODO and the tasks they depend on are DONE, so both can start. The line explains why T207 and T206 wait, but says nothing about these two. Someone who reads only the status would leave Flexus idle.",
+      "correction": "Name T104 and T301 as ready, or say why each one waits.",
+      "cause": {
+        "description": "T120 was taken out of the line without looking at the other tasks that are ready",
+        "basis": "assessed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_clip.py",
+      "approved": true,
+      "reason": "In both ranges, 9ab1aac..56bcd6e by the tester and 56bcd6e..fb10641 by the developer, lines are only added: two tests of C1 with their helpers, then the direct test of video_delay. No existing assertion changed."
+    },
+    {
+      "path": "tests/test_several_files.py",
+      "approved": true,
+      "reason": "In 9ab1aac..56bcd6e lines are only added: the test of C2, its fixture and a helper. No existing assertion changed."
+    }
+  ]
+}
