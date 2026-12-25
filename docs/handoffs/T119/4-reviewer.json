@@ -1,0 +1,80 @@
+{
+  "version": "0.4.0",
+  "task": "T119",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved. In a scratch copy I made 11 changes to the code, and the tests of the two files caught 10; the other one is R2. I also ran the draft step as a real process with fakes of my own: 20,000 temporary files are gone after a normal end, but a first signal during the removal leaves part of them (R1), and a command that outlives claude makes the removal fail (R3). None blocks: the three cases of the task, good, refused and interrupted while claude works, leave nothing. The real claude was not run, so /tmp still has to be looked at after the next real draft, as docs/status.md says.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "test_a_good_draft_leaves_no_temporary_file, the RED, which failed because the fake's temporary file stayed in the system's folder. Without TMPDIR it fails again, and without CLAUDE_CODE_TMPDIR test_claude_gets_the_command_that_worked_and_only_the_frames fails."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "test_a_draft_that_is_refused_or_stopped_leaves_no_temporary_file, with a short CSV, no CSV and exit code 1. It also checks that the reply and the refused CSV are kept. Its three cases fail without TMPDIR."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "test_an_interrupted_run_leaves_no_draft_and_no_copies, a real scout process with SIGINT, SIGTERM and SIGHUP while claude works. All three fail if claude isn't asked to stop. test_a_claude_that_ignores_sigterm_is_killed fails without the kill. A signal during the removal itself is R1."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "Read in prompt() of labels/drafting.py: every temporary file goes in tmp, inside this folder, and never in /tmp or any other place. test_the_prompt_states_the_format_for_this_clip checks that the folder exists and is named, but not the ban on /tmp: R2."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "medium",
+      "category": "implementation_defect",
+      "origin": "implementation",
+      "criterion": "C3",
+      "file": "src/scout_amador/pipeline/draft.py",
+      "problem": "A first kill, closed terminal or Ctrl+C that arrives while the folder is being removed stops the removal and leaves the rest, which can include copies of the footage. I reproduced it with 20,000 temporary files and each of the three signals: about half stayed. The same happens when a terminal is closed during the removal that follows a Ctrl+C. The limits in docs/evidence/T119.md name only a second Ctrl+C, and say that more kill or closed-terminal signals can't do it. The removal is short next to the minutes that a draft takes, so it is unlikely.",
+      "correction": "Ignore or hold back the three signals from the moment the folder starts to be removed until it is gone, also after a normal end, and then end if one arrived. Test it with a signal sent during the removal, and correct the limit in the evidence.",
+      "cause": {
+        "description": "exit_on_signals ignores signals only after a first SIGTERM or SIGHUP, so one that arrives during the removal raises an exception inside it, and TemporaryDirectory doesn't try again",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R2",
+      "severity": "medium",
+      "category": "defective_test",
+      "origin": "testing",
+      "criterion": "C4",
+      "file": "tests/test_draft.py",
+      "problem": "The test of the prompt accepts the opposite instruction. With 'Never write in /tmp or any other place' changed to 'Write in /tmp or any other place', all the tests pass, because it only looks for the text /tmp. That sentence is the only thing that keeps the real Claude out of /tmp, where T112 left 2.1 GB. The prompt is right today.",
+      "correction": "In test_the_prompt_states_the_format_for_this_clip, expect the whole instruction: that every temporary file goes in tmp, and 'Never write in /tmp'.",
+      "cause": {
+        "description": "The assertion looks for a path, not for what the prompt says about it",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R3",
+      "severity": "low",
+      "category": "implementation_defect",
+      "origin": "implementation",
+      "criterion": null,
+      "file": "src/scout_amador/pipeline/draft.py",
+      "problem": "If a command of claude goes on writing after claude ends, removing the folder fails with an OSError that isn't a ScoutError. I reproduced it with a process in its own session: the folder stays, scout ends with a traceback, the good draft isn't imported and the next clips aren't drafted. The CSV and the reply are kept in labels/drafts, so nothing is lost. The evidence says that the removal can fail, but not that the draft isn't imported and the batch stops. Whether the real claude ever leaves such a command isn't known.",
+      "correction": "Try the removal again for a few seconds. If it still fails, import the draft and say which folder has to be removed by hand, without a traceback. Test it with a fake that leaves a process writing.",
+      "cause": {
+        "description": "The error of the removal leaves _run before draft_clips reads the CSV, and main() only handles ScoutError",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_draft.py",
+      "approved": true,
+      "reason": "No check was lost. The environment still refuses every CLAUDE* variable but CLAUDE_CODE_TMPDIR, which has to lead into the draft's folder. The interrupted run replaced a stand-in for subprocess.run, which the code no longer uses, with a real process and three signals, and still expects no draft and no folder. The rest is added. The check of /tmp in the prompt is weak, but new: R2."
+    }
+  ]
+}
