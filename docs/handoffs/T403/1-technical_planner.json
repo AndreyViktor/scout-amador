@@ -1,0 +1,192 @@
+{
+  "version": "0.4.0",
+  "task": "T403",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "The rows of `review_queue` are in order of how many known events the answer could change, most first. An `event` counts 1, or, if a team is unknown, all the unreviewed events waiting for the team of that same player. An `id_switch` counts the events of whichever of its two players has fewer. A `short_track` counts its player's events if the player is that track alone, else 0. A `ball_gap` counts 0.",
+      "verification": "RED, new tests/test_review_order.py, through the pipeline: the scene in test_strategy gives event P0->P1, id_switch 0->1, short_track 1, short_track 0, id_switch 0->2, short_track 2. Today short_track 0 is first, because the order is by time. The developer adds unit tests on small tables for each way of counting."
+    },
+    {
+      "id": "C2",
+      "criterion": "Rows with the same count go by kind (`event`, `ball_gap`, `id_switch`, `short_track`), then the longer one first, by its length in tenths of a second as shown, then the earlier one. The same tables always give the same order.",
+      "verification": "Unit tests in tests/test_review_order.py, one for each tie-break, where the earlier row must not come first. A table with its rows shuffled gives the same order when no two items tie on everything."
+    },
+    {
+      "id": "C3",
+      "criterion": "Every row has a new text column, `why`, that says why it ranks there: how many events could change and through what, or that no known event would, and how long it lasts. What it says agrees with its place.",
+      "verification": "Unit tests with the exact text for each kind, with a count of 0, 1 and more than 1. One test on a mixed queue: no `why` is empty, and the counts and lengths read from the texts give the order of the rows. The RED also needs the column."
+    },
+    {
+      "id": "C4",
+      "criterion": "Only the order and the new column change: the same doubts are listed, with the same `time_s`, `end_s`, `kind`, `reason` and `tracklets`. A game without events, tracks or ball still gets a queue with every column.",
+      "verification": "The existing tests in tests/test_review.py, tests/test_linking_stage.py and tests/test_corrections.py pass with their assertions unchanged. A test with empty tables gets an empty queue with the schema's columns. tests/test_schemas.py covers the new column by itself."
+    }
+  ],
+  "steps": [
+    "Tester: only the RED of C1, with the column of C3, in the new tests/test_review_order.py. Use the pipeline, not review_queue: its signature is going to change. Import SceneWithBall and run_ball_scene from test_linking_stage inside the test, and read the table with read_table(runs['review'], 'review_queue').",
+    "core/schemas.py: `why`, a string, in review_queue.",
+    "review/flags.py: review_queue also takes the tracklet_players table. Each of the four functions that list doubts also gives the count and the cause for `why`. Count the events of each player once, up front, and pass the counts on: don't scan the events for every item. weak_events, short_tracks, unsure_links and ball_gaps keep choosing the same items.",
+    "Same file: one place sorts the items by the key of C1 and C2 and writes the length at the end of `why`. The count and the sort key stay out of the table. Use Python's sorted, or a stable polars sort.",
+    "pipeline/dag.py, _review: read tracklet_players from linking, which the stage already comes after. Raise the version of `review` from 3 to 4. No new setting and no new stage before it.",
+    "tests/test_review.py: the helper `queue` and the two direct calls pass the players, each tracklet being its own player. The assertions stay. The new cases go in tests/test_review_order.py.",
+    "Evidence: with the way the first script of docs/evidence/T212.md runs stages into a temporary folder, run possession, events and review on the saved tables of tabela and longer_video, and give the order it finds. The runs in data/ are from before T212, so `review` alone can't read their events.",
+    "ADR-021, short, and the docs in `files`. Link `[Evidências](evidence/T403.md)` in the T403 row."
+  ],
+  "files": [
+    {
+      "path": "src/scout_amador/review/flags.py",
+      "symbols": [
+        "review_queue",
+        "weak_events",
+        "short_tracks",
+        "unsure_links",
+        "ball_gaps",
+        "_item"
+      ],
+      "reason": "The count, the reason for the place, and the order"
+    },
+    {
+      "path": "src/scout_amador/core/schemas.py",
+      "symbols": [
+        "SCHEMAS"
+      ],
+      "reason": "The new column `why`"
+    },
+    {
+      "path": "src/scout_amador/pipeline/dag.py",
+      "symbols": [
+        "_review",
+        "DEFAULT_STAGES"
+      ],
+      "reason": "Passes tracklet_players, and raises the version of `review`"
+    },
+    {
+      "path": "tests/test_review_order.py",
+      "symbols": [],
+      "reason": "RED of C1, then the tests of C1 to C4",
+      "new": true
+    },
+    {
+      "path": "tests/test_review.py",
+      "symbols": [
+        "queue",
+        "test_a_weak_event_names_its_players_as_the_overlay_does"
+      ],
+      "reason": "Its calls to review_queue need the new table. No assertion changes"
+    },
+    {
+      "path": "docs/data-model.md",
+      "symbols": [],
+      "reason": "review_queue: the new column, and what the order of the rows means"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "review: also reads tracklet_players, the order, and its limits instead of `ordered by time`"
+    },
+    {
+      "path": "docs/decisions/021-review-order.md",
+      "symbols": [],
+      "reason": "New decision: doubts go by how many known events the answer could change",
+      "new": true
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "The row of ADR-021 in the list of decisions"
+    },
+    {
+      "path": "docs/prd.md",
+      "symbols": [],
+      "reason": "The state of RF-05: the queue now has an order"
+    },
+    {
+      "path": "docs/evidence/T403.md",
+      "symbols": [],
+      "reason": "What checks each criterion, the order on the two clips, and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/evidence/README.md",
+      "symbols": [],
+      "reason": "The row for T403.md"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "What is done, and the gap about answers to `id_switch`"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "The state of T403 and its link"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "The state of the task"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/pipeline/dag.py, _possession: how tracklet_players becomes a dict from tracklet to player, indexed directly. Every tracklet has a player, so a missing one is a bug and should fail",
+    "src/scout_amador/review/flags.py, LINK_DOUBTS: texts for a person, in plain words",
+    "tests/test_corrections.py, ball_scene: imports SceneWithBall from test_linking_stage inside the function",
+    "docs/evidence/T404.md: the table of what checks each criterion. docs/evidence/T212.md: a script that only reads data/"
+  ],
+  "constraints": [
+    "review/ imports only core (tests/test_architecture.py)",
+    "Never write in data/. Scripts use a temporary folder",
+    "No new setting: the order has no weights to tune, and configs/default.yaml doesn't change",
+    "Counts from the clips go only in docs/evidence/",
+    "`reason` keeps saying what is in doubt, with its text unchanged: tests/test_review.py splits it. `why` says why it matters"
+  ],
+  "dependencies": [
+    "T212's player numbers in `events`, and T404's reviewed events, both on main. No new package"
+  ],
+  "decisions": [
+    "What matters is what the tables would say differently, so doubts of every kind are compared in one unit: known events the answer could change. It can be counted and checked, and needs no weights nobody has data to set",
+    "An event with an unknown team counts every event that waits for that player's team, because a `team` correction reaches them all (ADR-020). If both teams are unknown, the player with more such events counts. Reviewed events aren't waiting: their teams are what the person said",
+    "An `id_switch` counts the smaller side: if the two are one player, those are the events that go to the other's name. If one of them has none, joining them moves no event. Reviewed events count too, since they go by the same player numbers",
+    "A short track joined to another counts 0: linking already said whose it is, and the player's events are mostly from the other pieces",
+    "Ball gaps count 0, since no event is known there, but come right after the events, before the other doubts with 0: play may be missing there. The number of hidden events isn't estimated: that would be a guess",
+    "Each row is ranked by itself. Several events waiting for one team stay together at the top, and once the team is given the next `scout run` ranks the rest again",
+    "The order of the rows is the rank, with `why` as the only new column. No column for the count or the position: nobody reads one yet, and T405 can read the rows in order",
+    "Length is compared as shown, in tenths of a second, so that the text explains the order and float noise doesn't decide"
+  ],
+  "test_strategy": [
+    "RED scene, run for this plan at the initial commit: run_ball_scene(video, tmp_path, monkeypatch, SceneWithBall([100.0], [50.0, 150.0])). Tracklet 0 lasts from 0.1 to 0.9 s, 1 and 2 from 1.5 to 2.4 s, none joined. One event, P0->P1 at 0.9 s, both teams uncertain. Today's order: short_track 0, event P0->P1, id_switch 0->1, id_switch 0->2, short_track 1, short_track 2",
+    "In the RED, compare the list of (kind, tracklets) first, so that it fails by the order and not by a missing column. Then check that every row has a `why`",
+    "Unit tests build small tables with core.schemas.table, as tests/test_review.py does. For joined tracks, use tracklet and player numbers that differ, such as tracklet 5 of player 2: in the pipeline scenes they are equal, and that hid gaps in T212 and T404 (docs/FINDINGS.md)",
+    "Tried for this plan with a throwaway script, on possession and events made again from the saved tables of the two clips: events waiting for the same unknown team come first, then the other events, then link doubts and short tracks whose players have no events. There was no ball gap in either, so only unit tests cover them"
+  ],
+  "edge_cases": [
+    "Player and tracklet 0 are valid numbers: compare with None, never test for truth",
+    "A reviewed event can have a null player, or the same player on both sides: count it once for that player, and never for null",
+    "An event with both teams unknown, and one whose unknown player appears in several events",
+    "An event with low confidence but both teams known counts 1, even if its players are in many events",
+    "An `id_switch` between tracklets whose players have other numbers, after a join",
+    "A short track that made an event, alone and joined to another",
+    "`1 event` and `2 events` in the text, and a length that rounds to 0.0 s",
+    "No events at all: gaps, link doubts and short tracks are still in order"
+  ],
+  "invariants": [
+    "The queue lists the same doubts as before, one row each",
+    "The stages before `review`, and their keys, don't change. The next `scout run` redoes only `review` and `report`, once",
+    "The counts in summary.json (`review_items`) don't change",
+    "An answered event stays out of the queue, as T404 left it"
+  ],
+  "out_of_scope": [
+    "The page, the answers and `I don't know`: T405",
+    "A correction that joins two tracks. T404 has only `event` and `team`, so an `id_switch` can be ranked, but its answer can't be applied yet",
+    "Nearness to the goals: goal regions belong to `scout attacks`, which `scout run` doesn't run",
+    "Which doubts are listed, their thresholds, and merging doubts that share the same seconds"
+  ],
+  "risks": [
+    "If an unlinked track has a known team and the other an unknown one, joining them would also settle a team. The count leaves that out, since `review` doesn't read teams, and the events waiting for that team are already at the top. The text must not say that nothing would change, only that no event would move to another player. Put it in the limits",
+    "In a full game, a long stretch without the ball comes after every doubtful event, though a chance may hide in it. Goals and shots are found by `scout attacks`. Put it in the limits: T406, the first full review, is where to see if the order serves",
+    "In the sandbox, tests that need the video encoder or a local port fail, as docs/evidence/T404.md lists. Leave them alone",
+    "The prompt cites docs/ENGINEERING-STANDARDS.md of the project, which doesn't exist here. CLAUDE.md and AGENTS.md hold the local rules"
+  ]
+}
