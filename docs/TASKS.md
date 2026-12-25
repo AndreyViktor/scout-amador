@@ -42,13 +42,15 @@ The last two steps of [the plan](plans/attack-clips.md#steps).
 | T109 | DONE | T107, T108 | Choose the moments to label in a game and cut them: one-second bursts in train games, two 15 s clips in tune and holdout games. The choice can't depend on where the detector finds the ball, or the labels would favour easy balls | The same game always gives the same moments, spread over all of it. [Evidências](evidence/T109.md) |
 | T110 | TODO | T109 | Run that over the 40 games, straight from the external drive, where they all are. In a normal session, because it writes to `data/` | [The amounts in the roadmap](roadmap.md#m1-data) are cut |
 | T111 | DONE | – | `scout draft <clip>` runs Opus in an empty workspace, with [the command that worked](evidence/2026-12-opus-drafting.md#the-command-that-worked) and a prompt that states [the format](stage-contracts.md#draft-import), then imports the result. It takes several clips, and skips those already drafted | Tests with a fake `claude` cover a good draft, a bad one, and a run that stops partway. [Evidências](evidence/T111.md) |
-| T112 | BLOCKED | T111 | [AGUARDA_HUMANO] Allow a few test drafts on your Claude subscription. Then draft clip01, and see how much of the limit a clip uses | Evidence says how well the draft matches clip01's labels, and what share of the limit it used |
+| T112 | DONE | T111 | A few test drafts on the user's Claude subscription, of clip01, and how much of the limit a clip uses | Evidence says how well the draft matches clip01's labels, and what share of the limit it used. [Evidências](evidence/T112.md) |
 | T113 | BLOCKED | T110, T112 | [AGUARDA_HUMANO] Draft the training bursts in batches that fit the limit, and review them in `scout label` | Every burst is reviewed |
 | T114 | BLOCKED | T110, T112 | [AGUARDA_HUMANO] Draft and review the holdout clips | Every frame is reviewed, and [the zones](evaluation.md#zones) are named |
 | T115 | DONE | – | `scout export` to COCO, for box detectors. Labels hold the ball's centre but not its size, so settle which box to write | clip01 exports, and a COCO reader finds the ball where the labels say. [Evidências](evidence/T115.md) |
 | T116 | DONE | T115 | `scout export` to WASB's format | WASB's own reader finds the ball where the labels say. [Evidências](evidence/T116.md) |
 | T117 | DONE | – | A speed test for an L4 that takes about 5 minutes: half precision, batching, TensorRT, and whether the GPU waits for frames | It runs on the Mac with what the Mac supports, and writes one table of results. [Evidências](evidence/T117.md) |
 | T118 | BLOCKED | T117 | [AGUARDA_HUMANO] Rent an L4, on Colab or serverless, and run the test and `make check` on it | Evidence has the measured speed and cost, in place of [the estimate](evidence/2026-12-gpu-costs.md), and says whether the tests pass on Linux |
+| T119 | TODO | T112 | `scout draft` leaves nothing behind: `claude` works, temporary files included, in a folder that is always removed, also when it fails or is stopped. One draft left 2.1 GB in `/tmp`: [what happened](evidence/T112.md) | Tests with the fake `claude` show that its temporary files are gone after a good draft, a refused one and an interrupted one |
+| T120 | TODO | T108 | A clip starts on the frame its id says also in a file whose video starts later than its sound: finding T108/4#R1 in [FINDINGS.md](FINDINGS.md) | A test with a video track that starts 0.1 s late fails before and passes after |
 
 ## M2 Tracking without training
 
@@ -71,6 +73,7 @@ E0 to E2 are in [the table of experiments](roadmap.md#ball-experiments). A chang
 | T213 | DONE | T211 | Say who is who on tabela and longer_video | A list says which tracklets are the same person. [Evidências](evidence/T213.md) |
 | T214 | DONE | T213 | A command that scores tracking and linking against that list, `labels/players.json`: tracklets per person, wrong joins, and changes of person inside a tracklet. The list belongs to one saved run, so the command also has to score a new run of the same clip, by matching boxes | Evidence has both clips, without anyone's name. [Evidências](evidence/T214.md) |
 | T216 | DONE | T214 | Cut a tracklet where the shirt changes colour for good, because it is probably another person from there on: [what we saw](evidence/T213.md). The parts can then be linked like any others | T214's command shows, on both clips, how many changes of person are left and how many cuts were wrong. [Evidências](evidence/T216.md) |
+| T217 | TODO | T216 | Fewer wrong joins after the cuts by shirt colour. The user decided on 2026-12-25 that linking must not join the two parts of a cut again. Look too at why a cut makes [other wrong joins](evidence/T216.md#every-cut). Don't fit settings to the two clips | T214's command shows, on both clips, right and wrong joins before and after, and no right cut joined again |
 | T215 | BLOCKED | T206, T208 | [AGUARDA_HUMANO] Set DP-03, the ball recall that ends M3 | It is in an ADR, and no longer pending in CLAUDE.md |
 
 ## M3 Ball model v1
@@ -104,6 +107,7 @@ E3 to E6 are in [the table of experiments](roadmap.md#ball-experiments).
 | T405 | DONE | T403, T404 | A page that plays the seconds behind each doubt and saves the answer, including "I don't know" | A whole queue can be reviewed without opening the full video. [Evidências](evidence/T405.md) |
 | T406 | BLOCKED | T402, T405 | [AGUARDA_HUMANO] Review one full game with it, and time that and today's manual method | Evidence has both times (K08) |
 | T407 | BLOCKED | T406 | [AGUARDA_HUMANO] Decide [gate D2](risks-and-hypotheses.md#investment-gates) | The decision is in an ADR |
+| T408 | TODO | T403 | The review queue doesn't say that no event depends on a short track that linking joined, when one does: finding T403/4#R1 in [FINDINGS.md](FINDINGS.md) | A test with a joined short track that made an event fails before and passes after |
 
 ## M5 Active learning
 

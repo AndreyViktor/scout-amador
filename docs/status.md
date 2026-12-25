@@ -72,11 +72,11 @@
 ## Next step
 
 - **The user, now:** try the page of T405: `scout run tabela`, then `scout review tabela`. Only its server and its clips have tests: [what to look at](evidence/T405.md#to-try-by-hand). Timing a full game is T406, which waits for T402.
-- **The user, first:** copy [two recordings](evidence/T109.md#two-recordings-to-copy-again) from OneDrive again, of 2026-09-02 and 2026-09-23. They can't be added whole as they are, and the split keeps each file's fingerprint.
-- **The user, then Claude in a normal session:** confirm that [every dated folder](evidence/T107.md#limits) in `data/incoming/` is a game, and that all beyond the 5 tune and 5 holdout ones are train. Then run `scout games split` on the real `data/`, before anything is labelled, and copy `registry.json` to the backup. Then T110: `scout games add <date>` for each game, with its files in the registry's order, and `scout moments <date>`. Change [the amounts](decisions/024-moments-to-label.md) before that, if at all.
-- **Claude, in a normal session:** the test drafts of T112, which the user allowed on 2026-12-24 ([the command](evidence/T111.md#for-t112) needs another `--name`), and T207, WASB in the benchmark, the next step of [improving the ball tracker](decisions/019-ball-tracker-next.md) that needs no labels. T206, which decides on motion, waits for the tune clips (T201).
+- **The user, when possible:** the original of `GO010915.MP4`, of 2026-09-02, which [can't be read](evidence/T109.md#two-recordings-to-copy-again). OneDrive has the same size, so copying it again won't help. 2026-09-23 has two frame rates. Both games are train, and are left out of the cutting for now.
+- **Claude, in a normal session:** T110. The user confirmed the games, and `scout games split` ran on `data/` on 2026-12-25: 38 train, 5 tune, 5 holdout. Next, `scout games add <date>` for each game, with its files in the registry's order, and `scout moments <date>`, beginning with ten bursts of train games to draft.
+- **Claude, with [Flexus](flexus.md):** the fixes in T119, T217, T408 and T120. T207 can wait: WASB's published weights [almost never find the ball here](evidence/2026-12-wasb-first-look.md), so it needs training (T305). T206, which decides on motion, waits for the tune clips (T201).
 - **The user, for M1:** T118, renting an L4 for [the speed test](evidence/T117.md#for-t118).
-- **The user, for M2:** decide whether linking may join the two parts of a cut again: [what it costs](evidence/T216.md#every-cut). It needs a new task. Also, four doubts left in [who is who](evidence/T213.md#limits). They can change [the score](evidence/T214.md#limits) a little.
+- **The user, for M2:** four doubts left in [who is who](evidence/T213.md#limits). They can change [the score](evidence/T214.md#limits) a little.
 
 ## Pending decisions
 
@@ -90,13 +90,13 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 | Attack clips have only been tried on full games at one venue. The game of 2026-09-09 is at another one, by its picture | None yet |
 | Footage must be on a local drive. All of the 2026 games are on the external one, copied from OneDrive by hand | T105 |
 | The copy of the labels on the Mac, in `../scout-amador-backup`, is made by hand | None yet |
-| `scout draft` has never run the real `claude` | T112 |
+| `scout draft` leaves large temporary files behind: [2.1 GB for one clip](evidence/T112.md) | T119 |
 | Nothing has run on Linux or CUDA. The lockfile covers it, untested | T118 |
 | At a few looks per second the path search fills no gaps, and mostly picks the strongest candidate: [why](evidence/T204.md#what-the-divided-price-does) | None yet |
 | Motion candidates are saved but not used by default. With them the search [doesn't pick the ball in the air](evidence/T205.md), though it is often there | T206, T207 |
-| A wrong join hides a real pass, and nothing warns about it: [how many there are](evidence/T216.md) | None yet |
+| A wrong join hides a real pass, and nothing warns about it: [how many there are](evidence/T216.md) | T217 |
 | `scout clean --remove` removes the run a list of who is who was made on, once the last run has other tracking settings. `scout score-players` then can't use the list: [limits](evidence/T214.md#limits) | None yet |
-| Linking can join the two parts of a cut tracklet again, so the player still mixes two people: [how often](evidence/T216.md#every-cut) | None yet |
+| Linking can join the two parts of a cut tracklet again, so the player still mixes two people: [how often](evidence/T216.md#every-cut) | T217 |
 | A tracklet can still change person midway where the shirt doesn't show it, such as between players of one team: [what is left](evidence/T216.md) | None yet |
 | The score commands refuse holdout games, so there is no way yet to give the final score on them | T313 |
 | `scout export` accepts tune games, though training labels should come only from train | None yet |
