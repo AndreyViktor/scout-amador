@@ -1,0 +1,145 @@
+{
+  "version": "0.4.0",
+  "task": "T120",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "In a file whose video track starts later than its sound, `scout clip` gives a clip that starts on the frame its id says, and all its frames are the ones expected. This holds in one file and across the join of two.",
+      "verification": "RED in tests/test_clip.py, with the video 0.1 s late at 29.97 fps: the clip asked at frame 50 has the id dot-000050 and shows 50 to 64. Today it shows 47 to 61. The same for a clip across the join of two late files, which today starts 3 frames early."
+    },
+    {
+      "id": "C2",
+      "criterion": "An attack clip from such a file has the frames asked for, and its sound is the sound of those frames. `cut` shares `_read` with `cut_steady`, so the fix changes it too.",
+      "verification": "RED in tests/test_several_files.py: `cut` of a file with a rising tone and the video 0.3 s late, from 0.8 to 2.0 s, shows frames 8 to 19, and the tones are those from 0.3 s later in the sound. Today it shows 5 onwards."
+    },
+    {
+      "id": "C3",
+      "criterion": "A file whose video starts with the file is cut exactly as before.",
+      "verification": "The existing tests of tests/test_clip.py, tests/test_several_files.py, tests/test_attacks.py and tests/test_moments.py pass unchanged. With a delay of 0 the arguments of `_read` are the same as in the initial commit, which the developer compares and records in the evidence."
+    }
+  ],
+  "steps": [
+    "Tester: in tests/test_clip.py, make the late file by remuxing the output of `numbered` with a `sine` sound: `-f lavfi -i sine=d=5 -itsoffset 0.1 -i game.mp4 -map 1:v -map 0:a -c:v copy -c:a aac late.mp4`. Try first frames 0, 1, 50 and 105 of 120, then a clip across the join of two late files. Reuse `add` and `numbers`.",
+    "Tester: in tests/test_several_files.py, add the test of C2 with the `libx264` fixture, `shown` and `tones`. Put the `video` fixture 0.3 s after the `aevalsrc` tone of `rising` (with d=3), in a .mov with pcm_s16le.",
+    "Developer: add `video_delay(path) -> float` to video/probe.py, next to `has_sound`: the start_time of stream v:0 minus the start_time of the format, from one ffprobe call. A start that ffprobe doesn't give counts as 0, and a file it can't read raises ScoutError.",
+    "Developer: in `_read` of video/encode.py, add that delay to both `start` and `end`. Keep the margin of a millisecond and the `max(0.0, ...)`. `_join`, `cut` and `cut_steady` don't change.",
+    "Developer: add a small direct test of `video_delay`: 0, 0.1 and an unreadable file.",
+    "Developer: write docs/evidence/T120.md with what checks each criterion, the delays of the recordings in data/ (read only), the limits and how to run it again. Link it in the T120 row as [Evidências](evidence/T120.md) and update the docs in `files`."
+  ],
+  "files": [
+    {
+      "path": "tests/test_clip.py",
+      "symbols": [
+        "numbered",
+        "numbers",
+        "add"
+      ],
+      "reason": "RED of C1, and the direct test of video_delay"
+    },
+    {
+      "path": "tests/test_several_files.py",
+      "symbols": [
+        "libx264",
+        "shown",
+        "tones"
+      ],
+      "reason": "RED of C2"
+    },
+    {
+      "path": "src/scout_amador/video/probe.py",
+      "symbols": [
+        "video_delay"
+      ],
+      "reason": "New function: how long after the start of the file its first picture comes"
+    },
+    {
+      "path": "src/scout_amador/video/encode.py",
+      "symbols": [
+        "_read"
+      ],
+      "reason": "The seek must count from the first picture, as frame numbers do"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "`Cutting a clip for labelling`, First frame: it also holds in a file whose video starts after its sound"
+    },
+    {
+      "path": "docs/evidence/T120.md",
+      "symbols": [],
+      "reason": "What was checked, and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/evidence/README.md",
+      "symbols": [],
+      "reason": "A row for T120.md, if it has measured numbers of real files"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "The `scout clip` line in `Done for training data (M1)`, and T120 out of the next step"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T120 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/video/probe.py: has_sound and count_frames run ffprobe and raise ScoutError in the same way",
+    "tests/test_clip.py: test_every_frame_of_a_camera_rate_game_can_start_a_clip compares the id and the numbers in the pictures",
+    "tests/test_several_files.py: test_the_sound_of_a_cut_follows_the_game_across_the_join checks pictures and sound together",
+    "docs/evidence/T108.md: the table of what checks each criterion"
+  ],
+  "constraints": [
+    "ffmpeg counts an input `-ss` from the start of the file, which is the earliest of its streams. So the delay is relative to the format's start_time, not the video's start_time alone",
+    "Never write in data/",
+    "Measured numbers go only in docs/evidence/",
+    "Only the user changes the state of T108/4#R1 in docs/FINDINGS.md",
+    "docs/evidence/T108.md stays as it is"
+  ],
+  "dependencies": [
+    "T108: cut_steady and the id of a clip"
+  ],
+  "decisions": [
+    "Fix the seek instead of refusing the file, the first of the two corrections in the finding. The task asks for the clip to start on the right frame",
+    "Fix it in `_read`, the only place that turns a frame number into a file time, so both kinds of clip and joined files are right with one change",
+    "The same delay moves the sound, because one `-ss` serves both streams. That keeps the sound in time with the pictures",
+    "No field in VideoInfo or game.json: the delay is only needed when cutting, and games already added work without being added again",
+    "No stage version changes: no stage calls `_read`"
+  ],
+  "test_strategy": [
+    "The planner ran the fix and these tests in a temporary copy. Before it, the clips asked at frames 1, 50 and 105, the clip across the join and the attack clip failed on the first picture. After it all passed. Frame 0 passes in both",
+    "Assert in the test that the made file really is late, with ffprobe's start_time, or a remux that dropped the delay would make the test prove nothing",
+    "Don't use video_delay in the RED tests: it doesn't exist yet, and the failure would be an ImportError",
+    "With the fix, test_clip, test_several_files, test_attacks, test_moments and test_footage had 3 failures in the sandbox, all in test_attacks.py: two need the Mac's video encoder and one a local port"
+  ],
+  "edge_cases": [
+    "First frame 0, and the last frames of the file",
+    "A clip across two files that both start late",
+    "Sound that starts after the video: the delay is 0 and nothing changes. The planner tried it in mp4 and mov",
+    "A delay longer than the clip's distance from the start, such as 0.5 s at frame 1. The planner tried it too"
+  ],
+  "invariants": [
+    "Frame numbers count from the first picture. read_frames already does so in a late file: the planner read frame 50 by seeking and got 50",
+    "The clip's id and its cut_from.start_s stay the frame number and that number divided by the fps",
+    "`cut` and `cut_steady` keep their signatures and their errors"
+  ],
+  "out_of_scope": [
+    "Cutting again clips that exist: every source of a game in data/ has a delay of 0",
+    "The attack clips in data/ made from 29.97 fps games, whose own video starts one frame after their sound. They are outputs, and none is the source of a game",
+    "A slightly uneven frame rate, which stays a limit of T108",
+    "mkv and ts files, which `scout games add` already refuses because they don't give a number of frames"
+  ],
+  "risks": [
+    "One more ffprobe call for each file a clip is cut from",
+    "Only made files start late: 101 recordings in data/incoming have a delay of 0, and GO010915.MP4 of 2026-09-02 can't be read. The evidence must say that no real late recording was tried"
+  ]
+}
