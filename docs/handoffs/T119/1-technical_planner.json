@@ -1,0 +1,144 @@
+{
+  "version": "0.4.0",
+  "task": "T119",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "After a good draft, nothing is left of what `claude` and its commands wrote as temporary files: both the system's temporary folder ($TMPDIR) and Claude Code's own (CLAUDE_CODE_TMPDIR) lead into the draft's folder, which is removed. The draft is saved as before.",
+      "verification": "tests/test_draft.py, the suggested RED: the fake writes a file in tempfile.gettempdir() and one in CLAUDE_CODE_TMPDIR. After `scout draft clip1`, the test's own system temporary folder is empty and the draft is saved. Today the file stays there."
+    },
+    {
+      "id": "C2",
+      "criterion": "The same after a refused draft (a bad CSV, or none) and after a run that didn't finish (exit code 1 or a usage limit). The refused CSV and the reply are still kept in labels/drafts.",
+      "verification": "tests/test_draft.py: the same check, parametrized with a short CSV, no CSV and a run with exit code 1. Fails today for the same reason as C1."
+    },
+    {
+      "id": "C3",
+      "criterion": "The same when the draft is interrupted: Ctrl+C (SIGINT), `kill` (SIGTERM) or a closed terminal (SIGHUP). `claude` is asked to stop first and is no longer running when `scout` ends, no draft is saved, and the exit code isn't 0.",
+      "verification": "tests/test_draft.py: a real `scout` process with the fake, one case for each signal. The system temporary folder is empty, the fake's process is gone, and the fake's SIGTERM handler left its mark. The planner ran this on today's code: SIGTERM and SIGHUP leave the folder with the frames and `claude` still running, and all three leave the temporary file."
+    },
+    {
+      "id": "C4",
+      "criterion": "The prompt says where temporary files go: the folder's own temporary folder, by name, never /tmp or any other place.",
+      "verification": "tests/test_draft.py, in test_the_prompt_states_the_format_for_this_clip: the text names the folder and /tmp, and the folder exists when the fake starts."
+    }
+  ],
+  "steps": [
+    "labels/drafting.py: a constant TMP_DIR = \"tmp\" next to FRAMES_DIR. `_environment` takes the draft's folder and, after dropping the hidden variables, sets TMPDIR and CLAUDE_CODE_TMPDIR to folder/tmp. The user's own CLAUDE_CODE_TMPDIR is still dropped, as every CLAUDE* is.",
+    "pipeline/draft.py `_run`: create folder/tmp next to the frames folder. The existing tempfile.TemporaryDirectory stays: it already removes the folder on every exception.",
+    "labels/drafting.py `prompt`: next to `Work only in this folder`, say that every temporary file goes in `tmp`, inside this folder, which is also $TMPDIR, and never in /tmp, because this folder is removed at the end and other places are not. Build it with TMP_DIR.",
+    "labels/drafting.py `run_claude`: subprocess.Popen and communicate in place of subprocess.run, which on an exception kills `claude` at once, so its commands would go on alone. On any exception: terminate(), wait a few seconds (a named constant, about 5), then kill() if it is still there, also when a second signal cuts the wait short, and raise the exception again. The normal path and `_why_stopped` stay the same.",
+    "pipeline/draft.py: a small context manager, entered before the folder is created, that makes SIGTERM and SIGHUP raise SystemExit(128 + signal number) and puts the old handlers back at the end. It only replaces a handler that is SIG_DFL, and does nothing outside the main thread. SIGINT needs nothing: Python already raises KeyboardInterrupt.",
+    "Docs: docs/evidence/T119.md, the Drafting section of docs/stage-contracts.md, docs/status.md, and the evidence link in the T119 row."
+  ],
+  "files": [
+    {
+      "path": "tests/test_draft.py",
+      "symbols": [
+        "FAKE_CLAUDE",
+        "test_claude_gets_the_command_that_worked_and_only_the_frames",
+        "test_the_prompt_states_the_format_for_this_clip",
+        "test_an_interrupted_run_leaves_no_draft_and_no_copies"
+      ],
+      "reason": "RED of C1 to C4. Three existing tests change: see test_strategy"
+    },
+    {
+      "path": "src/scout_amador/labels/drafting.py",
+      "symbols": [
+        "TMP_DIR",
+        "prompt",
+        "run_claude",
+        "_environment"
+      ],
+      "reason": "Where temporary files go, and how `claude` is stopped"
+    },
+    {
+      "path": "src/scout_amador/pipeline/draft.py",
+      "symbols": [
+        "_run"
+      ],
+      "reason": "Creates the temporary folder inside the draft's, and turns SIGTERM and SIGHUP into an exception"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "Section Drafting: where temporary files go, what is removed and when, and what an interruption does"
+    },
+    {
+      "path": "docs/evidence/T119.md",
+      "symbols": [],
+      "reason": "What checks each criterion, and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "The known gap of T119 becomes what is left of it, and T119 leaves the next step"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T119 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/labels/drafting.py FRAMES_DIR and DRAFT_FILE: names shared by the prompt, the runner of `claude` and the tests",
+    "tests/test_draft.py `fake_claude` and `runs.json`: the fake logs its environment and does what the test says, run by run. Add to it instead of writing another one",
+    "docs/evidence/T111.md: the table of criteria and tests, for T119.md"
+  ],
+  "constraints": [
+    "No session runs the real `claude`: it uses the user's subscription. Everything here is checked with the fake, and the evidence has to say so",
+    "CLAUDE_CODE_TMPDIR is the only CLAUDE* variable passed on. ANTHROPIC_* and SCOUT_* stay out",
+    "The arguments given to `claude` don't change",
+    "Don't write in data/, and don't remove anything outside the folder the draft created"
+  ],
+  "dependencies": [
+    "Claude Code's documentation (code.claude.com/docs/en/env-vars, read on 2026-12-25): CLAUDE_CODE_TMPDIR replaces /tmp for its internal temporary files, where it adds claude-<uid>/, and commands outside its sandbox inherit $TMPDIR. Version 2.1.346 is installed"
+  ],
+  "decisions": [
+    "The temporary folder is inside the draft's folder, not beside it, because acceptEdits only accepts writes in the working folder, and the prompt can name it with a short path",
+    "TMPDIR alone isn't enough. In T112 the files were in /tmp/w, a path that Claude wrote itself, so the prompt has to say it too",
+    "`stopped` includes SIGTERM and SIGHUP, not only Ctrl+C. Both leave the copies of the footage behind today, and leave `claude` using the subscription",
+    "`claude` gets SIGTERM and some seconds before it is killed. Claude Code starts its commands in their own session, so killing `claude`, or its process group, doesn't reach them: only `claude` can stop them",
+    "A handler that isn't SIG_DFL is left alone, so that `nohup scout draft ...` survives a closed terminal as it does now",
+    "Claude Code's transcript in ~/.claude/projects stays. It isn't a temporary file, and T111 and T112 use it to check that a draft was blind"
+  ],
+  "test_strategy": [
+    "The test's own system temporary folder: a new folder in tmp_path given as TMPDIR, checked with iterdir() at the end. The fake writes in tempfile.gettempdir() and in os.environ.get(\"CLAUDE_CODE_TMPDIR\", tempfile.gettempdir()), so that the RED writes nothing in the real /tmp",
+    "With `scout` in the same process as pytest, tempfile has already saved its folder: also set tempfile.tempdir with monkeypatch. The fake is another process and reads TMPDIR",
+    "C3 needs a real process: Popen([sys.executable, \"-c\", ...main()...], env with SCOUT_DATA, PATH and TMPDIR). The fake writes its pid to a file once its temporary files exist, then sleeps. Wait for that file, send the signal, and wait with a timeout. If a check fails, kill both processes",
+    "The runner of the tests may ignore SIGINT or SIGHUP, and a child inherits that. In the -c code, first set SIGINT to signal.default_int_handler, and SIGTERM and SIGHUP to SIG_DFL",
+    "test_an_interrupted_run_leaves_no_draft_and_no_copies replaces subprocess.run with a function that raises, and would no longer test anything with Popen. Turn it into the test of C3, with the same assertions: no draft and no folder",
+    "test_claude_gets_the_command_that_worked_and_only_the_frames refuses every CLAUDE* variable. Allow only CLAUDE_CODE_TMPDIR, set the user's own to another value first, and check that the one received is inside the folder",
+    "test_what_is_wrong_beforehand... and STOPS need no change"
+  ],
+  "edge_cases": [
+    "`claude` that ignores SIGTERM: killed after the wait",
+    "A second Ctrl+C during the wait: `claude` is killed and the folder still removed",
+    "SIGHUP ignored since the start, as with nohup: the draft goes on",
+    "draft_clips called outside the main thread: signal.signal would raise ValueError there, so no handler is set",
+    "A signal between two clips: no folder is open, and the drafts already saved stay",
+    "TMPDIR that isn't set, or CLAUDE_CODE_TMPDIR set by the user: the draft's folder wins"
+  ],
+  "invariants": [
+    "The refused CSV and the reply are kept in labels/drafts, and a run that stops ends the batch with the same message",
+    "The clip's frames are copies, and neither the prompt nor the environment tells `claude` where the clip is",
+    "After the command, the process has the signal handlers it had before"
+  ],
+  "out_of_scope": [
+    "Forcing `claude` to stay in its folder with Claude Code's sandbox. Its documentation says that with a long CLAUDE_CODE_TMPDIR its commands get a short $TMPDIR in the system's folder, outside ours, and whether it works with --safe-mode isn't documented. It needs a try with the real `claude`",
+    "Cleaning up after a kill -9 or a power cut, or removing folders left by earlier versions",
+    "Reducing how much Claude writes",
+    "Temporary folders of other commands"
+  ],
+  "risks": [
+    "Nothing forces the real Claude to obey the prompt: in T112 it used /tmp/w although it was asked to work only in its folder. The new sentence is explicit, but only a real draft shows whether it is enough. docs/status.md should keep this as the gap, and say to look at /tmp after the next real draft (T113)",
+    "Whether the real `claude -p` stops its own commands on SIGTERM isn't documented. If one goes on writing, removing the folder can fail with an OSError, which is shown. A good draft's CSV has been copied to labels/drafts by then, and `scout import-draft` accepts it"
+  ]
+}
