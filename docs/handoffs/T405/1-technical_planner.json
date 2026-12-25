@@ -1,0 +1,291 @@
+{
+  "version": "0.4.0",
+  "task": "T405",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "`scout review <game>` shows every row of the last run's review queue, in its order, and plays the seconds behind each one from some seconds before it to some seconds after, with the people in doubt marked. A long doubt plays in parts that together cover all of it, so nobody needs the full video.",
+      "verification": "tests/test_doubt_review.py: on the scene in `test_strategy` the payload has the queue's rows in order. The parts of a doubt, made with a very small part_s, hold together exactly the frames from start to end, read back by their brightness, cut off at the start and end of the game. `draw` gets the tracklets in doubt. Evidence: on tabela and longer_video, every part of every doubt is made and has the expected number of frames."
+    },
+    {
+      "id": "C2",
+      "criterion": "Each doubt takes one of three answers, yes, no or \"I don't know\", saved at once in corrections.jsonl. An answer can be changed, and is still there when the page is opened again, before or after another `scout run`.",
+      "verification": "tests/test_doubt_review.py: answer every doubt of the scene, open a new session and find the same answers. Change one, and the last one stands. The same answer twice gives one line. After run_pipeline, the doubts still in the queue keep their answers."
+    },
+    {
+      "id": "C3",
+      "criterion": "The answer to an event, and the teams given with it, are what the next `scout run` applies: yes gives a `reviewed` event with the type its teams imply, no removes the candidate, and a team that the person changed is a `team` line, so it reaches every event of that player.",
+      "verification": "Suggested RED, tests/test_doubt_review.py: open_doubts on the scene, answer the event yes with red and blue, run the pipeline again. `events` has one `reviewed` turnover from red to blue, and tracklet_teams has both teams as `reviewed`. It fails today because the module doesn't exist. Also no, two equal teams (pass), and one team that can't be told (possession_change)."
+    },
+    {
+      "id": "C4",
+      "criterion": "\"I don't know\" never becomes a fact: the event stays a candidate, also when it takes back an earlier yes or no. Answers to `id_switch`, `short_track` and `ball_gap` are kept, but change no table, and no stage runs again for them.",
+      "verification": "tests/test_doubt_review.py and tests/test_corrections.py: yes, then unknown, then a run: the event is `inferred` again and the item is back in the queue. After an answer to each of the other three kinds, run_pipeline finds every stage up to date."
+    },
+    {
+      "id": "C5",
+      "criterion": "What can't be answered or shown is refused with a reason, and nothing is saved: an unknown doubt or answer, a team that isn't in the game, a request from another website. A game without a run, with a run from before the `cuts` stage, without its video, or with a bad line in the log is refused before the page opens. An empty queue is said, and isn't an error.",
+      "verification": "tests/test_doubt_review.py: parametrized bad requests leave corrections.jsonl byte for byte the same. One test for each refusal at the start, with its message. HTTP tests as in tests/test_clip_review.py: 403 for another Origin, 404 for a doubt or part that doesn't exist, 206 for a byte range. A CLI test for the empty queue."
+    }
+  ],
+  "steps": [
+    "corrections.py, `event` lines: EventCorrection.after also accepts the string \"unknown\". In pipeline/corrections.py, standing_answers keeps such an answer as the last word about its event, and correct_events then skips it, so the candidate stays. Answer.is_about and read_events must not treat the string as an event. No stage version goes up: such a line was refused until now, so no saved output changes.",
+    "corrections.py, a new kind `doubt` for the other three kinds, which no stage applies: `doubt` (id_switch, short_track, ball_gap), `time_s`, `end_s`, `people` (a list of Place), `before` (null or an earlier answer) and `after` (yes, no, unknown). A model and a read function next to read_events, using _parse.",
+    "core/config.py and configs/default.yaml: a section `review_page` with before_s: 3.0, after_s: 3.0 and part_s: 20.0. No stage declares it. It can't go in `review`, because that section is in the key of the review stage.",
+    "render/overlay.py `draw` and pipeline/overlay.py `render_overlay`: an optional set of tracklets to mark. With it, only those have a thick box and a label, and the others a thin box without one. Without it, `scout run --overlay` looks the same as today.",
+    "Move `send_clip` and `byte_range` from review/clip_review/server.py to review/local_server.py, so that both pages use them. In tests/test_clip_review.py only the import of byte_range changes.",
+    "review/doubt_review/server.py: DoubtSession(game, team names, doubts, known teams, make, log) with payload(), clip(doubt, part) and update(new), and make_server. update checks everything first, then writes with corrections.append under a lock. It writes a `team` line only for a team that differs from the one shown, then the `event` or `doubt` line if the answer changed.",
+    "pipeline/doubt_review.py: open_doubts(ws, config, folder) -> DoubtSession. It reads the last run, builds the doubts and their places, and finds what was already answered: events with standing_answers and Answer.is_about, the others by kind, times and places. `folder` is where clips are made.",
+    "Places. Event: possession_frames says which tracklet has the ball at time_s, and at time_s + gap_s (take the nearest frame, the sum isn't exact). The place is the centre of that tracklet's box in the cuts stage's `tracklets` at that frame. id_switch `a->b`: the last box of a and the first of b. short_track: its first box. ball_gap: nobody.",
+    "Clips: made when the page asks, by render_overlay, through a temporary name and then a rename, under one lock, and kept in `folder` until the page closes. A doubt's range is split into ceil(length / part_s) equal parts. The page asks for the next part or doubt while one plays, so the person rarely waits.",
+    "review/doubt_review/ui.html, starting from clip_review/ui.html: video, question, `reason`, `why`, part 1 of n, buttons and keys for yes, no and I don't know, previous, next and next unanswered, and progress. For an event, a choice of team for each person, prefilled with the known one. After each answer it opens the next unanswered doubt. At the end it says that `scout run <game>` applies the answers.",
+    "cli/main.py: `scout review <game>` with --config, --port 8768 and --browser, after `review-clips`. It opens a tempfile.TemporaryDirectory around _serve, so the clips go when the page is closed.",
+    "Trial for the evidence: a temporary data folder with game.json pointing at the real videos, config.yaml, and the detect run named in latest.json, copied. `scout run` then redoes only the later stages, in seconds. Make every part of every doubt of tabela and longer_video, check the number of frames, answer them all through the session, and run again. Note the time per second of video. Remove the folder.",
+    "Write docs/evidence/T405.md and docs/decisions/025-answers-to-doubts.md, link the evidence in the T405 row as [Evidências](evidence/T405.md), and update the docs in `files`."
+  ],
+  "files": [
+    {
+      "path": "tests/test_doubt_review.py",
+      "symbols": [],
+      "reason": "RED of C3, then C1, C2, C4 and C5",
+      "new": true
+    },
+    {
+      "path": "tests/test_corrections.py",
+      "symbols": [],
+      "reason": "An `event` line with after \"unknown\", alone and after a yes or a no, and bad `doubt` lines"
+    },
+    {
+      "path": "tests/test_clip_review.py",
+      "symbols": [],
+      "reason": "Only the import of byte_range, which moves"
+    },
+    {
+      "path": "src/scout_amador/review/doubt_review/__init__.py",
+      "symbols": [],
+      "reason": "New package, as clip_review",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/review/doubt_review/server.py",
+      "symbols": [
+        "DoubtSession",
+        "make_server"
+      ],
+      "reason": "What the page is given, what it saves, and what is refused",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/review/doubt_review/ui.html",
+      "symbols": [],
+      "reason": "The page",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/pipeline/doubt_review.py",
+      "symbols": [
+        "open_doubts"
+      ],
+      "reason": "Joins the queue, the tables, the log and the video",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/review/corrections.py",
+      "symbols": [
+        "EventCorrection",
+        "read_events"
+      ],
+      "reason": "\"unknown\" as an answer, and the `doubt` line"
+    },
+    {
+      "path": "src/scout_amador/pipeline/corrections.py",
+      "symbols": [
+        "Answer",
+        "standing_answers",
+        "correct_events"
+      ],
+      "reason": "An unknown answer takes back an earlier one and applies nothing"
+    },
+    {
+      "path": "src/scout_amador/review/local_server.py",
+      "symbols": [
+        "LocalHandler"
+      ],
+      "reason": "Gets send_clip and byte_range"
+    },
+    {
+      "path": "src/scout_amador/review/clip_review/server.py",
+      "symbols": [
+        "byte_range",
+        "make_server"
+      ],
+      "reason": "Uses them from there"
+    },
+    {
+      "path": "src/scout_amador/render/overlay.py",
+      "symbols": [
+        "draw"
+      ],
+      "reason": "Marks the people in doubt"
+    },
+    {
+      "path": "src/scout_amador/pipeline/overlay.py",
+      "symbols": [
+        "render_overlay"
+      ],
+      "reason": "Passes on whom to mark"
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "ReviewConfig",
+        "EngineConfig"
+      ],
+      "reason": "Section `review_page`"
+    },
+    {
+      "path": "configs/default.yaml",
+      "symbols": [
+        "review"
+      ],
+      "reason": "Its defaults, with the comment that no stage reads it"
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "review_clips"
+      ],
+      "reason": "The command `scout review`, next to this one"
+    },
+    {
+      "path": "README.md",
+      "symbols": [],
+      "reason": "A row for the command"
+    },
+    {
+      "path": "docs/data-model.md",
+      "symbols": [],
+      "reason": "corrections.jsonl: \"unknown\", the `doubt` line and what each answer means, and who writes the lines"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "The page, under Outside the pipeline. The events stage with \"unknown\", and the limits of review"
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "The review/ and pipeline/ rows, and ADR-025 in the list"
+    },
+    {
+      "path": "docs/prd.md",
+      "symbols": [],
+      "reason": "The state of RF-05"
+    },
+    {
+      "path": "docs/decisions/025-answers-to-doubts.md",
+      "symbols": [],
+      "reason": "Three answers for every kind, how \"I don't know\" is kept, and why some answers aren't applied yet",
+      "new": true
+    },
+    {
+      "path": "docs/evidence/T405.md",
+      "symbols": [],
+      "reason": "What checks each criterion, the trial, and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/evidence/README.md",
+      "symbols": [],
+      "reason": "A row for T405.md, because it holds the time to make a clip"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "What is done, the next step, and the known gaps that change"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T405 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/pipeline/clip_review.py and review/clip_review/server.py: the split between a pipeline function that prepares, a session that checks and saves, and a page in ui.html",
+    "src/scout_amador/pipeline/overlay.py render_overlay: already draws a range of seconds, over several files, with `#29 P10` on each person. Queue rows name players as P10 and tracklets by number",
+    "src/scout_amador/pipeline/corrections.py: correct_teams with the log's team lines gives the known teams when the page is opened again before a run",
+    "src/scout_amador/events/possession.py possession_segments: a player's team is that of any of its tracklets that isn't uncertain. For the page, a team that a person gave comes first",
+    "src/scout_amador/pipeline/player_score.py: how a run from before a stage is refused, with `use scout run again`",
+    "src/scout_amador/pipeline/label.py: read_events and read_teams need the game's team names, from config.teams.names",
+    "tests/test_corrections.py ball_scene and tests/test_clip_review.py call: the scene and the HTTP client to follow. Test files here keep their own helpers"
+  ],
+  "constraints": [
+    "Never write in data/ or in the lab. The trial copies what it needs to a temporary folder, and its clips are footage: remove them",
+    "review/ and render/ import only core. pipeline/ combines them, and tests/test_architecture.py checks it",
+    "The log is only added to, never rewritten. A line holds times and places, never a tracklet or player number (ADR-020)",
+    "The page is served to this computer only, through LocalHandler.local() on every GET and POST. A clip is asked for by doubt and part numbers, never by a file name",
+    "Text from the tables goes in the page with textContent, never innerHTML",
+    "Import new modules inside each test function, so that pytest names the RED test",
+    "In the sandbox the Mac's encoder and local ports fail. Session tests need no port, and can set scout_amador.video.encode._h264 to libx264 with monkeypatch. HTTP tests can only run in Flexus's gates",
+    "Measured numbers only in docs/evidence/"
+  ],
+  "dependencies": [
+    "T403: the order of the queue and `why`",
+    "T404: the `event` and `team` lines, and the stages that apply them",
+    "ffmpeg, already required"
+  ],
+  "decisions": [
+    "The same three answers for every kind, with a question for each. event: did the ball go from P3 to P7? id_switch: are #3 and #9 the same person? short_track: is #5 one of the players? ball_gap: is there play while the ball isn't seen? One set of keys, and one format",
+    "The type of an event isn't asked: the same team gives a pass, two teams a turnover, and an unknown team possession_change. This is the rule of candidate_events, and it can't give a line that the model refuses",
+    "No means \"not between these two\". Picking another person isn't offered. A rejection removes only candidates of the same two people, as ADR-020 decided",
+    "Teams given with any answer are saved, also with no or I don't know: seeing the shirt doesn't depend on judging the ball",
+    "\"I don't know\" about an event is an `event` line and not a `doubt` one, because only the last `event` line can take back an earlier yes",
+    "Answers to the other kinds are kept, though nothing applies them yet. The task asks for the answer to be saved, and T406 needs whole queues answered. Applying them is a known gap in docs/status.md",
+    "Clips are made on demand in a temporary folder, not cut beforehand into the game's folder. The page opens at once, nobody makes clips they won't watch, and an old one can't show the numbers of another run",
+    "The queue is fixed while the page is open, and answers change it only in the next `scout run`. The page doesn't run the pipeline",
+    "Holdout games aren't refused: reviewing isn't tuning. That team corrections favour the engine in its scores is already a known limit"
+  ],
+  "test_strategy": [
+    "The scene of tests/test_corrections.py, SceneWithBall([100.0], [50.0, 150.0]) on the `video` fixture (25 frames, 10 fps). The planner ran it. Its queue, in order: event P0->P1 0.9-1.5 s, id_switch 0->1 0.9-1.5, short_track 1 1.5-2.4, short_track 0 0.1-0.9, id_switch 0->2 0.9-1.5, short_track 2 1.5-2.4. Both teams are uncertain.",
+    "Its places: P0 at 0.9 s is (100, 140), P1 at 1.5 s is (50, 140), and #2 at 1.5 s is (150, 140). So the event's line has to equal CANDIDATE in tests/test_corrections.py as `before`.",
+    "The scene has no ball_gap. Running it with review.ball_gap_s 0.2 gives one, because nobody and no ball show in frames 10 to 13.",
+    "The two id_switch rows have the same times and the same first person. Answering one must leave the other unanswered.",
+    "Frames in a clip: frame n of `video` has brightness 10 * n in the corner. The line of text drawn on top covers the first 30 rows, so read around row 35, column 10. With the default 3 s before and after, every range is the whole video, so also test with shorter ones.",
+    "Concurrency: two threads asking for the same part make it once. A `make` that counts its calls is enough.",
+    "Node is installed: `node --check` on the page's script finds a syntax error without a browser."
+  ],
+  "edge_cases": [
+    "A doubt at the very start or end of the game: the range stops there",
+    "A stretch of many minutes without the ball, such as half-time: parts, so that the first one plays soon",
+    "A game in several files: render_overlay already reads them as one timeline",
+    "`scout run` while the page is open: render_overlay reads the last run each time, so a new clip would show other numbers. Compare latest_runs with the one the page opened with, and refuse the clip with `open scout review again`. Answers can still be saved, because they are places",
+    "Making a clip fails, for example because the drive was disconnected: the page shows the reason, and leaves no half clip",
+    "A team line about a player whose other tracklet has another team: shown as the person said, and linking settles it in the next run",
+    "A log with answers whose doubts are no longer in the queue: ignored",
+    "Ctrl+C while a clip is being made: the temporary folder still goes, without a traceback"
+  ],
+  "invariants": [
+    "The keys of all stages stay the same for a game without new lines in its log",
+    "The pages of scout review-clips, label and mark-goals behave as before",
+    "`scout run --overlay` draws as before",
+    "corrections.jsonl from T404 is still read, with the same result"
+  ],
+  "out_of_scope": [
+    "Applying the answers about id_switch, short_track and ball_gap to the tables",
+    "Adding an event that nobody found, pointing at another person, or moving an event's times",
+    "Changing the order or the contents of the queue. Finding T403/4#R1 is for another task",
+    "Timing a person on a full game (T406)",
+    "Sound, and automatic tests of the page itself in a browser"
+  ],
+  "risks": [
+    "The page can't be tried in a browser from the sandbox. The session, the server and the clips have tests, but the buttons and keys are checked only by reading and by `node --check`. The evidence has to say so, and T406 is the first real use",
+    "In a full game a person may watch hundreds of doubts in one sitting, and the temporary clips add up: about 1 MB for each second in the planner's trial. A process that is killed, not stopped with Ctrl+C, leaves them behind. The evidence should state both as limits",
+    "The runs of tabela and longer_video in data/ are from before the `cuts` stage, so the page refuses them until `scout run` runs again. The status has to tell the user"
+  ]
+}
