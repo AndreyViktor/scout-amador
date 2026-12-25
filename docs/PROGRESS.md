@@ -4,7 +4,7 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 ## T217: fewer wrong joins after the cuts
 
-**Goal:** linking never puts the two parts of a cut in one player again, and the evidence says why the other wrong joins after the cuts happen. The full plan is in [the handoff](handoffs/T217/1-technical_planner.json).
+**Goal:** linking never puts the two parts of a cut in one player again, and the evidence says why the other wrong joins after the cuts happen. The full plan is in [the handoff](handoffs/T217/3-technical_planner.json).
 
 **Steps**
 1. Failing tests: a cut whose two parts have an uncertain team is joined again today.
