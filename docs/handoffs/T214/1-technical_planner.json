@@ -1,0 +1,219 @@
+{
+  "version": "0.4.0",
+  "task": "T214",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "Against the list, the score gives, for a run: tracklets and player numbers per person, every change of person inside a tracklet with its tracklet and time, and the joins made by linking as right, wrong or not judged, with the two tracklets of each wrong one. The first example in `test_strategy` gets the numbers worked out there by hand.",
+      "verification": "tests/test_player_score.py, suggested RED: test_players_are_scored_on_the_hand_example calls score_players on the first example. It fails today because evaluation/players.py doesn't exist."
+    },
+    {
+      "id": "C2",
+      "criterion": "Another run of the same clip is scored against the same list, by matching boxes frame by frame. Tracklet numbers of the two runs are never compared. The score also says what share of the list's named boxes the run has, and what share of the run's boxes got a name, so a run that lost players can't look better unnoticed.",
+      "verification": "tests/test_player_score.py: the second example, with moved boxes, other numbers and a tracklet cut in two, gets its hand-worked numbers. A run without one of the people lowers the share found and the number of people found. A box too far from any listed one gets no name."
+    },
+    {
+      "id": "C3",
+      "criterion": "What isn't known is never counted as right or wrong: `?`, an empty name and a tracklet missing from the list give no person, and a join with one at its edge is not judged. A stretch shorter than scoring.min_stretch_s doesn't count as a change, but a tracklet that has only short stretches still counts for one person.",
+      "verification": "tests/test_player_score.py: one small case for each, changing one thing at a time, with the stretch just under and exactly at the limit."
+    },
+    {
+      "id": "C4",
+      "criterion": "`scout score-players <game>` scores the last `scout run` against labels/players.json, even when that run isn't the one the list was made on. It finds the list's run among the saved ones by itself. It prints no names, runs no stage and writes nothing.",
+      "verification": "tests/test_player_score.py: CliRunner on a workspace with two hand-made players runs, where latest.json names the one that isn't the list's. It checks the printed figures, that no name of the list is in the output, and that no file changed."
+    },
+    {
+      "id": "C5",
+      "criterion": "It refuses with a ScoutError, and scores nothing, when the list is missing or malformed, when no saved run fits it, when two runs that differ in the listed tracklets both fit it, and when the last run is from before linking.",
+      "verification": "tests/test_player_score.py: parametrized bad lists (see edge_cases), and one case for each of the others. Each message names the file or the game and says what to do."
+    },
+    {
+      "id": "C6",
+      "criterion": "docs/evidence/T214.md has the score of tabela and of longer_video, for the run the list was made on and for a new run with other settings, without anyone's name.",
+      "verification": "The developer runs the command as in the last steps. For the list's own run, changes of person and right joins must match the table in docs/evidence/T213.md, which came from another script, or the page explains the difference. The reviewer runs it again and searches the page and the diff for every name in both lists, except those T213.md already explains."
+    }
+  ],
+  "steps": [
+    "Settings: add `same_box_iou: 0.5` and `min_stretch_s: 0.5` to `scoring` in configs/default.yaml and to ScoringConfig. The comment above `scoring` says that only score-attacks reads it: correct it. No stage reads this section, so nothing is redone.",
+    "Create evaluation/players.py, importing core only. `read_who(path) -> dict[int, list[tuple[int, str | None]]]` reads `names` of players.json with a pydantic model, ignores the other keys, strips and lowercases names as read_players does, and turns `?` and an empty name into None. First frames must go up within a tracklet.",
+    "There too, `fits(who, tracklets) -> bool`: every listed tracklet exists, its first listed frame is its first frame in the table, and every other listed frame is one of its frames. The planner checked that both lists fit the run saved with them.",
+    "There too, `score_players(tracklets, players, listed, who, fps, same_box_iou, min_stretch_s) -> dict`. `tracklets` is the run to score, `players` maps its tracklets to player numbers, and `listed` is the tracklets table of the list's run. It returns people_listed, people, tracklets, players, tracklets_per_person, players_per_person, list_found, named, changes [{tracklet, time_s}], joins {right, wrong, unjudged} and wrong_joins [{from_tracklet, to_tracklet, end_s, start_s}].",
+    "Matching: in each frame, the IoU of every box of the run with every box of `listed`, with pairs under same_box_iou set to 0, then scipy.optimize.linear_sum_assignment with maximize=True, dropping pairs at 0. A box takes the name its pair has in that frame. `listed` includes the unlisted tracklets, so that their boxes don't take a neighbour's name.",
+    "Stretches of each tracklet: group its boxes, in order of time, by name or None. First drop None stretches shorter than min_stretch_s and merge equal neighbours. Then drop every stretch shorter than it and merge again. If no name is left but there was one, keep the longest named stretch. A stretch lasts from its first to its last time_s plus one frame.",
+    "Counts: a change is two consecutive named stretches with different names, also with a None between them, at the first box of the second. Tracklets per person is the number of different (person, tracklet) pairs divided by the people found, and players per person the same with player numbers. A join is two consecutive tracklets of one player number, ordered by first frame: compare the last stretch of one with the first of the other, and don't judge it if either is None.",
+    "Create pipeline/player_score.py with `score_run(ws, config) -> dict`. It takes the last run from latest_runs, reads `tracklets` and `tracklet_players`, and finds the list's run among the finished folders of runs/players (those with a MANIFEST) with `fits`. Several that fit are fine if their listed tracklets have the same rows, and an error if not.",
+    "Add the `score-players` command to cli/main.py, next to score-possession, with the `--config` option. It says whether the scored run is the list's own, then prints the two shares, the figures per person, each change as `#1 at 2.0 s`, and each wrong join as `#2 -> #3`. Tracklet numbers and times only, so the output can go in the evidence as it is.",
+    "Score both clips: `.venv/bin/scout score-players tabela`, and the same for longer_video. It only reads, so it can use data/ directly. Compare with the table in docs/evidence/T213.md.",
+    "Then a new run of each: in a temporary folder, copy game.json, config.yaml, goals.yaml, labels/players.json, runs/latest.json and the detect, players, teams and linking folders it names. With SCOUT_DATA there, `scout run <clip> --config` a file with `players: {lost_seconds: 0.5}`, then score-players. The planner tried the run: detection stays cached, no video is needed, and the numbering changes.",
+    "Write docs/evidence/T214.md: the results of both runs, how to run it again, what checks each criterion, and the limits in `risks`. Say what the wrong joins and the players per person mean for T211's and T212's open questions. Link it from the T214 row as [Evidências](evidence/T214.md), and update the docs in `files`."
+  ],
+  "files": [
+    {
+      "path": "tests/test_player_score.py",
+      "symbols": [],
+      "reason": "RED of C1, then C2 to C5",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/evaluation/players.py",
+      "symbols": [
+        "read_who",
+        "fits",
+        "score_players"
+      ],
+      "reason": "Reads the list, recognises its run, and scores",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/pipeline/player_score.py",
+      "symbols": [
+        "score_run"
+      ],
+      "reason": "Finds the last run and the list's run, and calls the evaluation module",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "score_possession"
+      ],
+      "reason": "The score-players command goes after this one"
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "ScoringConfig"
+      ],
+      "reason": "same_box_iou, above 0 and at most 1, and min_stretch_s, 0 or more"
+    },
+    {
+      "path": "configs/default.yaml",
+      "symbols": [
+        "scoring"
+      ],
+      "reason": "Their defaults, with what they mean"
+    },
+    {
+      "path": "docs/data-model.md",
+      "symbols": [],
+      "reason": "In 'Who is who, with the times': the command that reads it, how it finds the run, and that it also scores other runs"
+    },
+    {
+      "path": "docs/evaluation.md",
+      "symbols": [],
+      "reason": "A section with the definitions, in place of the Linking line under 'Players, events and review'"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "Outside the pipeline: what the command reads, its settings, and that it writes nothing. Under Cleaning: --remove also removes the run a list was made on, once another run is the last one"
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "Rows of evaluation/ and pipeline/ in the modules table. Event metrics are still to come"
+    },
+    {
+      "path": "docs/roadmap.md",
+      "symbols": [],
+      "reason": "Only if its M2 text about measuring linking needs a link to the evidence"
+    },
+    {
+      "path": "README.md",
+      "symbols": [],
+      "reason": "The command in the commands table"
+    },
+    {
+      "path": "docs/evidence/T214.md",
+      "symbols": [],
+      "reason": "The score of both clips, for the list's run and a new one, and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/evidence/README.md",
+      "symbols": [],
+      "reason": "A row for T214.md"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "What is done, the next step, and the two gaps that name T214"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T214 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/pipeline/possession_score.py: score_game reads the last run through latest_runs and read_table, refuses an older run, and leaves the printing to the CLI",
+    "src/scout_amador/evaluation/possession.py: score_possession takes tables and plain values, and returns a dict where a ratio with nothing under it is None",
+    "src/scout_amador/cli/main.py: _echo_possession prints None as a dash, and heavy imports go inside the command",
+    "src/scout_amador/review/corrections.py: pydantic models for a file from outside, with a ValidationError turned into a ScoutError",
+    "src/scout_amador/detection/tiles.py: the vectorised overlap of two sets of boxes. evaluation/ can't import it, so write the IoU in evaluation/players.py",
+    "tests/test_possession_score.py: the hand example, CliRunner on a workspace with a hand-made last run, and the check that no file changed"
+  ],
+  "constraints": [
+    "Names in players.json are of real people. None may appear in the code, tests, docs, evidence, handoffs, commit messages or the command's output. Tests use ana, bia and caio",
+    "evaluation/ imports core only, and tests/test_architecture.py checks it",
+    "Never write in data/ or in the lab. The new run goes in a temporary copy, with SCOUT_DATA",
+    "Measured numbers go only in docs/evidence/",
+    "scipy is already a pinned dependency. Add no package",
+    "Import the new modules inside each test function, so that pytest names the RED test"
+  ],
+  "dependencies": [
+    "T213: labels/players.json of both clips, and the run saved with each, which are in data/"
+  ],
+  "decisions": [
+    "Every run is matched by boxes, also the one the list was made on. There the boxes are the same, so the result is exact, and there is one path to test",
+    "The list doesn't say which run it is for, and no Flexus session can write in data/. So the command recognises the run by the first frame of each listed tracklet and the frames of its changes. A wrong run is refused, not scored",
+    "The command takes no path: the list has one place, labels/players.json. The CSV can't say that a tracklet changes person, so it isn't read here",
+    "Short stretches are ignored because the user picks the moment of a change by eye, and boxes that overlap can swap names for a few frames. The planner tried runs with other tracker settings and with moved boxes: without this, many changes lasted a few frames. The scores of the list's own runs don't depend on it",
+    "Both players per person and tracklets per person are shown. The second says how much tracking breaks, and the difference is what linking repairs. Pairs of one person that linking refused or doubted, which T211 asked about, show as players per person above 1",
+    "A name such as `out` counts as a person like any other. The list has nothing that tells them apart",
+    "No ADR: this measures, and changes no result of the engine"
+  ],
+  "test_strategy": [
+    "First example, 10 fps, boxes 20 wide and 40 high, with x1 at 100, 200, 300 and 400. The list's tracklets, frames included: 1 in 0-19 at 100 and 20-39 at 200, [(0, ana), (20, bia)]; 2 in 0-19 at 200, bia; 3 in 22-39 at 100, ana; 4 in 0-9 at 300, caio; 5 in 12-39 at 300, caio; 6 in 0-39 at 400, not listed. Players: 1 is 1, 2 and 3 are 2, 4 and 5 are 4, 6 is 6.",
+    "Its score, by hand: 6 tracklets, 4 players, 3 people of 3. Tracklets per person 6/3, players per person 5/3. One change, tracklet 1 at 2.0 s. Joins: 1 right (4 and 5), 1 wrong (2, which ends at 1.9 s, and 3, which starts at 2.2 s), 0 not judged. All of the list's named boxes found, and 116 of the run's 156 boxes named.",
+    "Second example, the same scene in another run: every box 1 px to the right, and other numbers. 11 is the first half of tracklet 1 and 12 the second, then 13, 14, 15, 16 and 17 are 2, 3, 4, 5 and 6. Players: 11 and 14 are 11, 12 and 13 are 13, and 15, 16 and 17 are themselves.",
+    "Its score, by hand: 7 tracklets, 5 players, 3 people. Tracklets per person 6/3, players per person 4/3. No changes. Joins: 2 right, 0 wrong, 0 not judged. The shares are the same as in the first. The planner's prototype gives these numbers for both examples.",
+    "Unit tests of read_who and fits with small tables, then the command on a workspace with two players runs. No test needs footage or data/."
+  ],
+  "edge_cases": [
+    "Bad lists: not JSON, no `names`, an empty `names`, a tracklet that isn't a number, a tracklet with no entries, first frames that don't go up, a name that isn't text",
+    "The same name twice in a row in one tracklet is no change",
+    "ana, then `?`, then bia is one change. ana, then `?`, then ana is none",
+    "A frame of the run where the list's run has no box, and the other way round",
+    "Two boxes of the run over one listed box: only one gets the name",
+    "Nobody named in the run, or a run without tracklets: the figures per person are None, printed as a dash, and nothing divides by zero",
+    "A player number with three tracklets has two joins, each judged on its own",
+    "An unfinished folder in runs/players, without a manifest, is skipped"
+  ],
+  "invariants": [
+    "Every existing test passes unchanged, and no stage's version or key changes",
+    "The command leaves every file as it was",
+    "Changing scoring settings redoes no stage",
+    "Renumbering the tracklets of the scored run changes no count"
+  ],
+  "out_of_scope": [
+    "Cutting a tracklet by shirt colour, and counting the wrong cuts: T216. The command already shows the changes that are left",
+    "Changing the linking or tracking settings, such as tie_margin, which T210 left open. Both clips were used to choose the defaults, so a change needs other clips",
+    "IDF1, HOTA and switches per minute (K03)",
+    "Making `scout clean` keep the run a list was made on. The docs warn about it instead",
+    "Filling in the four doubts in the list, which only the user can answer"
+  ],
+  "risks": [
+    "The four doubts in docs/evidence/T213.md are still open: one name is on two boxes at once. Each can add a tracklet to a person or change a join. State it in the limits, and that the score has to run again after the user answers",
+    "After T216, another run will be the last one on both clips. `scout clean --remove` would then delete the run the list was made on, and the list could no longer be used without making that run again from the saved detections. Put it in the known gaps of docs/status.md",
+    "The list was made with hints at the colour changes, so changes between players of one team may be missing from it, and the score can't show them",
+    "The default linking settings were tried on these same two clips, so the score looks a bit better than on a new game",
+    "Where people overlap, matching can give a box the neighbour's name for longer than min_stretch_s. The more a new run's boxes differ from the list's, the less exact its score, and the share found shows it only in part"
+  ]
+}
