@@ -1,0 +1,77 @@
+{
+  "version": "0.4.0",
+  "task": "T212",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved. Both scripts of the evidence, run again, give its counts. On a temporary copy of tabela, since removed, scout run upgraded the saved run to 35 possessions and 33 events, and score-possession gave 100% on labels copied from the run. I made 15 changes to the code in a scratch copy: the tests caught 12. Two of the others are R1. The third put back possession's old version number, which I checked by reading instead. The suite has only the sandbox's failures: 4 failed, 12 errors. One slip of mine: a wrong path made one scout run start on the real data/. The sandbox refused its first write, and no file in the runs there is new.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_linking_stage.py: the RED failed because events had a row, which is the requirement, and it passes unchanged. Without the skip in candidate_events, 6 tests fail; with a skip only for short gaps, 2 fail. On tabela at every frame, the one event from a player to themselves is gone."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_events.py::test_the_pieces_of_one_player_are_one_possession: splitting by tracklet before the shortest-possession rule makes the case of one frame each fail. The pipeline test checks the start, end and frames of the saved row."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "tests/test_linking_stage.py::test_a_doubt_is_not_a_join_so_the_change_is_still_an_event. The tests of event kinds in tests/test_events.py keep their inputs and results."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "tests/test_events.py and tests/test_review.py for the known team first, the columns and P3->P7. For the other order I called possession_segments myself: tracklet 1 uncertain and 2 red gave red, also when the known tracklet never had the ball. No test covers that order (R1)."
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "tests/test_linking_stage.py::test_a_linking_setting_redoes_linking_and_what_reads_it_only. In pipeline/dag.py possession is 3, events 2 and review 3. On tabela's saved run, possession was the first stage to be redone: detection was not."
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "tests/test_possession_score.py, with the hand example's numbers unchanged. On tabela, the run from before was refused with advice to use scout run. After the upgrade both scores came out, and a list with joined tracklet 18 in place of player 3 was refused with `missing: 3`."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "medium",
+      "category": "missing_coverage",
+      "origin": "implementation",
+      "criterion": "C4",
+      "file": "tests/test_events.py",
+      "problem": "No test has a player whose first tracklet is uncertain and a later one has a known team. The only team test puts the known team in the first tracklet, whose number is also the player's. If possession_segments took the team of the first tracklet only, every test would pass, and passes by such a player would be reported as possession_change. Also, no pipeline test has a known team: with _possession giving no teams at all, the tests still pass. The code itself is right today.",
+      "correction": "In test_a_player_has_the_known_team_of_any_of_their_tracklets, add the other order: tracklet 1 uncertain and tracklet 2 red, joined as player 1, give red. Add a test through the pipeline, or of _possession alone, where a possession gets the team saved in tracklet_teams.",
+      "cause": {
+        "description": "The test joins tracklet 2, uncertain, to tracklet 1, red. I made both changes in a scratch copy, and nothing failed except a test that needs a local port. test_attacks.py and test_clip_review.py were left out",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_events.py",
+      "approved": true,
+      "reason": "Developer, c354ebb..814382c: the helpers follow the new signature and column, and by default each tracklet is its own player. Existing cases keep their inputs and expected results. The new cases fail when the rule is broken, except for the order of teams in R1."
+    },
+    {
+      "path": "tests/test_linking_stage.py",
+      "approved": true,
+      "reason": "Tester, c0a2f93..c354ebb: only adds the RED and its scene. Developer, c354ebb..814382c: the RED test is unchanged, and its scene gives the same boxes by default. The list of redone stages grows as C5 asks, and is still exact. The empty-game test checks more tables."
+    },
+    {
+      "path": "tests/test_possession_score.py",
+      "approved": true,
+      "reason": "Developer, c354ebb..814382c: the helpers write player_id with the same numbers, and no expected result changed. The new test fails without the check for an older run."
+    },
+    {
+      "path": "tests/test_review.py",
+      "approved": true,
+      "reason": "Developer, c354ebb..814382c: only adds a test, which fails without the P or with the players swapped."
+    }
+  ]
+}

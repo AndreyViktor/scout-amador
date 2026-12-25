@@ -67,7 +67,7 @@ E0 to E2 are in [the table of experiments](roadmap.md#ball-experiments). A chang
 | T209 | DEFERRED | T208 | WASB as a source in the `detect` stage, once E2 or E4 shows it is worth it | The `ball` stage uses it like any other source |
 | T210 | DONE | – | The linking rule in `tracking/linking.py`, starting from the lab's two `link.py` scripts ([ADR-016](decisions/016-tracklet-linking.md)). When unsure, it doesn't join | Tests cover each reason to join, each reason not to, and a tie. [Evidências](evidence/T210.md) |
 | T211 | DONE | T210 | The linking stage and its table. Doubtful joins go to the review queue | It runs on tabela and longer_video, and the overlay shows each player's number beside the tracklet's. [Evidências](evidence/T211.md) |
-| T212 | IN_PROGRESS | T211 | Possession and events follow linked players instead of tracklets | A broken track that was joined no longer looks like a pass to oneself. [Evidências](evidence/T212.md) |
+| T212 | DONE | T211 | Possession and events follow linked players instead of tracklets | A broken track that was joined no longer looks like a pass to oneself. [Evidências](evidence/T212.md) |
 | T213 | BLOCKED | T211 | [AGUARDA_HUMANO] Say who is who on tabela and longer_video, from the overlay | A list says which tracklets are the same person |
 | T214 | TODO | T213 | Score linking against that list: tracklets per person, and wrong joins | Evidence has both clips |
 | T215 | BLOCKED | T206, T208 | [AGUARDA_HUMANO] Set DP-03, the ball recall that ends M3 | It is in an ADR, and no longer pending in CLAUDE.md |
