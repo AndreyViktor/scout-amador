@@ -1,0 +1,29 @@
+{
+  "version": "0.4.0",
+  "task": "T404",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_a_corrected_event_stays_reviewed_when_the_stages_run_again",
+    "cause": "AssertionError: assert ('possession_...', 'inferred') == ('turnover', ...', 'reviewed')"
+  },
+  "tests": [
+    {
+      "path": "tests/test_corrections.py",
+      "symbols": ["test_a_corrected_event_stays_reviewed_when_the_stages_run_again", "place"],
+      "criteria": ["C1", "C2"]
+    }
+  ],
+  "fixtures": [
+    {"path": "tests/conftest.py", "symbols": ["video"]},
+    {"path": "tests/test_linking_stage.py", "symbols": ["SceneWithBall"]}
+  ],
+  "limitations": [
+    "RED stops at the first assertion (C1). The settings part of C2 (max_distance 0.01, in_box_distance 0.02) runs only after C1 passes, so it is not yet seen to fail",
+    "C2's other half, the change of player numbers (a detector that lists another person first, min_ball_score 0.06), is not in this test",
+    "C1's rejection (after null: no row, no event item in the queue) is not in this test",
+    "C3 to C6 have no test yet: team corrections, the re-run keys, the format checks and the order of answers",
+    "The places (100, 140) and (50, 140) are the centres of the boxes in SceneWithBall; they are written as constants, not read from tracklets",
+    "The test uses tmp_path and never touches data/"
+  ]
+}
