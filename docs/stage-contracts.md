@@ -20,11 +20,11 @@ What each stage reads, writes and does. Columns are in [data-model.md](data-mode
 
 ## teams
 
-- **Reads:** `tracklets`, `persons`. **Settings:** `teams`.
+- **Reads:** `tracklets`, `persons`, `frames`, and the `team` lines of [`corrections.jsonl`](data-model.md#labels). **Settings:** `teams`.
 - **Writes:** `tracklet_teams`.
-- **Does:** each frame votes for the vest colour that clearly leads in the torso, and a tracklet takes the team with enough votes. If colour doesn't settle it and the player stays in a `keeper_zones` polygon, they get that zone's team. Otherwise they are `uncertain`.
+- **Does:** each frame votes for the vest colour that clearly leads in the torso, and a tracklet takes the team with enough votes. If colour doesn't settle it and the player stays in a `keeper_zones` polygon, they get that zone's team. Otherwise they are `uncertain`. Last, what a person said replaces the team of the tracklet at that time and place, so linking, possession and events use it.
 - **Set per game:** `teams.names`, and `keeper_zones` if the keepers wear no bib.
-- **Limits:** fixed colour ranges. `black` also matches dark kit under other bibs, and shade. A game with a team in dark shirts needs a look at the result.
+- **Limits:** fixed colour ranges. `black` also matches dark kit under other bibs, and shade. A game with a team in dark shirts needs a look at the result. A person's answer reaches one tracklet, and the others only if linking joins them to it. If nobody is tracked at that place in this run, the answer isn't applied. The run says so, and the manifest's `notes` has the count.
 
 ## linking
 
@@ -49,10 +49,11 @@ What each stage reads, writes and does. Columns are in [data-model.md](data-mode
 
 ## events
 
-- **Reads:** `possessions`, `possession_frames`. **Settings:** `events`.
+- **Reads:** `possessions`, `possession_frames`, `tracklets`, `tracklet_players`, and the `event` lines of [`corrections.jsonl`](data-model.md#labels). **Settings:** `events`, and `teams.names` to check those lines.
 - **Writes:** `events`.
 - **Does:** turns each pair of consecutive possessions of two players into a candidate. Two in a row by the same player make none, however long the gap. Same team is a pass, different teams a turnover, and an uncertain team a change of possession. Long or unseen gaps lower the confidence.
-- **Limits:** no shots, goals or restarts. A broken track that linking didn't join can still look like a pass from a player to themselves. A wrong join hides a real pass, and nothing warns about it. A pass and its return give no event if the other player's touch wasn't seen.
+- **Then applies what a person said** ([ADR-020](decisions/020-applying-corrections.md)). An accepted or corrected event is `reviewed`, replaces every candidate that overlaps it in time, and stays even if the rules no longer find it. A rejected one removes the candidates at that time between the same two people.
+- **Limits:** no shots, goals or restarts. A broken track that linking didn't join can still look like a pass from a player to themselves. A wrong join hides a real pass, and nothing warns about it. A pass and its return give no event if the other player's touch wasn't seen. A reviewed event also hides a new candidate that lasts much longer than it. If the people of a rejected event aren't tracked at that place in a new run, its candidate can come back. The run says how many answers have a person it can't find.
 
 ## review
 
@@ -89,7 +90,7 @@ Runs with `scout attacks`, not with `scout run`.
 
 ### Possession score
 
-`scout score-possession <game> <labels.csv> [--players <players.csv>]` says how much of the time the last `scout run` was right about who had the ball: [definitions](evaluation.md#possession). It reads `possessions`, `tracklet_teams`, the team names that run used, and [the two files](data-model.md#labels). It runs no stage and writes nothing. If settings changed since the last run, it still scores that run. A run from before possession went by player is refused: use `scout run` again. A file with a mistake is refused, and then nothing is scored.
+`scout score-possession <game> <labels.csv> [--players <players.csv>]` says how much of the time the last `scout run` was right about who had the ball: [definitions](evaluation.md#possession). It reads `possessions`, `tracklet_teams`, the team names that run used, and [the two files](data-model.md#labels). It runs no stage and writes nothing. If settings changed since the last run, it still scores that run. A run from before possession went by player is refused: use `scout run` again. A file with a mistake is refused, and then nothing is scored. It scores the tables with any team corrections applied, which favours the engine, so don't correct teams in a game used to measure it.
 
 ### Cleaning
 

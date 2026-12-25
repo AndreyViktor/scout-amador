@@ -42,6 +42,10 @@
 - The `linking` stage uses it in every `scout run`, and saves which player each tracklet belongs to. The joins it wasn't sure about are the `id_switch` items of the review queue. The overlay shows the player's number beside the tracklet's, such as `#29 P10`: [check](evidence/T211.md).
 - Possession and events go by linked player, so a joined track no longer looks like a pass to oneself. On tabela and longer_video at every frame that changes little: [check](evidence/T212.md). A run from before this needs `scout run` again before `scout score-possession`. Detection isn't redone.
 
+## Done for corrections (M4)
+
+- What a person says about an event or a player's team goes in `corrections.jsonl`, and every `scout run` applies it. A corrected event is `reviewed`, and stays so with other settings and other player numbers: [check](evidence/T404.md), [why it works this way](decisions/020-applying-corrections.md). Only tests write such lines so far: the page is T405. The next `scout run` of each game redoes `events` and what follows it once, but not detection.
+
 ## Done for the final score (M3)
 
 - `scout score-possession` scores who had the ball, by team and by player, against labels a person writes: [check](evidence/T311.md). No game has possession labels yet: that is T312.
@@ -83,7 +87,7 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 | A wrong join hides a real pass, and nothing warns about it: [limits](evidence/T212.md#limits) | T214 |
 | How often linking is right isn't known: it was only compared with unreviewed drafts | T213, T214 |
 | No training notebook yet | T301, T305 |
-| Corrections cover ball and clip labels only | T404, T405 |
+| No page saves corrections to events and teams. The engine applies them if they are in the log | T405 |
 | Only the servers behind the web pages have tests. The pages themselves are checked by hand | None yet |
 
 ## Known problems

@@ -1,4 +1,7 @@
-"""The teams stage: a team for each tracklet, from its torso colours or the goal it defends."""
+"""The teams stage: a team for each tracklet, from its torso colours or the goal it defends.
+
+What a person said about a team comes last, and wins.
+"""
 
 from collections import Counter
 
@@ -9,8 +12,10 @@ from scout_amador.core.config import TeamsConfig
 from scout_amador.core.geometry import inside
 from scout_amador.core.schemas import table
 from scout_amador.core.types import UNCERTAIN, State
+from scout_amador.review.corrections import read_teams
 from scout_amador.teams.color import TeamVoter
 
+from .corrections import correct_teams
 from .stage import Context
 
 
@@ -45,4 +50,9 @@ def assign_teams(tracklets: pl.DataFrame, persons: pl.DataFrame, c: TeamsConfig)
 
 def run_teams(ctx: Context) -> None:
     tracklets, persons = ctx.read("players", "tracklets"), ctx.read("detect", "persons")
-    ctx.write("tracklet_teams", assign_teams(tracklets, persons, ctx.config.teams))
+    teams = assign_teams(tracklets, persons, ctx.config.teams)
+    if ctx.corrections:
+        said = read_teams(ctx.corrections, ctx.config.teams.names)
+        teams, unplaced = correct_teams(teams, said, tracklets, ctx.read("detect", "frames"))
+        ctx.note_corrections(unplaced, "team(s) not applied: nobody is tracked at that time and place")
+    ctx.write("tracklet_teams", teams)

@@ -1,0 +1,41 @@
+{
+  "version": "0.4.0",
+  "task": "T404",
+  "role": "developer",
+  "summary": "Every scout run applies the event and team lines of corrections.jsonl. They point at people by time and place, are checked, and count in the key of the stage that applies them. A corrected event is reviewed and stays so with other settings and other player numbers. Not tried on a real game: no page writes such lines yet (T405).",
+  "evidence": ["docs/evidence/T404.md"],
+  "decisions": [
+    "ADR-020 records the plan's decisions",
+    "Answers whose event has the same two times are merged, whether the line's before is the first candidate or an earlier answer, so a second answer still about the candidate also replaces the first",
+    "Times within 5 ms are the same moment, and an overlap must be longer than that",
+    "A place outside the times of the analysed frames is nobody, not the first or last frame",
+    "A rejection whose people aren't tracked is counted as unplaced too, because its candidate can come back",
+    "The checks for unknown teams and for a type that contradicts its teams apply to before as well as after"
+  ],
+  "deviations": [],
+  "components": [
+    {"path": "src/scout_amador/review/corrections.py", "symbols": ["Place", "Event", "EventCorrection", "TeamCorrection", "read", "read_events", "read_teams"]},
+    {"path": "src/scout_amador/pipeline/corrections.py", "symbols": ["tracklet_at", "correct_teams", "standing_answers", "correct_events"]},
+    {"path": "src/scout_amador/pipeline/stage.py", "symbols": ["Stage", "Context"]},
+    {"path": "src/scout_amador/pipeline/runner.py", "symbols": ["stage_key", "run_pipeline"]},
+    {"path": "src/scout_amador/pipeline/teams.py", "symbols": ["run_teams"]},
+    {"path": "src/scout_amador/pipeline/dag.py", "symbols": ["_events_settings", "_events", "DEFAULT_STAGES"]}
+  ],
+  "tests_added": [
+    {"path": "tests/test_corrections.py", "symbols": [
+      "test_an_answered_event_leaves_the_queue_and_a_rejected_one_leaves_events",
+      "test_a_corrected_event_follows_its_people_when_their_numbers_change",
+      "test_corrected_teams_reach_possession_and_events",
+      "test_linking_uses_a_corrected_team",
+      "test_each_kind_of_line_redoes_only_what_depends_on_it",
+      "test_a_correction_that_finds_nobody_is_said_and_noted",
+      "test_a_bad_event_line_is_refused_by_its_time",
+      "test_a_broken_line_is_refused_by_its_number_and_the_log_stays",
+      "test_a_second_correction_replaces_the_first",
+      "test_neighbouring_reviewed_events_that_overlap_both_stay"
+    ]}
+  ],
+  "test_changes": [
+    {"path": "tests/test_corrections.py", "reason": "Adds the tests of C1 to C6 that the tester left for this step, with their imports and helpers. The tester's test and its helper place are unchanged"}
+  ]
+}

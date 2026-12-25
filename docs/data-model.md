@@ -75,9 +75,9 @@ A game and a clip have the same layout. `data/` is never committed. Here it is a
 |---|---|---|
 | `tracklet_id` | int | |
 | `team` | string | A name from `teams.names`, or `uncertain` |
-| `votes`, `frames` | int | Frames that voted for that team, and all frames of the tracklet |
-| `basis` | string | `colour`, `keeper_zone` or `none` |
-| `state` | string | `inferred`, or `unavailable` when uncertain |
+| `votes`, `frames` | int | Frames that voted for that team, and all frames of the tracklet. `votes` is null when a person gave the team |
+| `basis` | string | `colour`, `keeper_zone`, `none`, or `person` when a person gave the answer |
+| `state` | string | `inferred`, `reviewed` when a person gave the team, or `unavailable` when uncertain, even if a person said that it can't be told |
 
 **`tracklet_players`** (linking): one row for every tracklet.
 
@@ -106,13 +106,13 @@ A game and a clip have the same layout. `data/` is never committed. Here it is a
 | Column | Type | Meaning |
 |---|---|---|
 | `time_s` | float | When the first player last had the ball |
-| `type` | string | `pass_candidate`, `turnover_candidate`, or `possession_change` when a team is uncertain |
-| `from_player`, `from_team`, `to_player`, `to_team` | int, string | Two different player numbers, as in `tracklet_players`, and their teams |
+| `type` | string | `pass_candidate`, `turnover_candidate`, or `possession_change` when a team is uncertain. A reviewed event is a `pass`, a `turnover` or a `possession_change` |
+| `from_player`, `from_team`, `to_player`, `to_team` | int, string | Two different player numbers, as in `tracklet_players`, and their teams. In a reviewed event the teams are what the person said. A player is null if nobody is tracked there in this run, and both have the same number if linking joined them |
 | `gap_s` | float | Time between the two possessions |
 | `ball_visible_in_gap` | float | Share of frames in the gap where the ball was seen |
-| `confidence` | string | `medium` or `low`. Rules alone never give `high` |
-| `flags` | string | Any of `team_unknown`, `long_gap`, `ball_not_visible`, joined by `;` |
-| `state` | string | `inferred` |
+| `confidence` | string | `medium` or `low`. Rules alone never give `high`: only a reviewed event has it |
+| `flags` | string | Any of `team_unknown`, `long_gap`, `ball_not_visible`, joined by `;`. Empty in a reviewed event |
+| `state` | string | `inferred`, or `reviewed` when a person accepted or corrected it |
 
 **`review_queue`** (review): `time_s`, `end_s`, `kind` (`event`, `short_track`, `id_switch`, `ball_gap`), `reason`, `tracklets`. In `tracklets`, an `event` has player numbers with a `P`, as in the overlay, such as `P3->P7`. The other kinds have tracklet numbers. Every `id_switch` is a row of `link_doubts`, with the same times.
 
@@ -145,7 +145,34 @@ A game and a clip have the same layout. `data/` is never committed. Here it is a
 | `label` | `goal`, `shot`, `defense`, `out`, `nothing` or `unsure` |
 | `draft` | The label that was suggested, if any |
 
-**`corrections.jsonl`**: one line per change, with `at` (UTC), `kind`, what was changed, `before` and `after`. A `ball_label` line names the `frame`. A `clip_label` line names the clip's `file`, `start_s` and `end_s`, and `before` is null for its first label.
+**`corrections.jsonl`**: one line per change, with `at` (UTC), `kind`, what was changed, `before` and `after`. A `ball_label` line names the `frame`. A `clip_label` line names the clip's `file`, `start_s` and `end_s`, and `before` is null for its first label. Lines of these two kinds change no table of the pipeline. The next two kinds do, in every `scout run` ([ADR-020](decisions/020-applying-corrections.md)). No page or command writes them yet: that is T405.
+
+An `event` line is an answer about one event, and a `team` line gives a person's team. Here they are on several lines to be readable, but in the file each is on one:
+
+```
+{"at": "2026-12-24T10:00:00+00:00", "kind": "event",
+ "before": {"type": "possession_change",
+            "from": {"time_s": 0.9, "x": 100.0, "y": 140.0, "team": "uncertain"},
+            "to": {"time_s": 1.5, "x": 50.0, "y": 140.0, "team": "uncertain"}},
+ "after": {"type": "turnover",
+           "from": {"time_s": 0.9, "x": 100.0, "y": 140.0, "team": "red"},
+           "to": {"time_s": 1.5, "x": 50.0, "y": 140.0, "team": "blue"}}}
+{"at": "2026-12-24T10:01:00+00:00", "kind": "team",
+ "time_s": 0.9, "x": 100.0, "y": 140.0, "before": "uncertain", "after": "red"}
+```
+
+| Field | Meaning |
+|---|---|
+| `time_s`, `x`, `y` | A place: it points at a person by the centre of their box at an analysed frame, in source pixels. Never a tracklet or player number, because those change from run to run. It means the person whose box holds the point at the frame nearest to that time. If several do, the one whose centre is nearest |
+| `from`, `to` | The two people of an event: when the first last had the ball, and when the second first had it. `to` must be later |
+| `team` | A name from `teams.names`, or `uncertain` |
+| `type` | In `after`: `pass`, `turnover` or `possession_change`. `before` can also have the types of candidates. Two known teams must agree with it: the same for a pass, different for a turnover |
+| `before` | The event or team as the table had it when the person answered. Required |
+| `after` | What the person said. For an event, null means that it is no event. For a team, `uncertain` means that it can't be told |
+
+- **Order:** the last answer about an event or a tracklet wins. Two events are the same if both of their times match, within 5 ms.
+- **Refused:** a line of these kinds with a mistake or an extra field stops the run, and the error gives its `at`. A line that isn't a JSON object is refused by its number, whatever its kind.
+- **Renaming a team** in the game's settings makes earlier lines with the old name refused.
 
 **A list of goals and shots**, for `scout score-attacks`: a CSV that a person writes, in any folder. The game's own folder is a good place.
 

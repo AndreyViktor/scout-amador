@@ -35,7 +35,11 @@ flowchart TD
   teams --> possession
   linking --> possession
   ball --> possession
+  players --> events
+  linking --> events
   possession --> events
+  log[/corrections.jsonl/] --> teams
+  log --> events
   events --> review
   players --> review
   linking --> review
@@ -48,7 +52,7 @@ What each stage reads, writes and does is in [stage-contracts.md](stage-contract
 
 ## How caching works
 
-- **Key.** A stage's run folder is named by a hash of its name and version, the settings it declares, and the keys of the stages it reads. `detect` also includes the fingerprints of the video's files, in order, saved when the game was added, so the files themselves aren't needed to check.
+- **Key.** A stage's run folder is named by a hash of its name and version, the settings it declares, and the keys of the stages it reads. `detect` also includes the fingerprints of the video's files, in order, saved when the game was added, so the files themselves aren't needed to check. `teams` and `events` include the lines of `corrections.jsonl` of their own kind, if there are any. So an answer redoes only the stage that applies it and what follows, never `detect`.
 - **Run id.** Each time a stage really runs, its manifest gets a new run id and records the run ids it was built from.
 - **Up to date** means three things: the manifest exists, every output file is there, and the recorded run ids are still the current ones.
 - **So:** changing `teams` re-runs `teams` and what follows it. Deleting an output re-runs its stage and what follows it. Going back to earlier settings is free while the old folder is still there, which is until someone runs [`scout clean --remove`](stage-contracts.md#cleaning).
@@ -72,12 +76,12 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | `tracking/` | Player tracklets, ball candidate filters, offline ball search and the linking rule | |
 | `teams/` | Torso histogram, colour vote, mean colour of a tracklet | |
 | `events/` | Possession, candidate events, attacks | |
-| `review/` | Review queue, corrections log, label tool, goal marking, clip review | |
+| `review/` | Review queue, corrections log and its format, label tool, goal marking, clip review | |
 | `labels/` | Label store, draft importer, drafting with Claude, export to COCO and to WASB | |
 | `evaluation/` | Ball scoring by zone, attack clips against a list, possession by team and by player | Linking and event metrics |
 | `render/` | Drawing on frames | |
 | `storage/` | Game workspaces | Storage interface and OneDrive adapter (M1) |
-| `pipeline/` | Stages, runner, benchmark, speed test, adding games, cutting clips for labelling, overlay, attack clips and their score, possession score, drafting clips, exporting labels, cleaning old runs | |
+| `pipeline/` | Stages, runner, applying corrections, benchmark, speed test, adding games, cutting clips for labelling, overlay, attack clips and their score, possession score, drafting clips, exporting labels, cleaning old runs | |
 | `cli/` | The `scout` command | |
 
 ## Stack
@@ -120,6 +124,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | [017](decisions/017-flexus.md) | Flexus does the coding tasks | Accepted |
 | [018](decisions/018-ball-box.md) | One fixed square box around each ball label | Accepted |
 | [019](decisions/019-ball-tracker-next.md) | Improve the ball tracker before the attack clips' rule | Accepted |
+| [020](decisions/020-applying-corrections.md) | Corrections point at a time and place, and are an input of the stages | Accepted |
 
 ## Where later features plug in
 

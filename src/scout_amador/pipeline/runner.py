@@ -1,6 +1,7 @@
 """Run stages in order, skipping those whose artifacts are still valid (ADR-003).
 
-A run folder is named by a key: stage version, settings, and the keys of the stages before it.
+A run folder is named by a key: stage version, settings, the keys of the stages before it,
+and the corrections it applies, if there are any.
 Its manifest is written last and records the run ids it was built from. A stage is up to date
 when that manifest exists, every output is there, and those run ids are still the current ones.
 """
@@ -18,6 +19,7 @@ from pathlib import Path
 from scout_amador import __version__
 from scout_amador.core.config import EngineConfig
 from scout_amador.core.errors import ScoutError
+from scout_amador.review import corrections
 from scout_amador.storage.workspace import Workspace
 
 from .stage import Context, Stage
@@ -39,9 +41,17 @@ def _digest(data: object) -> str:
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()[:16]
 
 
-def stage_key(stage: Stage, config: EngineConfig, workspace: Workspace, upstream: dict[str, str]) -> str:
+def stage_key(
+    stage: Stage,
+    config: EngineConfig,
+    workspace: Workspace,
+    upstream: dict[str, str],
+    corrected: Sequence[dict] = (),
+) -> str:
     source = [f.fingerprint for f in workspace.info.files] if stage.reads_video else None
-    return _digest([stage.name, stage.version, stage.settings(config), upstream, source])
+    parts = [stage.name, stage.version, stage.settings(config), upstream, source]
+    # Only when there are some, so a game without corrections keeps its runs.
+    return _digest([*parts, list(corrected)] if corrected else parts)
 
 
 def _valid_manifest(folder: Path, upstream: dict[str, str]) -> dict | None:
@@ -98,11 +108,14 @@ def run_pipeline(
     `record` names the list of current runs, so one pipeline doesn't hide another's results.
     """
     done: dict[str, StageRun] = {}
+    # Read once, so the key and the stage always see the same lines.
+    log = corrections.read(workspace.corrections_path) if any(s.corrections for s in stages) else []
     for stage in stages:
         missing = [n for n in stage.after if n not in done]
         if missing:
             raise ScoutError(f"stage {stage.name!r} needs {missing}, which must come before it")
-        key = stage_key(stage, config, workspace, {n: done[n].key for n in stage.after})
+        corrected = [c for c in log if stage.corrections and c.get("kind") == stage.corrections]
+        key = stage_key(stage, config, workspace, {n: done[n].key for n in stage.after}, corrected)
         upstream = {n: done[n].run_id for n in stage.after}
         folder = workspace.runs_dir / stage.name / key
         manifest = _valid_manifest(folder, upstream)
@@ -110,7 +123,8 @@ def run_pipeline(
         if manifest is None:
             say(f"{stage.name}: running")
             inputs = {n: done[n].dir for n in stage.after}
-            manifest = _execute(stage, Context(workspace, config, folder, inputs, say), key, upstream)
+            ctx = Context(workspace, config, folder, inputs, say, corrections=corrected)
+            manifest = _execute(stage, ctx, key, upstream)
         seconds = 0.0 if cached else manifest["seconds"]
         say(f"{stage.name}: {'up to date' if cached else f'done in {seconds:.1f} s'}")
         done[stage.name] = StageRun(stage.name, key, manifest["run_id"], folder, cached, seconds)

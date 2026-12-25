@@ -17,6 +17,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, task-evidence, progress, lint, format, test. No session writes in `data/`.
 
-**State:** planned. Next is the failing test.
+**State:** built, with tests, docs and [the evidence](evidence/T404.md). Next is the review.
 
 **Blockers:** none.

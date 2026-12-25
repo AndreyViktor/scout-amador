@@ -40,12 +40,21 @@ class Context:
     say: Callable[[str], None] = lambda _: None
     #: Extra facts for the manifest, such as the model's identity.
     notes: dict = field(default_factory=dict)
+    #: The lines of corrections.jsonl of the kind the stage applies. Never read the file in a stage:
+    #: a line added meanwhile wouldn't be in the run key.
+    corrections: list[dict] = field(default_factory=list)
 
     def read(self, stage: str, name: str) -> pl.DataFrame:
         return read_table(self.inputs[stage], name)
 
     def write(self, name: str, df: pl.DataFrame) -> None:
         write_table(self.out / f"{name}.parquet", name, df)
+
+    def note_corrections(self, unplaced: int, problem: str) -> None:
+        """Record how many corrections the stage was given, and say so if some didn't find their people."""
+        self.notes["corrections"] = {"lines": len(self.corrections), "unplaced": unplaced}
+        if unplaced:
+            self.say(f"corrections: {unplaced} {problem}")
 
     def write_json(self, name: str, data: dict) -> None:
         (self.out / f"{name}.json").write_text(json.dumps(data, indent=2) + "\n")
@@ -65,3 +74,5 @@ class Stage:
     resumable: bool = False
     #: Reads the source video, so its identity is part of the run key.
     reads_video: bool = False
+    #: The kind of correction it applies, if any. Those lines are part of the run key.
+    corrections: str | None = None

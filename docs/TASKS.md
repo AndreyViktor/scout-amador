@@ -99,7 +99,7 @@ E3 to E6 are in [the table of experiments](roadmap.md#ball-experiments).
 | T401 | TODO | T118 | A GPU container that runs `scout run <game>` | It builds, and `make check` passes inside it |
 | T402 | BLOCKED | T106, T310, T401 | [AGUARDA_HUMANO] Rent an L4 and approve the cost. Then run one full game on it, stopped and resumed partway. If that needs shared storage, settle DP-04 first | Evidence has the time and the cost |
 | T403 | TODO | T212 | The review queue puts the doubts that matter most first | Each row says why it ranks where it does, and tests cover the order |
-| T404 | IN_PROGRESS | T212 | Corrections to events and teams: their format, and applying them over the tables | A corrected event is `reviewed`, and stays so when the stages run again |
+| T404 | IN_PROGRESS | T212 | Corrections to events and teams: their format, and applying them over the tables | A corrected event is `reviewed`, and stays so when the stages run again. [Evidências](evidence/T404.md) |
 | T405 | TODO | T403, T404 | A page that plays the seconds behind each doubt and saves the answer, including "I don't know" | A whole queue can be reviewed without opening the full video |
 | T406 | BLOCKED | T402, T405 | [AGUARDA_HUMANO] Review one full game with it, and time that and today's manual method | Evidence has both times (K08) |
 | T407 | BLOCKED | T406 | [AGUARDA_HUMANO] Decide [gate D2](risks-and-hypotheses.md#investment-gates) | The decision is in an ADR |

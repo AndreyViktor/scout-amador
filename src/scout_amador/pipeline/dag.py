@@ -5,10 +5,12 @@ from scout_amador.core.errors import ScoutError
 from scout_amador.events.attacks import attack_clips, goal_visits
 from scout_amador.events.possession import possession_by_frame, possession_segments
 from scout_amador.events.rules import candidate_events
+from scout_amador.review.corrections import EVENT, TEAM, read_events
 from scout_amador.review.flags import review_queue
 from scout_amador.tracking.ball import track_ball
 from scout_amador.tracking.players import track_players
 
+from .corrections import correct_events
 from .detect import run_detect
 from .linking import run_linking
 from .report import run_report
@@ -23,6 +25,11 @@ def _sections(*names: str):
 def _detect_settings(c: EngineConfig) -> dict:
     # The device is left out: the same run on a Mac or on CUDA is the same run (ADR-002).
     return {"detect": c.detect.model_dump(mode="json", exclude={"device"})}
+
+
+def _events_settings(c: EngineConfig) -> dict:
+    # The team names are only for checking the corrections.
+    return {"events": c.events.model_dump(mode="json"), "teams": {"names": c.teams.names}}
 
 
 def _players(ctx: Context) -> None:
@@ -54,7 +61,15 @@ def _possession(ctx: Context) -> None:
 def _events(ctx: Context) -> None:
     possessions = ctx.read("possession", "possessions")
     by_frame = ctx.read("possession", "possession_frames")
-    ctx.write("events", candidate_events(possessions, by_frame, ctx.config.events))
+    events = candidate_events(possessions, by_frame, ctx.config.events)
+    if ctx.corrections:
+        said = read_events(ctx.corrections, ctx.config.teams.names)
+        tracklets = ctx.read("players", "tracklets")
+        linked = ctx.read("linking", "tracklet_players")
+        player_of = dict(linked.select("tracklet_id", "player_id").iter_rows())
+        events, unplaced = correct_events(events, said, tracklets, player_of, by_frame)
+        ctx.note_corrections(unplaced, "event(s) with a person who isn't tracked at that time and place")
+    ctx.write("events", events)
 
 
 def _review(ctx: Context) -> None:
@@ -76,11 +91,11 @@ def _attacks(ctx: Context) -> None:
 DEFAULT_STAGES = (
     Stage("detect", 2, (), _detect_settings, run_detect, resumable=True, reads_video=True),
     Stage("players", 1, ("detect",), _sections("players", "pitch"), _players),
-    Stage("teams", 1, ("detect", "players"), _sections("teams"), run_teams),
+    Stage("teams", 1, ("detect", "players"), _sections("teams"), run_teams, corrections=TEAM),
     Stage("linking", 1, ("detect", "players", "teams"), _sections("linking"), run_linking),
     Stage("ball", 4, ("detect",), _sections("ball", "ball_path", "pitch"), _ball),
     Stage("possession", 3, ("players", "teams", "linking", "ball"), _sections("possession"), _possession),
-    Stage("events", 2, ("possession",), _sections("events"), _events),
+    Stage("events", 2, ("players", "linking", "possession"), _events_settings, _events, corrections=EVENT),
     Stage("review", 3, ("events", "players", "linking", "ball"), _sections("review"), _review),
     Stage("report", 2, ("teams", "ball", "possession", "events", "review"), _detect_settings, run_report),
 )
