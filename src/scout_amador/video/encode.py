@@ -9,7 +9,7 @@ import numpy as np
 
 from scout_amador.core.errors import ScoutError
 
-from .probe import count_frames, has_sound, probe
+from .probe import count_frames, has_sound, probe, video_delay
 from .reader import Video
 
 
@@ -81,7 +81,8 @@ def frame_at(time_s: float, fps: float) -> int:
 def _read(path: Path, first: int, stop: int, fps: float) -> list[str]:
     """The ffmpeg arguments that read frames first to stop - 1 of a file."""
     # A millisecond early at both ends, so rounding can't lose the first frame or let frame `stop` in.
-    start, end = max(0.0, first / fps - 0.001), stop / fps - 0.001
+    early = video_delay(path) - 0.001
+    start, end = max(0.0, first / fps + early), stop / fps + early
     return ["-ss", f"{start:.6f}", "-t", f"{end - start:.6f}", "-i", str(path)]
 
 

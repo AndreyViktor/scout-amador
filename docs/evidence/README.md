@@ -34,6 +34,7 @@ Don't edit an old result. Add a new file, or a dated section, when something is 
 | [T109.md](T109.md) | The moments to label in one real game, with their time and size, and an estimate for all the games |
 | [T405.md](T405.md) | The clips behind every doubt of tabela and longer_video: how many, and the time and space they take |
 | [T408.md](T408.md) | The review queue of tabela and longer_video before and after the new text for joined short tracks |
+| [T120.md](T120.md) | When the video starts in every recording, and whether files that start on time are cut as before |
 | Other `Txxx.md` | One for each task done with [Flexus](../flexus.md): what was checked, and the limits |
 
 The clips:

@@ -50,7 +50,7 @@ The last two steps of [the plan](plans/attack-clips.md#steps).
 | T117 | DONE | – | A speed test for an L4 that takes about 5 minutes: half precision, batching, TensorRT, and whether the GPU waits for frames | It runs on the Mac with what the Mac supports, and writes one table of results. [Evidências](evidence/T117.md) |
 | T118 | BLOCKED | T117 | [AGUARDA_HUMANO] Rent an L4, on Colab or serverless, and run the test and `make check` on it | Evidence has the measured speed and cost, in place of [the estimate](evidence/2026-12-gpu-costs.md), and says whether the tests pass on Linux |
 | T119 | DONE | T112 | `scout draft` leaves nothing behind: `claude` works, temporary files included, in a folder that is always removed, also when it fails or is stopped. One draft left 2.1 GB in `/tmp`: [what happened](evidence/T112.md) | Tests with the fake `claude` show that its temporary files are gone after a good draft, a refused one and an interrupted one. [Evidências](evidence/T119.md) |
-| T120 | IN_PROGRESS | T108 | A clip starts on the frame its id says also in a file whose video starts later than its sound: finding T108/4#R1 in [FINDINGS.md](FINDINGS.md) | A test with a video track that starts 0.1 s late fails before and passes after |
+| T120 | IN_PROGRESS | T108 | A clip starts on the frame its id says also in a file whose video starts later than its sound: finding T108/4#R1 in [FINDINGS.md](FINDINGS.md) | A test with a video track that starts 0.1 s late fails before and passes after. [Evidências](evidence/T120.md) |
 
 ## M2 Tracking without training
 

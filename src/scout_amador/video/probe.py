@@ -63,6 +63,23 @@ def has_sound(path: Path) -> bool:
     return bool(done.stdout.strip())
 
 
+def video_delay(path: Path) -> float:
+    """How many seconds after the start of the file its first picture comes: above 0 if sound comes first.
+
+    Frames are counted from the first picture, but ffmpeg's `-ss` counts from the start of the file.
+    """
+    cmd = ["ffprobe", "-v", "error", "-select_streams", "v:0"]
+    fields = ["-show_entries", "stream=start_time:format=start_time", "-of", "json"]
+    done = subprocess.run([*cmd, *fields, str(path)], capture_output=True, text=True)
+    if done.returncode:
+        raise ScoutError(f"cannot read when the video of {path} starts: {done.stderr.strip()}")
+    found = json.loads(done.stdout)
+    starts = [part.get("start_time") for part in (*found["streams"], found["format"])]
+    if len(starts) < 2 or None in starts:  # not every format says when it starts
+        return 0.0
+    return float(starts[0]) - float(starts[1])
+
+
 def count_frames(path: Path) -> int:
     """Count the frames by reading the whole file. `probe` trusts the header, which a cut-off file keeps."""
     cmd = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets"]

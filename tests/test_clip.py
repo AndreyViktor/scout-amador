@@ -159,6 +159,18 @@ def test_a_clip_starts_on_its_frame_when_the_video_starts_late(tmp_path, first):
     assert numbers(clip) == list(range(first, first + 15))
 
 
+def test_the_delay_of_a_video_counts_from_the_start_of_its_file(tmp_path):
+    from scout_amador.video.probe import video_delay
+
+    game = numbered(tmp_path / "game.mp4", "30000/1001", 30)
+    assert video_delay(game) == 0
+    assert video_delay(late(tmp_path / "late.mp4", game)) == pytest.approx(0.1, abs=0.001)
+    broken = tmp_path / "broken.mp4"
+    broken.write_bytes(b"not a video")
+    with pytest.raises(ScoutError, match=r"broken\.mp4"):
+        video_delay(broken)
+
+
 def test_a_clip_across_the_join_of_two_late_files_starts_on_its_frame(late_halves, tmp_path):
     from scout_amador.pipeline.clip import cut_clip
 

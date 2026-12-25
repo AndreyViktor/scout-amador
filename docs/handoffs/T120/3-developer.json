@@ -1,0 +1,42 @@
+{
+  "version": "0.4.0",
+  "task": "T120",
+  "role": "developer",
+  "summary": "_read adds the video's delay, read by the new video_delay, so labelling clips and attack clips start on the right frame when a file's video starts after its sound, across joins too. Files that start on time give ffmpeg the same arguments as before. Only made files start late: no real recording does.",
+  "evidence": [
+    "docs/evidence/T120.md"
+  ],
+  "decisions": [
+    "A file or stream without a start time counts as a delay of 0, as the plan decided",
+    "The extra cases of the plan (0.5 s late at frame 1, last frames, sound that starts late, one late file of two) were tried once by hand and have no test; the evidence says so"
+  ],
+  "deviations": [],
+  "components": [
+    {
+      "path": "src/scout_amador/video/probe.py",
+      "symbols": [
+        "video_delay"
+      ]
+    },
+    {
+      "path": "src/scout_amador/video/encode.py",
+      "symbols": [
+        "_read"
+      ]
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_clip.py",
+      "symbols": [
+        "test_the_delay_of_a_video_counts_from_the_start_of_its_file"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_clip.py",
+      "reason": "adds the direct test of video_delay the plan asks for; no existing test changed"
+    }
+  ]
+}

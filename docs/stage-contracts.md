@@ -201,7 +201,7 @@ Anything else is rejected, with the reasons. Nothing is repaired silently.
 
 `scout clip <game> --at <second> --seconds <length>` cuts a part of a game and adds it to the data folder as a clip, ready for `scout label`. Both options are required. The time counts over all the files of the game.
 
-- **First frame:** the first one at or after the time given. The clip's id is `<game>-<number of that frame>`, such as `friday-game-022500`. Its `game.json` keeps the game and the time of that frame.
+- **First frame:** the first one at or after the time given. The clip's id is `<game>-<number of that frame>`, such as `friday-game-022500`. Its `game.json` keeps the game and the time of that frame. Frames count from the first picture, also in a file whose video starts after its sound: [check](evidence/T120.md).
 - **The clip:** a constant 30 fps, at the speed of the game, without sound ([ADR-009](decisions/009-storage.md)). A game at another rate has frames repeated or left out. At 29.97 fps, no frame of a clip of up to 15 s is.
 - **Refused, and nothing is added:** an unknown game, a time below 0, a length without a single frame, a clip that would end after the game, a source file with fewer frames than when it was added, and a clip that already exists. A second clip from the same frame counts as existing, even with another length.
 - **Limits:** the game's vest colours and goals aren't copied. In a file with a slightly uneven frame rate, the first frame can differ from the number in the id, or the clip can be refused. A 29.97 fps clip longer than about 16 s repeats a frame now and then: [check](evidence/T108.md).
