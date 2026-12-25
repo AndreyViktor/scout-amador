@@ -1,0 +1,27 @@
+{
+  "version": "0.4.0",
+  "task": "T403",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_doubts_that_could_change_the_most_events_come_first",
+    "cause": "AssertionError: assert [('short_trac..._track', '2')] == [('event', 'P..._track', '2')]"
+  },
+  "tests": [
+    {
+      "path": "tests/test_review_order.py",
+      "symbols": ["test_doubts_that_could_change_the_most_events_come_first"],
+      "criteria": ["C1", "C3"]
+    }
+  ],
+  "fixtures": [
+    {"path": "tests/conftest.py", "symbols": ["video"]},
+    {"path": "tests/test_linking_stage.py", "symbols": ["SceneWithBall", "run_ball_scene"]}
+  ],
+  "limitations": [
+    "One scene through the pipeline: it checks the order of the six rows and that each has a why, but not the count of each row, the tie-breaks of C2, or the exact text of why",
+    "The order is asserted as (kind, tracklets). The length tie-break and the shuffled-table check of C2 are left to the developer's unit tests",
+    "Empty tables, a missing team, joined tracks with different tracklet and player numbers, and the four counting rules are not covered here: the plan puts them in unit tests of the developer",
+    "The C4 checks (existing tests unchanged, empty game with the schema's columns) are not part of this RED"
+  ]
+}

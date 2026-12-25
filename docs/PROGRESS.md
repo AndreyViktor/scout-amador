@@ -17,6 +17,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, task-evidence, progress, lint, format, test. No session writes in `data/`.
 
-**State:** planned. Next is the failing test.
+**State:** RED confirmed in `tests/test_review_order.py`: the first row is the short track 0, not the event P0->P1. Next is the developer.
 
 **Blockers:** none.
