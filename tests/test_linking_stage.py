@@ -138,3 +138,36 @@ def test_a_linking_setting_redoes_linking_and_the_review_only(video, tmp_path, m
     game = Workspace.open(tmp_path / "data", "scene")
     done = run_pipeline(DEFAULT_STAGES, game, load_config({"linking": {"tie_margin": 0.3}}))
     assert [n for n, r in done.items() if not r.cached] == ["linking", "review", "report"]
+
+
+class SceneWithBall(Scene):
+    """The scene, and a ball 8 px wide at the feet: 12 px right in even frames, left in odd ones.
+
+    The ball shows only while the person does, so the person keeps the ball across the gap, then gets it back.
+    """
+
+    def __call__(self, rgb):
+        found = super().__call__(rgb)
+        n = round(rgb[10, 10].mean() / 10)
+        xs = self.early if n < 10 else self.late if n >= 14 else []
+        centres = [x + (12.0 if n % 2 == 0 else -12.0) for x in xs]
+        ball_boxes = np.array([[c - 4.0, 172.0, c + 4.0, 180.0] for c in centres]).reshape(-1, 4)
+        count = len(centres)
+        boxes = np.vstack([found.xyxy, ball_boxes])
+        score = np.concatenate([found.score, np.full(count, 0.6)])
+        is_person = np.concatenate([found.is_person, np.zeros(count, bool)])
+        is_ball = np.concatenate([found.is_ball, np.ones(count, bool)])
+        return Detections(boxes, score, is_person, is_ball)
+
+
+def test_a_player_who_keeps_the_ball_across_a_join_makes_no_event(video, tmp_path, monkeypatch):
+    monkeypatch.setattr(detect, "make_detector", lambda *a: SceneWithBall([100.0], [140.0]))
+    game = register(tmp_path / "data", "scene", video, "clip")
+    run_pipeline(DEFAULT_STAGES, game, load_config())
+    runs = latest_runs(game)
+    [before] = tracklets_in(runs, pl.col("frame") < 10)
+    [after] = tracklets_in(runs, pl.col("frame") > 13)
+    assert numbers(runs)[after] == (before, State.INFERRED.value)
+    assert not read_table(runs["possession"], "possessions").is_empty()
+    assert read_table(runs["events"], "events").is_empty()
+    assert read_table(runs["review"], "review_queue").filter(kind="event").is_empty()
