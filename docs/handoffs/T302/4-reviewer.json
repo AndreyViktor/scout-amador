@@ -1,0 +1,109 @@
+{
+  "version": "0.4.0",
+  "task": "T302",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved. I ran the bench command again with the real model on a temporary copy of clip01, since removed: all the ball, people and tracker figures I compared match the evidence, and the times are close. I wrote the join again as plain loops: on 400 random sets of tiles, 25,117 boxes, both keep the same ones. With the real model, 3 tiles and a roof crop, a batch of two frames gives the boxes of one call per frame. Of 32 changes to the code in a scratch copy, the tests caught 23. The other nine are findings R1 and R2: missing tests, not wrong behaviour. The suite gave the counts in the evidence, with only the sandbox's failures. I wrote nothing in data/. TensorRT with tiles and the Mac's GPU remain untried, as the evidence says.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_bench.py::test_bench_keeps_the_full_width_pass_and_the_tiles_side_by_side. Its RED came from parse_spec refusing the tiled name, which is the requirement. My run on clip01 also left two entries in results.json and two candidates files."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_tiles.py: test_tiles_cover_the_width_and_overlap_by_a_tenth and test_boxes_come_back_in_full_frame_pixels, with and without a crop. A wrong overlap or a missing shift makes them fail. I checked that make_detector puts the crop around the tiles, on two real frames: no test does (R2)."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "tests/test_tiles.py covers copies, cut boxes on both sides, one tile and classes. For the rest, my separate version of the rule kept the same boxes in 400 random cases with 2 to 9 tiles. In 12 real frames, no two people from different tiles were left with one half covered by the other. The tests for near misses are weak (R1)."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "tests/test_tiles.py::test_batches_and_tensorrt_run_on_tiles_too: a wrong batch size, tile size, grouping or precision makes it fail. With the real model on the CPU, a batch of two frames gave the same boxes of 0.3 or more as single calls, within 0.001 px. describe() had the tiles, the overlap and the crop."
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "tests/test_tiles.py: the three refusal tests check the messages, and allowing 1 or 10 tiles makes one fail. make_detector calls parse_spec before it imports or loads the model."
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "The diff adds no setting and leaves every stage's version alone; in pipeline/ only a comment changed. My run of the single pass gave 60 right, 58 wrong and 37.7% reachable, the same as docs/evidence/T202.md. No existing test function changed."
+    },
+    {
+      "criterion": "C7",
+      "status": "proven",
+      "evidence": "docs/evidence/T302.md. I ran the same command on the CPU, all 247 frames for each model, exit 0: 5 tiles gave 49 right and 20 wrong, 59.9% reachable, and the tracker 132 right and 96 wrong. The zones match too. The evidence says that it can't decide between the two."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "medium",
+      "category": "missing_coverage",
+      "origin": "implementation",
+      "criterion": "C3",
+      "file": "tests/test_tiles.py",
+      "problem": "No test has two different things of one class from two tiles whose boxes overlap a little, so the half of C3 that says nothing else is removed is weakly held. All tests still pass with SAME_IOU at 0.05, with COVERED at 0.05 or 0.95, with EDGE_PX at 0 or 60, with the cover rule applied to whole boxes too, with a box at the image's own right edge counted as cut, and with removed boxes still removing others. Any of these could drop or double players in an overlap unseen. The code itself is right today.",
+      "correction": "Add cases to tests/test_tiles.py: two whole people from two tiles with an intersection over union of about 0.2 both stay; a small whole box half covered by a big one from the other tile stays; a cut box covered a little stays, and one covered by 60% goes; a box 1 px from the edge is cut and one 10 px away isn't; a box at the image's right edge isn't cut; a removed box doesn't remove a third.",
+      "cause": {
+        "description": "The join tests use boxes that are nearly the same or fully apart. I made each of these changes in a scratch copy, and tests/test_tiles.py, tests/test_bench.py and tests/test_speed.py passed",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R2",
+      "severity": "medium",
+      "category": "missing_coverage",
+      "origin": "planning",
+      "criterion": "C2",
+      "file": "tests/test_tiles.py",
+      "problem": "No test builds a tiled model with detect.crop_top through make_detector. The tests of C2 put CropTop around Tiles by hand, and the bench test uses no crop. With make_detector changed to return the tiles without the crop, all tests pass: a user who sets crop_top with tiles would get the full height, with no error and no crop_top in the manifest. The plan says that the test of C1 covers the order of the wrappers, but it doesn't. The code itself is right today.",
+      "correction": "Test make_detector with a tiled model and crop_top above 0, with RfdetrDetector replaced by a fake: the images it gets have the cropped height and a tile's width, and describe() has both crop_top and tiles.",
+      "cause": {
+        "description": "The wiring in make_detector is only tested without a crop. I made the change in a scratch copy and the tests passed",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R3",
+      "severity": "note",
+      "category": "incorrect_documentation",
+      "origin": "documentation",
+      "criterion": "C7",
+      "file": "docs/evidence/T302.md",
+      "problem": "The line that says ball.max_candidates costs nothing holds for the detector's candidates only, as in the table above it. With motion too, the cap lowers the reachable share in my run for both: from 74.9% to 61.5% with one pass, and from 84.6% to 72.5% with 5 tiles. The default uses the detector only, and T205 already covers what the caps cost with motion.",
+      "correction": "None needed. T206, which decides on motion, should read the figures with motion in results.json.",
+      "cause": {
+        "description": "The sentence doesn't repeat that it is about the detector's candidates",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R4",
+      "severity": "note",
+      "category": "implementation_defect",
+      "origin": "planning",
+      "criterion": "C3",
+      "file": "src/scout_amador/detection/tiles.py",
+      "problem": "A cut box can give way to a whole one too weak to be saved. The plan asks for it and the docs say it. In 12 other frames of clip01 I saw no person of 0.3 or more lost, two at 0.12 and 0.13, and ten ball candidates from 0.05 to 0.11, seven of them at the one fixed spot. A real ball that crosses a tile's edge could be lost the same way.",
+      "correction": "None now. T304 can look at it with trained weights, where the scores will differ.",
+      "cause": {
+        "description": "The rank puts whole boxes before cut ones whatever their scores, and the join doesn't know the thresholds for saving",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_bench.py",
+      "approved": true,
+      "reason": "Tester, 65e5de0..c5b1d06: adds one test at the end of the file and changes no other line. The developer didn't touch the file. The test replaces only the RF-DETR class, so the real command, parse_spec and make_detector run."
+    }
+  ]
+}
