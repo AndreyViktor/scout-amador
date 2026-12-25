@@ -3,13 +3,14 @@
 Two tracklets may be joined when the second starts soon after the first ends, near enough for the time that
 passed, with no clash of teams and a similar torso colour. A tracklet is joined only to a partner that is
 clearly better than any other. When it isn't clear, nothing is joined, and the pair comes back as a doubt.
+The two parts of a cut tracklet are two people, so they never end up in one player (ADR-022).
 
 The `linking` stage saves the result.
 """
 
 import math
 from bisect import bisect_right
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from itertools import pairwise
@@ -28,6 +29,7 @@ class DoubtReason(StrEnum):
     TIE = "tie"  # another partner fits about as well
     NO_COLOUR = "no_colour"  # everything else fits, but one of them has no torso colour
     TEAMS = "teams"  # the join is part of a chain that would put two teams in one player
+    CUT = "cut"  # the join is part of a chain that would put both parts of a cut in one player
 
 
 @dataclass(frozen=True)
@@ -59,16 +61,19 @@ def link_tracklets(
     teams: pl.DataFrame,
     colours: Mapping[int, np.ndarray | None],
     c: LinkingConfig,
+    cuts: Collection[tuple[int, int]] = (),
 ) -> Linking:
     """Join the tracklets of each player.
 
     `teams` is the tracklet_teams table. `colours` maps each tracklet to its mean torso colour, which adds
     up to 1. A tracklet missing from `teams` counts as uncertain, and one missing from `colours` as without
-    colour.
+    colour. `cuts` has the two parts of each cut. That pair isn't joined, isn't a doubt, and isn't a rival of
+    other pairs: it is no evidence against another partner.
     """
     ends = _ends(tracklets)
     team = dict(teams.select("tracklet_id", "team").iter_rows())
-    pairs = _possible_pairs(ends, team, colours, c)
+    parts = set(cuts)
+    pairs = [p for p in _possible_pairs(ends, team, colours, c) if (p.before, p.after) not in parts]
     joined = _clear_joins(pairs, c.tie_margin)
 
     following = {p.before: p.after for p in joined}
@@ -86,11 +91,13 @@ def link_tracklets(
         chain = [first]
         while chain[-1] in following:
             chain.append(following[chain[-1]])
-        cut = _team_clashes([team.get(t, UNCERTAIN) for t in chain])
+        clashes = _team_clashes([team.get(t, UNCERTAIN) for t in chain])
+        rejoined = _rejoined_cuts(chain, parts)
         player = first
         for i, tracklet in enumerate(chain):
-            if i in cut:
-                doubts.append(Doubt(chain[i - 1], tracklet, DoubtReason.TEAMS))
+            if i in clashes or i in rejoined:
+                reason = DoubtReason.TEAMS if i in clashes else DoubtReason.CUT
+                doubts.append(Doubt(chain[i - 1], tracklet, reason))
                 player = tracklet
             players[tracklet] = player
     return Linking(players, sorted(doubts, key=lambda d: (d.before, d.after)))
@@ -175,3 +182,16 @@ def _team_clashes(teams: list[str]) -> set[int]:
         if teams[i] != teams[j]:
             cut.update(range(i + 1, j + 1))
     return cut
+
+
+def _rejoined_cuts(chain: list[int], cuts: Collection[tuple[int, int]]) -> set[int]:
+    """Where to break a chain that has both parts of a cut: every join between them, as in _team_clashes.
+
+    It happens when a tracklet has a hole at the cut and a third one fits in it.
+    """
+    at = {tracklet: i for i, tracklet in enumerate(chain)}
+    broken: set[int] = set()
+    for before, after in cuts:
+        if before in at and after in at:
+            broken.update(range(at[before] + 1, at[after] + 1))
+    return broken

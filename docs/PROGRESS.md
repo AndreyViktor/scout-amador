@@ -16,6 +16,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, task-evidence, progress, lint, format, test.
 
-**State:** the RED of C1 is written and fails with `AssertionError: both parts of a cut are one player` (`assert 0 != 0`): both parts of the cut get player 0. Next is the linking rule.
+**State:** the rule, its tests, the measurement and the docs are done: [evidence](evidence/T217.md). No cut is joined again on either clip. Next is the review.
 
 **Blockers:** none.

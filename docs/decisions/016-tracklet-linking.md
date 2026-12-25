@@ -12,7 +12,7 @@ ByteTrack gives several tracklets per person. Possession by player needs to know
 ## Decision
 An offline stage joins tracklets by position, time gap, team and torso colour, looking at the whole game. When it isn't sure, it leaves the tracklet unlinked and puts it in the review queue.
 
-**Built.** The rule is a function, `link_tracklets` in `tracking/linking.py` ([check](../evidence/T210.md)). It joins two tracklets only when each is clearly the other's best partner. On a tie, a missing colour, or a chain that would mix two teams, it joins nothing and returns the pair as a doubt.
+**Built.** The rule is a function, `link_tracklets` in `tracking/linking.py` ([check](../evidence/T210.md)). It joins two tracklets only when each is clearly the other's best partner. On a tie, a missing colour, or a chain that would mix two teams, it joins nothing and returns the pair as a doubt. It never puts the two parts of a cut tracklet in one player ([ADR-022](022-cut-by-colour.md)).
 
 The `linking` stage runs it after `teams` ([check](../evidence/T211.md)) and saves two tables: `tracklet_players`, with each tracklet's player, and `link_doubts`, with the pairs it wasn't sure about. The doubts are the review queue's `id_switch` items. They replaced an older guess, which called any two tracks that ended and started nearby "probably the same player", and so repeated the joins or contradicted them. Possession and events go by linked player ([check](../evidence/T212.md)). A doubt isn't a join: its two tracklets stay two players.
 

@@ -77,7 +77,7 @@ def flat_colour(first, last):
     return colour
 
 
-def link(rows, team_of, colours=None, order=None, **settings):
+def link(rows, team_of, colours=None, order=None, cuts=(), **settings):
     """link_tracklets on the given tracks. Everyone has the same colour unless `colours` says otherwise."""
     from scout_amador.tracking.linking import link_tracklets
 
@@ -86,7 +86,7 @@ def link(rows, team_of, colours=None, order=None, **settings):
         tracklets = tracklets[order]
     colours = {t: FLAT for t in team_of} | (colours or {})
     c = load_config({"linking": settings}).linking
-    return link_tracklets(tracklets, teams(*team_of.items()), colours, c)
+    return link_tracklets(tracklets, teams(*team_of.items()), colours, c, cuts)
 
 
 def doubts(linking):
@@ -316,3 +316,52 @@ def test_the_more_similar_colour_wins_between_equally_near_partners():
 def test_no_tracklets_and_a_single_one():
     assert link([], {}).players == {}
     assert link(ONE_END, {1: "red"}).players == {1: 1}
+
+
+WHOLE = track(1, range(0, 10), 100.0) + track(2, range(10, 20), 100.0)
+RIVAL = WHOLE + track(3, range(14, 24), 110.0)
+HOLE = track(1, range(0, 10), 100.0) + track(3, range(13, 17), 100.0) + track(2, range(20, 30), 100.0)
+
+
+@pytest.mark.parametrize(
+    ("rows", "cuts", "players", "expected"),
+    [
+        pytest.param(WHOLE, [(1, 2)], {1: 1, 2: 2}, [], id="the two parts"),
+        pytest.param(
+            # The forbidden pair is no rival. Without the cut it makes a tie: see the test below.
+            RIVAL,
+            [(1, 2)],
+            {1: 1, 2: 2, 3: 1},
+            [],
+            id="another partner",
+        ),
+        pytest.param(
+            track(1, range(0, 10), 100.0) + track(2, range(10, 15), 100.0) + track(3, range(15, 25), 100.0),
+            [(2, 3), (1, 2)],
+            {1: 1, 2: 2, 3: 1},
+            [],
+            id="the first person comes back",
+        ),
+        pytest.param(
+            HOLE, [(1, 2)], {1: 1, 2: 2, 3: 3}, [(1, 3, "cut"), (3, 2, "cut")], id="a third one between them"
+        ),
+    ],
+)
+def test_the_two_parts_of_a_cut_are_never_one_player(rows, cuts, players, expected):
+    team_of = dict.fromkeys(players, "uncertain")
+    linking = link(rows, team_of, cuts=cuts)
+    assert linking.players == players
+    assert doubts(linking) == expected
+
+
+def test_without_cuts_the_same_tracklets_are_joined_or_tie():
+    assert link(WHOLE, {}, colours={1: FLAT, 2: FLAT}).players == {1: 1, 2: 1}
+    assert doubts(link(RIVAL, dict.fromkeys([1, 2, 3], "uncertain"))) == [(1, 2, "tie"), (1, 3, "tie")]
+    assert link(HOLE, {}, colours={1: FLAT, 2: FLAT, 3: FLAT}).players == {1: 1, 2: 1, 3: 1}
+
+
+def test_a_chain_with_two_teams_and_both_parts_of_a_cut_says_teams():
+    team_of = {1: "red", 3: "uncertain", 2: "black"}
+    linking = link(HOLE, team_of, cuts=[(1, 2)])
+    assert linking.players == {1: 1, 2: 2, 3: 3}
+    assert doubts(linking) == [(1, 3, "teams"), (3, 2, "teams")]

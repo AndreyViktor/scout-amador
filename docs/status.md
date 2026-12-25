@@ -45,7 +45,8 @@
 - Possession and events go by linked player, so a joined track no longer looks like a pass to oneself. On tabela and longer_video at every frame that changes little: [check](evidence/T212.md). A run from before this needs `scout run` again before `scout score-possession`. Detection isn't redone.
 - `scout score-players` scores tracking and linking against the user's list of who is who, also for a run the list wasn't made on. **People are still split into several "players", and both clips have wrong joins and tracklets that change person:** [numbers](evidence/T214.md).
 
-- The `cuts` stage cuts a tracklet where the shirt changes colour for good, and every later stage uses the parts. **On both clips most changes of person inside a tracklet are gone, but there are more wrong joins,** partly because linking joins some parts again: [numbers](evidence/T216.md), [why a stage](decisions/022-cut-by-colour.md). The next `scout run` of each game redoes `teams` and what follows it once, but not detection or tracking.
+- The `cuts` stage cuts a tracklet where the shirt changes colour for good, and every later stage uses the parts. **On both clips most changes of person inside a tracklet are gone:** [numbers](evidence/T216.md), [why a stage](decisions/022-cut-by-colour.md). The next `scout run` of each game redoes `teams` and what follows it once, but not detection or tracking.
+- Linking never puts the two parts of a cut in one player again. **There are fewer wrong joins on both clips, but a wrong cut now stays,** and most of the wrong joins left are where the list of who is who contradicts itself: [numbers and reasons](evidence/T217.md). The next `scout run` of each game redoes `linking` and what follows it once.
 
 ## Done for corrections (M4)
 
@@ -74,9 +75,9 @@
 - **The user, now:** try the page of T405: `scout run tabela`, then `scout review tabela`. Only its server and its clips have tests: [what to look at](evidence/T405.md#to-try-by-hand). Timing a full game is T406, which waits for T402.
 - **The user, when possible:** the original of `GO010915.MP4`, of 2026-09-02, which [can't be read](evidence/T109.md#two-recordings-to-copy-again). OneDrive has the same size, so copying it again won't help. 2026-09-23 has two frame rates. Both games are train, and are left out of the cutting for now.
 - **Claude, in a normal session:** T110. The user confirmed the games, and `scout games split` ran on `data/` on 2026-12-25: 38 train, 5 tune, 5 holdout. Next, `scout games add <date>` for each game, with its files in the registry's order, and `scout moments <date>`, beginning with ten bursts of train games to draft.
-- **Claude, with [Flexus](flexus.md):** the fixes in T217, T408 and T120. T207 can wait: WASB's published weights [almost never find the ball here](evidence/2026-12-wasb-first-look.md), so it needs training (T305). T206, which decides on motion, waits for the tune clips (T201).
+- **Claude, with [Flexus](flexus.md):** the fixes in T408 and T120. T207 can wait: WASB's published weights [almost never find the ball here](evidence/2026-12-wasb-first-look.md), so it needs training (T305). T206, which decides on motion, waits for the tune clips (T201).
 - **The user, for M1:** T118, renting an L4 for [the speed test](evidence/T117.md#for-t118).
-- **The user, for M2:** four doubts left in [who is who](evidence/T213.md#limits). They can change [the score](evidence/T214.md#limits) a little.
+- **The user, for M2:** five doubts left in [who is who](evidence/T213.md#limits): the four listed there, and a new one on tabela, where #28 and #47 are one person from 24.5 to 25.3 s, in shirts of different colours. They decide whether [most of the wrong joins left](evidence/T217.md#why-a-cut-makes-other-wrong-joins) are really wrong.
 
 ## Pending decisions
 
@@ -94,9 +95,9 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 | Nothing has run on Linux or CUDA. The lockfile covers it, untested | T118 |
 | At a few looks per second the path search fills no gaps, and mostly picks the strongest candidate: [why](evidence/T204.md#what-the-divided-price-does) | None yet |
 | Motion candidates are saved but not used by default. With them the search [doesn't pick the ball in the air](evidence/T205.md), though it is often there | T206, T207 |
-| A wrong join hides a real pass, and nothing warns about it: [how many there are](evidence/T216.md) | T217 |
+| A wrong join hides a real pass, and nothing warns about it: [how many there are, and why](evidence/T217.md) | None yet |
 | `scout clean --remove` removes the run a list of who is who was made on, once the last run has other tracking settings. `scout score-players` then can't use the list: [limits](evidence/T214.md#limits) | None yet |
-| Linking can join the two parts of a cut tracklet again, so the player still mixes two people: [how often](evidence/T216.md#every-cut) | T217 |
+| A wrong cut leaves one person as two players, and nothing asks about it or can undo it: [what it costs](evidence/T217.md) | None yet |
 | A tracklet can still change person midway where the shirt doesn't show it, such as between players of one team: [what is left](evidence/T216.md) | None yet |
 | The score commands refuse holdout games, so there is no way yet to give the final score on them | T313 |
 | `scout export` accepts tune games, though training labels should come only from train | None yet |

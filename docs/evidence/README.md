@@ -29,6 +29,7 @@ Don't edit an old result. Add a new file, or a dated section, when something is 
 | [T213.md](T213.md) | Who each tracklet is on tabela and longer_video, by the user, and a first look at tracklets that change person |
 | [T214.md](T214.md) | Tracking and linking on tabela and longer_video against the user's list: tracklets per person, changes of person, wrong joins |
 | [T216.md](T216.md) | Cutting tracklets where the shirt changes colour, on tabela and longer_video: changes of person left, wrong cuts, wrong joins |
+| [T217.md](T217.md) | Linking that never joins the two parts of a cut again, on tabela and longer_video: joins before and after, and why the wrong ones left happen |
 | [T107.md](T107.md) | How many games there are, and how many got each place in the split |
 | [T109.md](T109.md) | The moments to label in one real game, with their time and size, and an estimate for all the games |
 | [T405.md](T405.md) | The clips behind every doubt of tabela and longer_video: how many, and the time and space they take |

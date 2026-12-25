@@ -18,7 +18,9 @@ def run_linking(ctx: Context) -> None:
         persons.select("det_id", "torso"), on="det_id", how="left", validate="1:1"
     )
     colours = {t: mean_colour(rows["torso"]) for (t,), rows in torsos.group_by("tracklet_id")}
-    linking = link_tracklets(tracklets, ctx.read("teams", "tracklet_teams"), colours, ctx.config.linking)
+    teams = ctx.read("teams", "tracklet_teams")
+    cuts = ctx.read("cuts", "cuts").select("from_tracklet", "to_tracklet").rows()
+    linking = link_tracklets(tracklets, teams, colours, ctx.config.linking, cuts)
 
     pieces = Counter(linking.players.values())
     # A tracklet joined to none isn't known to be a whole player: another one may be the same person.

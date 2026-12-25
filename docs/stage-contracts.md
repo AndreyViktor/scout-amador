@@ -24,7 +24,7 @@ What each stage reads, writes and does. Columns are in [data-model.md](data-mode
 - **Writes:** `tracklets`, `cuts`.
 - **Does:** cuts a tracklet where the shirt changes colour for good, because it is probably someone else from there on ([ADR-022](decisions/022-cut-by-colour.md)). Each frame votes for a vest colour, as in `teams`. The cut goes where the share of votes for some team differs most before and after, if it differs by `min_change` and each side has `min_colour_s` of votes. Then it looks again inside each part. No box is changed or lost: the later parts only get new numbers.
 - **Every later stage reads these `tracklets`,** not those of `players`. So do the overlay and `scout score-players`.
-- **Limits:** a change between two players of one team isn't seen, nor is a colour that comes back after equal times. A change of light can look like a change of shirt, mostly with a `black` team. Linking may join the two parts again: [how often](evidence/T216.md).
+- **Limits:** a change between two players of one team isn't seen, nor is a colour that comes back after equal times. A change of light can look like a change of shirt, mostly with a `black` team. A wrong cut stays, because linking never joins the two parts again.
 
 ## teams
 
@@ -36,10 +36,10 @@ What each stage reads, writes and does. Columns are in [data-model.md](data-mode
 
 ## linking
 
-- **Reads:** `tracklets`, `persons`, `tracklet_teams`. **Settings:** `linking`.
+- **Reads:** `tracklets`, `cuts`, `persons`, `tracklet_teams`. **Settings:** `linking`.
 - **Writes:** `tracklet_players`, `link_doubts`.
-- **Does:** finds the tracklets that are the same player, over the whole recording ([ADR-016](decisions/016-tracklet-linking.md)). Two are joined when the second starts soon after the first ends and near it, their teams don't clash, their torso colours are similar, and no other partner fits about as well. A player's number is that of their first tracklet. When it isn't sure, it joins nothing and saves the pair as a doubt.
-- **Limits:** a tracklet joined to none is `unavailable`: it may still be a piece of another player. A player who comes back after more than `max_gap_s` gets a new number. A pair that the rule refuses outright leaves no doubt. A tracklet that still holds two people after `cuts` stays that way. The parts of a cut are linked like any others, so it can join them again, mostly when the team of one is uncertain.
+- **Does:** finds the tracklets that are the same player, over the whole recording ([ADR-016](decisions/016-tracklet-linking.md)). Two are joined when the second starts soon after the first ends and near it, their teams don't clash, their torso colours are similar, and no other partner fits about as well. A player's number is that of their first tracklet. The two parts of a cut are never one player, not even through a third tracklet between them ([ADR-022](decisions/022-cut-by-colour.md)). When it isn't sure, it joins nothing and saves the pair as a doubt.
+- **Limits:** a tracklet joined to none is `unavailable`: it may still be a piece of another player. A player who comes back after more than `max_gap_s` gets a new number. A pair that the rule refuses outright leaves no doubt. A tracklet that still holds two people after `cuts` stays that way. A part of a cut can be joined to someone else who was near: [why](evidence/T217.md#why-a-cut-makes-other-wrong-joins).
 
 ## ball
 

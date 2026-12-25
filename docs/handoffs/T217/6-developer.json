@@ -1,0 +1,27 @@
+{
+  "version": "0.4.0",
+  "task": "T217",
+  "role": "developer",
+  "summary": "Linking never puts the two parts of a cut in one player, directly or through a third tracklet. On both clips no cut is joined again and wrong joins fell; one right join, over a wrong cut, is lost. The evidence gives the reason for each wrong join left.",
+  "evidence": ["docs/evidence/T217.md"],
+  "decisions": [
+    "The forbidden pair is dropped before joins are chosen, so it is neither a join, a rival nor a doubt, as the plan decided",
+    "A chain with both parts of a cut is broken at every join between them, with the reason cut, or teams where both apply",
+    "No other rule and no setting change: the evidence says why",
+    "The planner's possible new doubt about the list (#28 and #47 on tabela) holds, and is now in the user's doubts in docs/status.md, without the name",
+    "Side effect found while measuring: a few possessions on tabela lose their team, because an uncertain part no longer takes the team of the other part. It is in the evidence"
+  ],
+  "deviations": [],
+  "components": [
+    {"path": "src/scout_amador/tracking/linking.py", "symbols": ["link_tracklets", "_rejoined_cuts", "DoubtReason"]},
+    {"path": "src/scout_amador/pipeline/linking.py", "symbols": ["run_linking"]},
+    {"path": "src/scout_amador/pipeline/dag.py", "symbols": ["DEFAULT_STAGES"]},
+    {"path": "src/scout_amador/review/flags.py", "symbols": ["LINK_DOUBTS"]}
+  ],
+  "tests_added": [
+    {"path": "tests/test_linking.py", "symbols": ["test_the_two_parts_of_a_cut_are_never_one_player", "test_without_cuts_the_same_tracklets_are_joined_or_tie", "test_a_chain_with_two_teams_and_both_parts_of_a_cut_says_teams"]}
+  ],
+  "test_changes": [
+    {"path": "tests/test_linking.py", "reason": "Adds the examples of C1 and C2 at the end of the file, and an optional cuts argument to the helper link. No existing test is changed or removed"}
+  ]
+}

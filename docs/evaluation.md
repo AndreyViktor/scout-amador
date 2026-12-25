@@ -99,7 +99,7 @@ The targets are in [the plan](plans/attack-clips.md#how-we-judge-it).
 - **Not judged:** `?`, an empty name and a tracklet missing from the list give no person. A join or a cut with no person at its edge is counted apart.
 - **Short stretches don't count.** A name, or a hole, shorter than `scoring.min_stretch_s` is ignored: people who overlap can swap names for a few frames, and nobody marks a change to the frame. A tracklet with only short ones counts for the longest.
 - **A tracklet that changes person counts for each of them,** so changes raise both figures per person.
-- **Read changes, cuts and joins together.** If linking joins the two parts of a right cut again, the change of person is gone from the tracklet, but the player still has it, as a wrong join. If it joins those of a wrong cut, no harm is left.
+- **Read changes, cuts and joins together.** A cut can turn a change of person into a wrong join, if linking then joins a part to someone else. A wrong cut leaves one person as two players. In runs from before linking knew the cuts, it could also join the two parts again.
 - **Every name is a person,** also one the user gave to someone who isn't playing.
 - **No value:** a figure with nothing to divide by is shown as `-`.
 

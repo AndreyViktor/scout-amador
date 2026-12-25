@@ -14,7 +14,7 @@ When two people cross, ByteTrack can go on with the wrong one. The tracklet then
 
 - **Its own stage,** because [ADR-003](003-staged-pipeline.md) asks for one for a new analysis. A colour setting then doesn't redo tracking, and the uncut tracklets, which the user's list of who is who was made on, stay saved and in use.
 - **By the team vote of each box,** the same one `teams` uses, because a change of vote is what makes a tracklet's team wrong.
-- **The linking rule doesn't change.** The parts are linked like any other tracklets.
+- **Linking never puts the two parts of a cut in one player.** The user decided this on 2026-12-25, after [the first numbers](../evidence/T216.md#every-cut). Each part can still be joined to any other tracklet, and the forbidden pair is neither a rival nor a doubt. If a third tracklet would bring both parts together, every join between them is broken and saved as a doubt. A first and a third part may be joined: the first person may have come back.
 
 ## Consequences
 
@@ -23,8 +23,8 @@ When two people cross, ByteTrack can go on with the wrong one. The tracklet then
 - It uses the saved torso histograms, so it needs no video and no new detection.
 
 ### Negative
-- A wrong cut splits one person in two, unless linking joins the parts again.
-- Linking can also join the parts of a right cut again. The player then still mixes two people, and the score shows it as a wrong join.
+- A wrong cut splits one person in two for good: [what it costs](../evidence/T217.md).
+- A cut makes new ends in the middle of a crossing, and linking can join them to someone else nearby: [why](../evidence/T217.md#why-a-cut-makes-other-wrong-joins).
 - A change between two players of one team is never found.
 - `black` also matches shade, so in a game with a dark team a change of light can look like a change of shirt.
 
@@ -37,5 +37,6 @@ When two people cross, ByteTrack can go on with the wrong one. The tracklet then
 |--------|-------------|
 | A step inside `players` | A colour setting would redo tracking, and the run behind the user's list would be replaced. |
 | Compare the raw colour histograms | Light and pose change them too, and it would need a new limit. The vote was already tried on both clips. |
-| Forbid linking to join two parts of one cut | It changes the linking rule, and it would make wrong cuts permanent. The evidence counts these joins, so it can be decided apart. |
+| Link the parts like any other tracklets | It was built that way first. Linking joined some right cuts again, so the player still mixed two people. |
+| Ask for two known equal teams to join a part of a cut | It loses right joins and stops few wrong ones: [check](../evidence/T217.md#why-there-is-no-other-rule). |
 | A tracker with re-identification | See [ADR-008](008-bytetrack.md). |

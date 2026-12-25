@@ -115,7 +115,7 @@ data/registry.json     every game and its place in the split, written by scout g
 |---|---|---|
 | `start_s`, `end_s` | float | When the first tracklet ends, and when the second starts |
 | `from_tracklet`, `to_tracklet` | int | The first and the second |
-| `reason` | string | `tie` (another partner fits about as well), `no_colour` (one has no torso colour) or `teams` (part of a chain that would mix two teams) |
+| `reason` | string | `tie` (another partner fits about as well), `no_colour` (one has no torso colour), `teams` (part of a chain that would mix two teams) or `cut` (part of a chain that would bring the two parts of a cut together). The two parts themselves are never a doubt |
 
 **`ball`** (ball): one row per frame. `frame`, `time_s`, `x`, `y`, `size`, `score`, `source`, `state`. The state is `detected`, `inferred` or `unavailable`. An `inferred` row has `x` and `y`, but no `size` or `score`. It is a short gap that was filled, with no `source`, or a position that comes from a motion blob, with `source` `motion`. An `unavailable` row has none of them.
 

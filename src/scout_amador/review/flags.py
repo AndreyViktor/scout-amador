@@ -18,6 +18,7 @@ LINK_DOUBTS = {
     "tie": "another track fits about as well",
     "no_colour": "one of them has no shirt colour to compare",
     "teams": "joining them would put two teams in one player",
+    "cut": "joining them would put both sides of a cut in one player",
 }
 
 
