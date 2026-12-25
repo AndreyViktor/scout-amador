@@ -1,0 +1,56 @@
+{
+  "version": "0.4.0",
+  "task": "T408",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_a_joined_short_track_whose_player_has_an_event_says_the_event_may_depend_on_it",
+    "cause": "AssertionError: no known event depends on it: linking already joined it to other tracks, as P1; lasts 0.9 s"
+  },
+  "tests": [
+    {
+      "path": "tests/test_review_order.py",
+      "symbols": [
+        "test_a_joined_short_track_whose_player_has_an_event_says_the_event_may_depend_on_it"
+      ],
+      "criteria": ["C1"]
+    },
+    {
+      "path": "tests/test_review_order.py",
+      "symbols": [
+        "test_a_short_track_counts_its_events_only_if_the_player_is_that_track_alone"
+      ],
+      "criteria": ["C1", "C2"]
+    },
+    {
+      "path": "tests/test_review_order.py",
+      "symbols": [
+        "test_a_joined_short_track_whose_player_has_no_event_says_so"
+      ],
+      "criteria": ["C1"]
+    }
+  ],
+  "fixtures": [
+    {
+      "path": "tests/test_linking_stage.py",
+      "symbols": ["SceneWithBall", "run_ball_scene"]
+    },
+    {
+      "path": "tests/test_review_order.py",
+      "symbols": ["rows_of", "tables_of"]
+    }
+  ],
+  "limitations": [
+    "C3 (version 5 of review in DEFAULT_STAGES) is not tested here: the reviewer checks it, as the plan says.",
+    "C2 says the texts of players without events stay the same, but the plan's step 2 changes a joined track whose player has none, from `as P6` to `P6 has none`. The test follows step 2. The reviewer decides whether C2 or step 2 wins.",
+    "The pipeline test uses a simulated detector and a ball in a fake scene, not footage. It proves the queue text, not that the joined track made the event.",
+    "The text says `may`, so the tests check that wording and never that the track made the event.",
+    "The full suite has 7 failures and 14 errors in the sandbox (video encoder, local ports). They are not in this task's tests."
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_review_order.py",
+      "reason": "the expected text of tracklet 5 changes, as the plan asks: it now says that 3 events of P4 may depend on it"
+    }
+  ]
+}

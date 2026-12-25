@@ -15,6 +15,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, task-evidence, progress, lint, format, test.
 
-**State:** planned. Next are the failing tests.
+**State:** RED written in `tests/test_review_order.py`: the pipeline test of C1, the text of tracklet 5 with 3 events, and a joined track whose player has none. All three fail for the cause the plan gives. Next is the developer's change in `review/flags.py`.
 
 **Blockers:** none.

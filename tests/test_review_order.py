@@ -21,6 +21,18 @@ def test_doubts_that_could_change_the_most_events_come_first(video, tmp_path, mo
     assert all(queue["why"].str.len_chars() > 0)
 
 
+def test_a_joined_short_track_whose_player_has_an_event_says_the_event_may_depend_on_it(
+    video, tmp_path, monkeypatch
+):
+    from test_linking_stage import SceneWithBall, run_ball_scene
+
+    runs = run_ball_scene(video, tmp_path, monkeypatch, SceneWithBall([280.0, 100.0], [140.0, 280.0]))
+    queue = read_table(runs["review"], "review_queue")
+    [row] = queue.filter(kind="short_track", tracklets="2").to_dicts()
+    assert "1 event of P1 may depend on it" in row["why"], row["why"]
+    assert "no known event depends on it" not in row["why"], row["why"]
+
+
 RED, BLUE, UNKNOWN = "red", "blue", "uncertain"
 
 
@@ -125,8 +137,17 @@ def test_a_short_track_counts_its_events_only_if_the_player_is_that_track_alone(
         ("1", "no known event depends on it: P1 has none; lasts 0.5 s"),
         (
             "5",
-            "no known event depends on it: linking already joined it to other tracks, as P4; lasts 0.3 s",
+            "no known event is counted: linking already joined it to other tracks, as P4, "
+            "but 3 events of P4 may depend on it; lasts 0.3 s",
         ),
+    ]
+
+
+def test_a_joined_short_track_whose_player_has_no_event_says_so(config):
+    rows = rows_of(config, tracks=[(1, 1.0, 1.5), (2, 2.0, 2.4)], players={1: 6, 2: 6})
+    assert [(r["tracklets"], r["why"]) for r in rows] == [
+        ("1", "no known event depends on it: P6 has none; lasts 0.5 s"),
+        ("2", "no known event depends on it: P6 has none; lasts 0.4 s"),
     ]
 
 
