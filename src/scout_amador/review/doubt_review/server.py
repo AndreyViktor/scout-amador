@@ -12,6 +12,7 @@ from scout_amador.core.types import UNCERTAIN
 from .. import corrections
 from ..corrections import ANSWERS, DOUBT, EVENT, NO, TEAM, UNKNOWN, YES
 from ..local_server import LocalHandler
+from .teams import KnownTeams
 
 UI = Path(__file__).with_name("ui.html")
 _CLIP = re.compile(r"/clips/([0-9]{1,9})/([0-9]{1,9})")
@@ -22,8 +23,8 @@ class DoubtSession:
 
     Each doubt has `kind`, `time_s`, `end_s`, `question`, `reason`, `why`, `parts` (how many clips it plays
     in), `answer` (None if there is none yet) and `people`, each with a `name` and a `place`. For an event,
-    each person also has a `player`, `before` is the event as the table has it, and `said` holds the two
-    teams of the last yes. `teams` has the known team of each of those players.
+    each person also has a `tracklet`, `before` is the event as the table has it, and `said` holds the two
+    teams of the last yes. `teams` says the team of each of those tracklets.
     """
 
     def __init__(
@@ -31,7 +32,7 @@ class DoubtSession:
         game: str,
         names: Sequence[str],
         doubts: list[dict],
-        teams: dict[int, str],
+        teams: KnownTeams,
         make: Callable[[int, int, Path], None],
         folder: Path,
         log: Path,
@@ -54,7 +55,7 @@ class DoubtSession:
 
     def _team(self, person: dict) -> str | None:
         """None if the doubt isn't about a team."""
-        return self.teams[person["player"]] if "player" in person else None
+        return self.teams.of(person["tracklet"]) if "tracklet" in person else None
 
     def clip(self, doubt: int, part: int) -> Path | None:
         """One part of the seconds behind a doubt, made the first time. None if there is no such part."""
@@ -114,22 +115,26 @@ class DoubtSession:
         return doubt, answer, teams
 
     def _save_event(self, doubt: dict, answer: str, teams: list[str] | None) -> None:
-        changed = {}
+        changed = set()
         for person, team in zip(doubt["people"], teams or (), strict=teams is not None):
             before = self._team(person)
             if team != before:
-                changed[person["player"]] = team
+                changed.add(person["tracklet"])
                 corrections.append(self._log, TEAM, [{**person["place"], "before": before, "after": team}])
-                self.teams[person["player"]] = team
+                self.teams.say(person["tracklet"], team)
+        if answer == YES:
+            for person in doubt["people"]:  # what they kept stays, whatever is said later of another tracklet
+                self.teams.say(person["tracklet"], self._team(person))
 
-        # A changed team also reaches the events that already have a yes, or they would contradict it.
+        # A yes about the same tracklet is said again, or it would contradict the team. One about another
+        # tracklet of the player isn't: it may be somebody else, whom linking joined by mistake.
         others = [
             d
             for d in self.doubts
             if d is not doubt
             and d["kind"] == "event"
             and d["answer"] == YES
-            and any(p["player"] in changed for p in d["people"])
+            and any(p["tracklet"] in changed for p in d["people"])
         ]
         for d, said in [(doubt, answer), *((d, YES) for d in others)]:
             now = [self._team(p) for p in d["people"]] if said == YES else None

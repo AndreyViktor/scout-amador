@@ -326,12 +326,13 @@ def test_answers_about_tracks_and_the_ball_redo_nothing(scene, clips):
     assert run_again(scene) == []
 
 
-def test_a_changed_team_reaches_the_other_doubts_about_that_player(tmp_path):
+def test_a_changed_team_reaches_the_other_doubts_about_that_tracklet(tmp_path):
     from scout_amador.review.doubt_review.server import DoubtSession
+    from scout_amador.review.doubt_review.teams import KnownTeams
 
     def doubt(start, a, b):
         places = [{"time_s": start, "x": a, "y": 1.0}, {"time_s": start + 1, "x": b, "y": 1.0}]
-        people = [{"name": f"P{p}", "player": p, "place": at} for p, at in zip((a, b), places, strict=True)]
+        people = [{"name": f"P{t}", "tracklet": t, "place": at} for t, at in zip((a, b), places, strict=True)]
         sides = {k: {**at, "team": "uncertain"} for k, at in zip(("from", "to"), places, strict=True)}
         before = {"type": "possession_change", **sides}
         shown = dict.fromkeys(("time_s", "end_s", "question", "reason", "why"), "") | {"parts": 1}
@@ -339,7 +340,7 @@ def test_a_changed_team_reaches_the_other_doubts_about_that_player(tmp_path):
 
     log = tmp_path / "corrections.jsonl"
     doubts = [doubt(1.0, 1, 2), doubt(5.0, 2, 3), doubt(9.0, 1, 3)]
-    teams = dict.fromkeys((1, 2, 3), "uncertain")
+    teams = KnownTeams({1: 1, 2: 2, 3: 3}, {})
     session = DoubtSession("g", ["red", "blue"], doubts, teams, None, tmp_path, log)
     session.update([{"doubt": 0, "answer": "yes", "teams": ["red", "red"]}])
     session.update([{"doubt": 2, "answer": "yes"}])
@@ -347,7 +348,7 @@ def test_a_changed_team_reaches_the_other_doubts_about_that_player(tmp_path):
     session.update([{"doubt": 1, "answer": "no", "teams": ["blue", "uncertain"]}])
     lines = corrections.read(log)
     said = corrections.read_events([c for c in lines if c["kind"] == "event"], ["red", "blue"])
-    # The first yes is said again with the new team, and the third event, without that player, isn't.
+    # The first yes is said again with the new team, and the third event, without that tracklet, isn't.
     assert [(c.before.from_.time_s, c.after and c.after.type) for c in said] == [
         (1.0, "pass"),
         (9.0, "possession_change"),
@@ -355,6 +356,97 @@ def test_a_changed_team_reaches_the_other_doubts_about_that_player(tmp_path):
         (1.0, "turnover"),
     ]
     assert [c["after"] for c in lines if c["kind"] == "team"] == ["red", "red", "blue"]
+
+
+@pytest.fixture
+def joined(video, tmp_path, monkeypatch):
+    """Two doubts about a player of two tracklets: P0 to P1 on #0 (x=100), then P1 to P0 on #2 (x=140)."""
+    from test_linking_stage import SceneWithBall
+
+    from scout_amador.pipeline import detect
+    from scout_amador.pipeline.register import register
+
+    class PassAndReturn(SceneWithBall):
+        """Somebody at x=190 all the time has the ball in the middle."""
+
+        def __call__(self, rgb):
+            n = round(rgb[10, 10].mean() / 10)
+            with_ball = [100.0] if n < 6 else [190.0] if 8 <= n < 17 else [140.0] if n >= 19 else []
+            other = [100.0] if n < 10 else [140.0] if n >= 14 else []
+            self.early = self.late = [*with_ball, *(x for x in (*other, 190.0) if x not in with_ball)]
+            self.leave = 25 if with_ball else 0
+            self.back = 0 if with_ball else 25
+            return super().__call__(rgb) if with_ball else self.people(self.early)
+
+    monkeypatch.setattr(detect, "make_detector", lambda *a: PassAndReturn([], []))
+    return register(tmp_path / "data", "scene", video, "clip")
+
+
+def say_teams(game, *teams):
+    places = [(0.2, 100.0), (0.2, 190.0), (2.0, 140.0)]
+    lines = [
+        {"time_s": t, "x": x, "y": 140.0, "before": "uncertain", "after": team}
+        for (t, x), team in zip(places, teams, strict=True)
+        if team
+    ]
+    corrections.append(game.corrections_path, "team", lines)
+    run_pipeline(DEFAULT_STAGES, game, load_config(ALL_KINDS))
+    players = {r["tracklet_id"]: r["player_id"] for r in table_of(game, "linking", "tracklet_players")}
+    assert players == {0: 0, 1: 1, 2: 0}
+
+
+def shown_teams(session):
+    return [[p["team"] for p in d["people"]] for d in session.payload()["doubts"] if d["kind"] == "event"]
+
+
+def event_doubts(session):
+    return [i for i, d in enumerate(session.doubts) if d["kind"] == "event"]
+
+
+def test_a_team_on_another_tracklet_of_the_player_leaves_an_earlier_yes_alone(joined, clips):
+    say_teams(joined, "red", "red", "red")
+    session = open_scene(joined, clips)
+    first, second = event_doubts(session)
+    assert shown_teams(session) == [["red", "red"], ["red", "red"]]
+    session.update([{"doubt": first, "answer": "yes", "teams": ["red", "red"]}])
+    session.update([{"doubt": second, "answer": "yes", "teams": ["red", "blue"]}])
+    for s in (session, open_scene(joined, clips)):
+        assert shown_teams(s) == [["red", "red"], ["red", "blue"]]
+    assert len(logged(joined, "event")) == 2
+
+    run_again(joined)
+    events = table_of(joined, "events", "events")
+    assert [(e["type"], e["from_team"], e["to_team"], e["state"]) for e in events] == [
+        ("pass", "red", "red", "reviewed"),
+        ("turnover", "red", "blue", "reviewed"),
+    ]
+    teams = {r["tracklet_id"]: r["team"] for r in table_of(joined, "teams", "tracklet_teams")}
+    assert teams == {0: "red", 1: "red", 2: "blue"}
+
+
+def test_a_team_fills_in_an_unknown_tracklet_until_a_yes_keeps_it(joined, clips):
+    say_teams(joined, None, "red", None)
+    session = open_scene(joined, clips)
+    first, second = event_doubts(session)
+    session.update([{"doubt": second, "answer": "no", "teams": ["red", "blue"]}])
+    assert shown_teams(session)[0] == ["blue", "red"] == shown_teams(open_scene(joined, clips))[0]
+    session.update([{"doubt": first, "answer": "yes"}])
+    session.update([{"doubt": second, "answer": "no", "teams": ["red", "red"]}])
+    for s in (session, open_scene(joined, clips)):
+        assert shown_teams(s) == [["blue", "red"], ["red", "red"]]
+    assert [c["after"] and c["after"]["type"] for c in logged(joined, "event")] == [None, "turnover"]
+
+
+def test_teams_that_disagree_fill_in_nothing():
+    from scout_amador.review.doubt_review.teams import KnownTeams
+
+    teams = KnownTeams({1: 1, 2: 1, 3: 1, 4: 4}, {1: "red", 4: "blue"})
+    assert [teams.of(t) for t in (1, 2, 3, 4)] == ["red", "red", "red", "blue"]
+    teams.say(2, "blue")
+    assert [teams.of(t) for t in (1, 2, 3)] == ["red", "blue", "uncertain"]
+    teams.say(3, "uncertain")
+    teams.say(1, "blue")
+    assert teams.of(3) == "uncertain"
 
 
 # C5: what is refused.

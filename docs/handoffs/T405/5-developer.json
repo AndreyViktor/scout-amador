@@ -1,0 +1,64 @@
+{
+  "version": "0.4.0",
+  "task": "T405",
+  "role": "developer",
+  "summary": "Correction of R1: the session now knows teams by tracklet, not by player. A changed team is said again only for a yes about the same tracklet, and an earlier yes about another tracklet of the player keeps its teams, on the page, after reopening and in the next run. Tried on every such pair of event doubts in tabela's real tables; longer_video has none.",
+  "evidence": [
+    "docs/evidence/T405.md"
+  ],
+  "decisions": [
+    "A yes is never changed by a team said about another tracklet, not even to fill in an uncertain team: the person saw it uncertain and kept it. The review allowed filling in, but didn't ask for it",
+    "A tracklet whose team nothing says is shown with the player's team only while the player's known teams agree. If they differ it is shown as uncertain, also when it was shown with a team before",
+    "R2 is left as it is, because only high findings are corrected here. The new scene has a player of two tracklets with known teams, so it covers part of it"
+  ],
+  "deviations": [
+    {
+      "reason": "New module for the rule that says which team a tracklet is shown with, used by the session and by open_doubts",
+      "paths": [
+        "src/scout_amador/review/doubt_review/teams.py"
+      ]
+    }
+  ],
+  "components": [
+    {
+      "path": "src/scout_amador/review/doubt_review/teams.py",
+      "symbols": [
+        "KnownTeams"
+      ]
+    },
+    {
+      "path": "src/scout_amador/review/doubt_review/server.py",
+      "symbols": [
+        "DoubtSession"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/doubt_review.py",
+      "symbols": [
+        "open_doubts"
+      ]
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_doubt_review.py",
+      "symbols": [
+        "test_a_team_on_another_tracklet_of_the_player_leaves_an_earlier_yes_alone",
+        "test_a_team_fills_in_an_unknown_tracklet_until_a_yes_keeps_it",
+        "test_teams_that_disagree_fill_in_nothing"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_doubt_review.py",
+      "reason": "Adds the cases for R1. test_a_changed_team_reaches_the_other_doubts_about_that_player is renamed to end in that_tracklet, and now says which tracklet each place is on; what it expects is the same"
+    }
+  ],
+  "resolutions": [
+    {
+      "finding": "R1",
+      "action": "Teams are kept by tracklet in KnownTeams. _save_event says again only the yeses about the changed tracklet, and a yes fixes the teams it kept. The page and a reopened session follow the same rule. Tested through run_pipeline with one player of two tracklets with known teams. ADR-025 and stage-contracts.md describe the new rule"
+    }
+  ]
+}

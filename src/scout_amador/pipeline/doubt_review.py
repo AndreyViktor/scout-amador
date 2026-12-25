@@ -23,6 +23,7 @@ from scout_amador.review.corrections import (
     Place,
 )
 from scout_amador.review.doubt_review.server import DoubtSession
+from scout_amador.review.doubt_review.teams import KnownTeams
 from scout_amador.storage.workspace import Workspace
 
 from .corrections import SAME_TIME_S, Answer, standing_answers, tracklet_at
@@ -63,21 +64,25 @@ class _Run:
         tracklet = tracklet_at(self.tracklets, self.by_frame, place)
         return None if tracklet is None else self.player_of[tracklet]
 
-    def teams(self, said: Sequence[corrections.TeamCorrection]) -> dict[int, str]:
-        """The team of each player. What a person said comes first, also if no run applied it yet."""
-        teams = dict.fromkeys(self.player_of.values(), UNCERTAIN)
-        teams |= {self.player_of[t]: team for t, team in self.team_of.items() if team != UNCERTAIN}
+    def teams(self, doubts: Sequence[dict], said: Sequence[corrections.TeamCorrection]) -> KnownTeams:
+        """What is known of each tracklet's team. What a person said comes first, applied or not."""
+        teams = KnownTeams(self.player_of, {t: v for t, v in self.team_of.items() if v != UNCERTAIN})
+        for d in doubts:
+            if d.get("said"):  # the teams that a yes kept have no `team` line
+                for person, team in zip(d["people"], d["said"], strict=True):
+                    teams.say(person["tracklet"], team)
         for c in said:
-            player = self.player_at(c)
-            if player is not None:
-                teams[player] = c.after
+            tracklet = tracklet_at(self.tracklets, self.by_frame, c)
+            if tracklet is not None:
+                teams.say(tracklet, c.after)
         return teams
 
-    def holder(self, time_s: float) -> dict:
-        """Where the person with the ball is at that time."""
+    def holder(self, time_s: float) -> tuple[int, dict]:
+        """The tracklet with the ball at that time, and where it is."""
         nearest = int(np.abs(self.by_frame["time_s"].to_numpy() - time_s).argmin())
         frame, tracklet = self.by_frame.select("frame", "tracklet_id").row(nearest)
-        return _centre(self.tracklets.filter(frame=frame, tracklet_id=tracklet).row(0, named=True))
+        box = self.tracklets.filter(frame=frame, tracklet_id=tracklet).row(0, named=True)
+        return tracklet, _centre(box)
 
     def end_of(self, tracklet: int, row: int) -> dict:
         """Where a tracklet is in its first box (row 0) or its last (row -1)."""
@@ -98,12 +103,12 @@ def _event_doubts(run: _Run) -> dict[tuple, dict]:
     found = {}
     for e in run.events.filter(confidence="low").iter_rows(named=True):
         a, b, end = e["from_player"], e["to_player"], e["time_s"] + e["gap_s"]
-        places = run.holder(e["time_s"]), run.holder(end)
+        tracklets, places = zip(run.holder(e["time_s"]), run.holder(end), strict=True)
         found[e["time_s"], end, f"P{a}->P{b}"] = {
             "question": f"Did the ball go from P{a} to P{b}?",
             "people": [
-                {"name": f"P{p}", "player": p, "place": place}
-                for p, place in zip((a, b), places, strict=True)
+                {"name": f"P{p}", "player": p, "tracklet": t, "place": place}
+                for p, t, place in zip((a, b), tracklets, places, strict=True)
             ],
             "before": {
                 "type": e["type"],
@@ -202,4 +207,6 @@ def open_doubts(ws: Workspace, config: EngineConfig, folder: Path) -> DoubtSessi
         first, stop = parts[doubt][part]
         render_overlay(ws, config, out, first / info.fps, stop / info.fps, marked[doubt])
 
-    return DoubtSession(ws.id, names, doubts, run.teams(said_teams), make, folder, ws.corrections_path)
+    return DoubtSession(
+        ws.id, names, doubts, run.teams(doubts, said_teams), make, folder, ws.corrections_path
+    )
