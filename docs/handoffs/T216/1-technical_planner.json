@@ -1,0 +1,281 @@
+{
+  "version": "0.4.0",
+  "task": "T216",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "A tracklet is cut where its shirt changes colour for good: where the share of votes for some team differs most before and after, if the difference is at least cuts.min_change and each side has at least cuts.min_colour_s of votes, and again inside each part. A tracklet that doesn't change, or changes only for a moment, stays whole. The examples in `test_strategy` get the cuts given there.",
+      "verification": "tests/test_cuts.py, suggested RED: test_a_tracklet_is_cut_where_the_shirt_changes_colour_for_good calls cut_tracklets on the hand example. It fails today because tracking/cuts.py doesn't exist. The other examples are one parametrized test."
+    },
+    {
+      "id": "C2",
+      "criterion": "A cut only renumbers: every box stays, with the same frame, det_id and values. The first part keeps the tracklet's number, and each later part gets a number that no tracklet had. A table, `cuts`, has one row per cut: when, from which part, to which.",
+      "verification": "tests/test_cuts.py: the output without tracklet_id equals the input without it, the new numbers are above every old one, and the `cuts` rows match the hand example. Rows in another order give the same result. An empty table gives two empty tables with their schemas."
+    },
+    {
+      "id": "C3",
+      "criterion": "`scout run` cuts the tracklets, and every later stage and the overlay use the parts, so each part has its own team and can be linked like any other tracklet. Changing a cut or colour setting redoes `cuts` and what follows, but neither detection nor tracking. Changing only teams.min_votes doesn't redo `cuts`.",
+      "verification": "tests/test_cuts.py: DEFAULT_STAGES on a small generated video where one still person's shirt goes from red to blue. `players` keeps one tracklet, `cuts` has two, tracklet_teams says red and blue, and tracklet_players has both. The overlay draws both numbers. Two more runs check which stages are redone. test_later_stages_do_not_need_the_video in tests/test_detect.py passes unchanged."
+    },
+    {
+      "id": "C4",
+      "criterion": "`scout score-players` scores the cut tracklets and says how many cuts were right (another person after it), wrong (the same person) or not judged, with the two tracklets and the time of each wrong one. It still prints no names and writes nothing. A last run from before this task is scored as today.",
+      "verification": "tests/test_player_score.py: score_players with cuts on the example in `test_strategy`, and the command on a workspace whose last run has a `cuts` folder, with the exact lines. The existing tests, whose runs have no `cuts`, pass unchanged."
+    },
+    {
+      "id": "C5",
+      "criterion": "The user's list still works after new runs: it is matched with the saved `players` runs, which aren't cut. With the default tracking settings that run stays in the last run, so `scout clean` keeps it.",
+      "verification": "tests/test_player_score.py: with a last run made of the list's `players` folder plus a `cuts` folder, own_run is true, and the changes of person at the cuts are gone."
+    },
+    {
+      "id": "C6",
+      "criterion": "docs/evidence/T216.md has, for tabela and longer_video, the score before and after the cuts: changes of person left, cuts right, wrong and not judged, and joins. It also says how many cuts linking joined again. It has no names.",
+      "verification": "The developer runs the last steps, and the reviewer runs them again. The `before` column must match the list's-run columns of docs/evidence/T214.md. The reviewer searches the page and the diff for every name in both lists, except those docs/evidence/T213.md already explains."
+    }
+  ],
+  "steps": [
+    "Settings: a section `cuts` in configs/default.yaml after `players`, with min_change: 0.6 and min_colour_s: 0.5, and a CutsConfig in core/config.py: min_change above 0 and at most 1, min_colour_s above 0 and finite. They are T213's values. Its 15 votes at 30 fps become 0.5 s, because durations aren't given in frames.",
+    "Schema: table `cuts` in core/schemas.py: time_s (first box of the new part), from_tracklet (the part just before) and to_tracklet (the new part). It has the column names of link_doubts and, like it, no state: a cut is always a guess, and data-model.md says so.",
+    "Create tracking/cuts.py, importing core only: `cut_tracklets(tracklets, votes, fps, c) -> tuple[pl.DataFrame, pl.DataFrame]`, the tracklets and the cuts. `votes` maps det_id to a team name. A box with no clear colour has None or is missing.",
+    "The rule, for the votes of one tracklet in order of frame, leaving out boxes without one: for each split with at least ceil(min_colour_s * fps) votes on each side, take the largest difference, over the teams, between the share of votes before and after. Take the split with the largest, the earliest on a tie. If it reaches min_change, cut at the frame of the first vote after the split, and repeat inside each part. Boxes without a vote before that frame stay with the earlier part. Allow a small tolerance on both limits, as linking.py does. Cumulative counts in numpy make a long tracklet fast.",
+    "Numbers: go through the tracklets by number and the cuts by time. New numbers start at the highest tracklet_id plus 1. Return the tracklets sorted by frame and tracklet_id, as track_players does.",
+    "Create pipeline/cuts.py with run_cuts(ctx), like pipeline/linking.py: read `tracklets` from players and `persons` from detect, join the torso by det_id (validate 1:1), vote with TeamVoter, call cut_tracklets, and write `tracklets` and `cuts`.",
+    "dag.py: Stage(\"cuts\", 1, (\"detect\", \"players\"), its settings, run_cuts) between players and teams. Its settings are the `cuts` section plus only the team settings that TeamVoter.vote reads: names, colors, min_share and min_ratio.",
+    "teams, linking, possession, events and review read `tracklets` from \"cuts\" instead of \"players\", and list \"cuts\" instead of \"players\" in `after`. No version of theirs changes: their keys change with the stage they read. The overlay reads runs[\"cuts\"].",
+    "evaluation/players.py: score_players gets an optional last argument `cuts`, a list of (from_tracklet, to_tracklet), None by default. It adds `cuts` {right, wrong, unjudged}, or None when there was no list, and `wrong_cuts` [{from_tracklet, to_tracklet, time_s}]. Judge a cut as _joins judges a join, by the last stretch of one part and the first of the next, but the other way round: the same person is wrong. Share that comparison instead of copying it.",
+    "pipeline/player_score.py: if the last run has `cuts`, score its `tracklets` and pass its cuts. Otherwise use those of `players`, as today. The list's run is still searched in runs/players, and `listed` is always a table from there: the one of the last run when it fits.",
+    "cli/main.py: when there are cuts, print one line after the changes, `cuts where the shirt changes colour: 1 right, 1 wrong, 1 not judged`, and one line per wrong cut, `  #15 -> #16 at 1.2 s`.",
+    "Measure in a temporary copy, as `Run it again` in docs/evidence/T214.md does, but without --config: detection and tracking stay cached and no video is needed. Score with .venv/bin/scout score-players. Compare with the list's-run columns there. Remove the copy at the end: it holds names.",
+    "Count the cuts that linking joined again: rows of `cuts` whose two tracklets have the same player_id in tracklet_players. Say how many of them were right cuts, because there the change of person is only moved into the player.",
+    "Write docs/evidence/T216.md and docs/decisions/022-cut-by-colour.md, link the evidence in the T216 row as [Evidências](evidence/T216.md), and update the docs in `files`."
+  ],
+  "files": [
+    {
+      "path": "tests/test_cuts.py",
+      "symbols": [],
+      "reason": "RED of C1, then C2 and C3",
+      "new": true
+    },
+    {
+      "path": "tests/test_player_score.py",
+      "symbols": [],
+      "reason": "New cases for C4 and C5. The existing ones stay as they are"
+    },
+    {
+      "path": "src/scout_amador/tracking/cuts.py",
+      "symbols": [
+        "cut_tracklets"
+      ],
+      "reason": "The rule and the new numbers",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/pipeline/cuts.py",
+      "symbols": [
+        "run_cuts"
+      ],
+      "reason": "The stage: colour votes from the saved torsos, then the rule",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/pipeline/dag.py",
+      "symbols": [
+        "DEFAULT_STAGES",
+        "_possession",
+        "_events",
+        "_review"
+      ],
+      "reason": "The new stage, and who reads its tracklets"
+    },
+    {
+      "path": "src/scout_amador/pipeline/teams.py",
+      "symbols": [
+        "run_teams"
+      ],
+      "reason": "Reads the cut tracklets"
+    },
+    {
+      "path": "src/scout_amador/pipeline/linking.py",
+      "symbols": [
+        "run_linking"
+      ],
+      "reason": "Reads the cut tracklets"
+    },
+    {
+      "path": "src/scout_amador/pipeline/overlay.py",
+      "symbols": [
+        "render_overlay"
+      ],
+      "reason": "Draws the cut tracklets, whose numbers the other tables use"
+    },
+    {
+      "path": "src/scout_amador/pipeline/player_score.py",
+      "symbols": [
+        "score_run"
+      ],
+      "reason": "Scores the cut tracklets of the last run, if it has them"
+    },
+    {
+      "path": "src/scout_amador/evaluation/players.py",
+      "symbols": [
+        "score_players",
+        "_joins"
+      ],
+      "reason": "Judges the cuts"
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "score_players"
+      ],
+      "reason": "Prints the cuts"
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "EngineConfig"
+      ],
+      "reason": "CutsConfig, and its section"
+    },
+    {
+      "path": "src/scout_amador/core/schemas.py",
+      "symbols": [
+        "SCHEMAS"
+      ],
+      "reason": "The `cuts` table"
+    },
+    {
+      "path": "configs/default.yaml",
+      "symbols": [
+        "cuts"
+      ],
+      "reason": "The two defaults, with what they mean"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "A `cuts` section, the stages that now read its tracklets, the linking limit about a tracklet with two people, score-players, and the cleaning note about the list's run"
+    },
+    {
+      "path": "docs/data-model.md",
+      "symbols": [],
+      "reason": "The `cuts` table, `tracklets` in two stages, and that the list belongs to a `players` run, before cutting"
+    },
+    {
+      "path": "docs/evaluation.md",
+      "symbols": [],
+      "reason": "Right and wrong cuts, under Tracking and linking"
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "The stage diagram, the tracking/ row, and ADR-022"
+    },
+    {
+      "path": "docs/glossary.md",
+      "symbols": [],
+      "reason": "Tracklet: cut where the shirt changes colour"
+    },
+    {
+      "path": "docs/decisions/022-cut-by-colour.md",
+      "symbols": [],
+      "reason": "Why a stage of its own, why by votes, and what a wrong cut costs",
+      "new": true
+    },
+    {
+      "path": "docs/evidence/T216.md",
+      "symbols": [],
+      "reason": "Both clips before and after, what checks each criterion, and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/evidence/README.md",
+      "symbols": [],
+      "reason": "A row for T216.md"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "What is done, the next step, and the gaps about changes of person and about scout clean"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T216 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/pipeline/linking.py and src/scout_amador/tracking/linking.py: a rule that imports core only, and a small stage that gives it colours from the saved torsos",
+    "src/scout_amador/teams/color.py: TeamVoter.vote gives the colour of one box, or None. Reuse it as it is",
+    "src/scout_amador/pipeline/dag.py: _events_settings declares only the team names, because that is all the stage reads. The cuts settings follow it",
+    "tests/test_linking_stage.py: Scene and run_scene run every default stage with a fake detector, and test_the_overlay_gets_the_player_of_each_tracklet replaces the writer",
+    "tests/conftest.py: the video fixture writes a small MJPG file. The colour test needs its own, with the picture red and then blue",
+    "tests/test_player_score.py: _hand_example, _second_run and _save_run",
+    "src/scout_amador/cli/main.py: score_players prints counts, then one line for each wrong join"
+  ],
+  "constraints": [
+    "Names in players.json are of real people. None may appear in the code, tests, docs, evidence, handoffs, commit messages or the command's output. Tests use ana, bia and caio",
+    "tracking/ and evaluation/ import core only, and tests/test_architecture.py checks it",
+    "Never write in data/ or in the lab. The measurement goes in a temporary copy, with SCOUT_DATA",
+    "Measured numbers go only in docs/evidence/",
+    "Keep T213's two values. Both clips were used to pick them, so tuning them further on the same clips proves nothing",
+    "Import the new modules inside each test function, so that pytest names the RED test"
+  ],
+  "dependencies": [
+    "T213: labels/players.json of both clips, and the `players` run saved with each, in data/",
+    "T214: scout score-players"
+  ],
+  "decisions": [
+    "A stage of its own, not a step inside `players`. ADR-003 asks for a new stage for a new analysis, colour settings then don't redo tracking, and the uncut tracklets the user's list was made on stay saved and current",
+    "The table keeps the name `tracklets` in both stages, with the same columns, so the later stages only change where they read it from",
+    "The colour is the vote for a team, not the raw histogram: it is what T213 looked at, and a change of vote is what makes a team wrong. So a change between players of one team is never cut",
+    "The linking rule doesn't change. The task says that the parts are linked like any others, so it may join two parts of one cut again, mostly when one of them has an uncertain team. The evidence counts these cases, for the user to decide",
+    "The score judges cuts apart from joins, because a wrong cut that linking joins again does no harm to the player, and a right one that it joins again still mixes two people",
+    "No version of an existing stage goes up, because `cuts` is new in the keys of all the stages that read it",
+    "ADR-022, because this decides how tracklets that hold two people are handled"
+  ],
+  "test_strategy": [
+    "Examples for C1 at 10 fps, so each side needs 5 votes. r and b are frames with a red or blue vote, and - is one without. Hand example: tracklet 1 is r x20 then b x20, 2 is r x20, b x5, r x20, and 7 is r x40. Only 1 is cut, at frame 20 (2.0 s). The new part is 8, and `cuts` has one row: 2.0, 1, 8.",
+    "Cut: r x20 b x5 at 20. r x10 - x5 b x10 at 15. r x10 b x20 r x10 at 10 and 30. r x20 b b b r r at 20, a difference of exactly 0.6. r x10, b x10, then x10 of a third team, at 10 and 20.",
+    "Not cut: r x20 b x2. r x20 b b r r r. r and b in turns, x20 each. r x5 b x4, too few votes. No votes at all. The planner's prototype gives all of these results.",
+    "The limit is in seconds: r x20 b x5 is cut at 10 fps but not at 20 fps, where each side needs 10 votes.",
+    "For C4, _second_run of tests/test_player_score.py with tracklet 17 as 17 in 0-19 and 18 in 20-39, and cuts (11, 12), (15, 16) and (17, 18). 11 to 12 goes from ana to bia: right. 15 to 16 is caio twice: wrong, at 1.2 s. 17 and 18 aren't on the list: not judged.",
+    "For C5, the hand example's run cut at the change in tracklet 1: no changes are left, and own_run is true."
+  ],
+  "edge_cases": [
+    "A tracklet without any vote, or with votes for one team only",
+    "Only one name in teams.names: nothing is ever cut",
+    "The cut falls between two boxes with no vote, or after a hole in the tracklet",
+    "A person tracked in no frame: `cuts` and every later stage still run on empty tables",
+    "The minimum counts votes on each side, not votes of the new colour. So a side may hold a few votes of the old colour, and the cut can fall a few frames early",
+    "A colour that comes back after equal times (r x10 b x10 r x10) isn't cut: no split differs by 0.6. State it in the limits",
+    "A part whose votes are too few for its length stays uncertain in `teams`",
+    "A team said by a person now reaches one part only, as it already reached one tracklet only"
+  ],
+  "invariants": [
+    "Every existing test passes unchanged",
+    "The keys of detect, players and ball don't change, so detection and tracking aren't redone",
+    "The `players` stage writes the same table as today",
+    "`scout attacks` isn't affected"
+  ],
+  "out_of_scope": [
+    "Stopping linking from joining the two parts of one cut again. It would change the linking rule, which this task leaves alone. If the evidence shows that it matters, propose a task",
+    "Finding a change between players of one team",
+    "Putting the cuts in the review queue, or letting a person correct one",
+    "Tuning linking, the team colours or the new limits",
+    "Running the stages in data/: the user's next `scout run` does it"
+  ],
+  "risks": [
+    "In the planner's trial on both clips, most changes of person went away and some cuts were wrong. But linking joined a few right cuts again, so the count of wrong joins can go up. The evidence must show it next to the changes left, or the result looks better than it is",
+    "`black` also matches shade and dark kit, so on a game with a dark team a change of light can look like a change of shirt. tabela is such a game",
+    "The limits were picked on these two clips, and the user's page suggested changes at the same colour changes, so the score probably looks better than on a new game",
+    "The colour vote now runs twice for each box, in `cuts` and in `teams`. On a full game that adds time to the first run. Say how long the stage took on the clips",
+    "The four doubts in docs/evidence/T213.md are still open and touch some of these tracklets"
+  ]
+}

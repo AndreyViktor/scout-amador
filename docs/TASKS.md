@@ -70,7 +70,7 @@ E0 to E2 are in [the table of experiments](roadmap.md#ball-experiments). A chang
 | T212 | DONE | T211 | Possession and events follow linked players instead of tracklets | A broken track that was joined no longer looks like a pass to oneself. [Evidências](evidence/T212.md) |
 | T213 | DONE | T211 | Say who is who on tabela and longer_video | A list says which tracklets are the same person. [Evidências](evidence/T213.md) |
 | T214 | DONE | T213 | A command that scores tracking and linking against that list, `labels/players.json`: tracklets per person, wrong joins, and changes of person inside a tracklet. The list belongs to one saved run, so the command also has to score a new run of the same clip, by matching boxes | Evidence has both clips, without anyone's name. [Evidências](evidence/T214.md) |
-| T216 | TODO | T214 | Cut a tracklet where the shirt changes colour for good, because it is probably another person from there on: [what we saw](evidence/T213.md). The parts can then be linked like any others | T214's command shows, on both clips, how many changes of person are left and how many cuts were wrong |
+| T216 | IN_PROGRESS | T214 | Cut a tracklet where the shirt changes colour for good, because it is probably another person from there on: [what we saw](evidence/T213.md). The parts can then be linked like any others | T214's command shows, on both clips, how many changes of person are left and how many cuts were wrong |
 | T215 | BLOCKED | T206, T208 | [AGUARDA_HUMANO] Set DP-03, the ball recall that ends M3 | It is in an ADR, and no longer pending in CLAUDE.md |
 
 ## M3 Ball model v1
