@@ -1,0 +1,27 @@
+{
+  "version": "0.4.0",
+  "task": "T107",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_one_command_gives_every_game_its_place",
+    "cause": "AssertionError: No such command 'split'. Did you mean 'list'?"
+  },
+  "tests": [
+    {
+      "path": "tests/test_split.py",
+      "symbols": ["test_one_command_gives_every_game_its_place"],
+      "criteria": ["C1"]
+    }
+  ],
+  "fixtures": [],
+  "limitations": [
+    "Covers only C1's hand example: `scout games split` gives one place to each of 12 made-up games, from the SHA-256 of each id, with the defaults.",
+    "C2 (the same places in any order, a second run byte for byte, later games, games whose files are gone), C3 (never_holdout, saved holdout refused) and C4 (the five commands refuse a holdout game) have no test yet.",
+    "The order GOPR, GO01, GO02, GO03, the relative paths, the skipped folders and the check that incoming/ is never written have no test yet.",
+    "The test assumes data/registry.json holds a top-level list `games` of objects with `id` and `place`. The plan doesn't fix that shape; the developer must write it that way or change the test with a reason.",
+    "The games are made up on purpose (2027-01-01 to 2027-01-12), so the test doesn't name which real games are holdout or tune, as the plan requires.",
+    "The gate was run as `.venv/bin/python -m pytest -q` because the sandbox blocks uv; the Runner repeats it with `uv run`.",
+    "In the sandbox the full suite also fails in tests/test_attacks.py (3 tests, video encoder), tests/test_labels.py (1, PermissionError on a local port) and tests/test_clip_review.py (12 errors, PermissionError). These are sandbox causes described in AGENTS.md. They were not run outside the sandbox."
+  ]
+}
