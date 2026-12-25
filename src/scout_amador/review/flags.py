@@ -66,8 +66,12 @@ def _item(
     }
 
 
+def _events(n: int) -> str:
+    return f"{n} event{'' if n == 1 else 's'}"
+
+
 def _could_change(n: int) -> str:
-    return f"{n} event{'' if n == 1 else 's'} could change"
+    return f"{_events(n)} could change"
 
 
 def weak_events(events: pl.DataFrame, stakes: Stakes) -> list[dict]:
@@ -105,14 +109,19 @@ def short_tracks(tracklets: pl.DataFrame, stakes: Stakes, c: ReviewConfig) -> li
     items = []
     for t, start, end in times.iter_rows():
         player = stakes.player_of[t]
+        known = stakes.known[player]
         changes = 0
-        if stakes.pieces[player] > 1:
-            because = f"no known event depends on it: linking already joined it to other tracks, as P{player}"
-        elif stakes.known[player]:
-            changes = stakes.known[player]
-            because = f"{_could_change(changes)}: P{player} is this track alone"
-        else:
+        if not known:
             because = f"no known event depends on it: P{player} has none"
+        elif stakes.pieces[player] > 1:
+            # Which of the player's tracks made each event isn't known here, so none is counted (ADR-021).
+            because = (
+                f"no known event is counted: linking already joined it to other tracks, as P{player}, "
+                f"but {_events(known)} of P{player} may depend on it"
+            )
+        else:
+            changes = known
+            because = f"{_could_change(changes)}: P{player} is this track alone"
         reason = f"track #{t} is shorter than {c.short_track_s:g} s: noise, occlusion or broken identity"
         items.append(_item("short_track", start, end, reason, str(t), changes, because))
     return items

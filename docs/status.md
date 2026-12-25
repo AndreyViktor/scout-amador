@@ -51,7 +51,7 @@
 ## Done for corrections (M4)
 
 - What a person says about an event or a player's team goes in `corrections.jsonl`, and every `scout run` applies it. A corrected event is `reviewed`, and stays so with other settings and other player numbers: [check](evidence/T404.md), [why it works this way](decisions/020-applying-corrections.md). The next `scout run` of each game redoes `events` and what follows it once, but not detection.
-- The review queue starts with the doubts whose answer could change the most events, and each row says why it is there: [check](evidence/T403.md), [why this order](decisions/021-review-order.md). The next `scout run` of each game redoes `review` and `report` once.
+- The review queue starts with the doubts whose answer could change the most events, and each row says why it is there: [check](evidence/T403.md), [why this order](decisions/021-review-order.md). A short track that linking joined now says how many events may depend on it, not that none does: [check](evidence/T408.md). The next `scout run` of each game redoes `review` and `report` once.
 - `scout review <game>` plays the seconds behind each doubt, with the people in doubt marked, and saves yes, no or "I don't know": [check](evidence/T405.md), [why this way](decisions/025-answers-to-doubts.md). **Nobody has used the page in a browser yet.** It refuses runs from before the `cuts` stage, so tabela and longer_video need `scout run` again first. Detection isn't redone.
 
 ## Done for the final score (M3)
@@ -75,7 +75,7 @@
 - **The user, now:** try the page of T405: `scout run tabela`, then `scout review tabela`. Only its server and its clips have tests: [what to look at](evidence/T405.md#to-try-by-hand). Timing a full game is T406, which waits for T402.
 - **The user, when possible:** the original of `GO010915.MP4`, of 2026-09-02, which [can't be read](evidence/T109.md#two-recordings-to-copy-again). OneDrive has the same size, so copying it again won't help. 2026-09-23 has two frame rates. Both games are train, and are left out of the cutting for now.
 - **Claude, in a normal session:** T110. The user confirmed the games, and `scout games split` ran on `data/` on 2026-12-25: 38 train, 5 tune, 5 holdout. Next, `scout games add <date>` for each game, with its files in the registry's order, and `scout moments <date>`, beginning with ten bursts of train games to draft.
-- **Claude, with [Flexus](flexus.md):** the fixes in T408 and T120. T207 can wait: WASB's published weights [almost never find the ball here](evidence/2026-12-wasb-first-look.md), so it needs training (T305). T206, which decides on motion, waits for the tune clips (T201).
+- **Claude, with [Flexus](flexus.md):** the fix in T120. T207 can wait: WASB's published weights [almost never find the ball here](evidence/2026-12-wasb-first-look.md), so it needs training (T305). T206, which decides on motion, waits for the tune clips (T201).
 - **The user, for M1:** T118, renting an L4 for [the speed test](evidence/T117.md#for-t118).
 - **The user, for M2:** five doubts left in [who is who](evidence/T213.md#limits): the four listed there, and a new one on tabela, where #28 and #47 are one person from 24.5 to 25.3 s, in shirts of different colours. They decide whether [most of the wrong joins left](evidence/T217.md#why-a-cut-makes-other-wrong-joins) are really wrong.
 

@@ -1,0 +1,32 @@
+{
+  "version": "0.4.0",
+  "task": "T408",
+  "role": "developer",
+  "summary": "The row of a short track that linking joined says how many events of its player may depend on it, instead of that none does. It still counts 0, so the order is the same. review goes to version 5. The queues of tabela and longer_video are identical before and after: neither has a joined short track with today's stages.",
+  "evidence": [
+    "docs/evidence/T408.md"
+  ],
+  "decisions": [
+    "A joined track whose player has no event says `P6 has none`, as the plan's step 2 and the tester's test ask. C2 can be read as keeping the old text there; the evidence names this change",
+    "The clips were remade from cuts on, not from possession as in docs/evidence/T403.md, because the runs saved in data/ are from before the cuts stage",
+    "docs/data-model.md stays as it is: it describes `why` in general, and that is still true"
+  ],
+  "deviations": [],
+  "components": [
+    {
+      "path": "src/scout_amador/review/flags.py",
+      "symbols": [
+        "short_tracks",
+        "_events",
+        "_could_change"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/dag.py",
+      "symbols": [
+        "DEFAULT_STAGES"
+      ]
+    }
+  ],
+  "tests_added": []
+}

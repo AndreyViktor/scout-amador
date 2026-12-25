@@ -69,7 +69,7 @@ What each stage reads, writes and does. Columns are in [data-model.md](data-mode
 - **Writes:** `review_queue`.
 - **Does:** lists low-confidence events, very short tracks, pairs of tracks that linking wasn't sure about, and long stretches without a ball.
 - **Order:** most known events that the answer could change first ([ADR-021](decisions/021-review-order.md)). Ties go by kind (`event`, `ball_gap`, `id_switch`, `short_track`), then the longer one, then the earlier one. `why` says it in words.
-- **Limits:** the count is of events already found, so a long stretch without the ball comes after every doubtful event, though a chance may hide in it. It doesn't know where the goals are. Several rows can wait for one answer, such as a player's team: the next run ranks the rest again. For an `id_switch` it counts the events that would move to another player, not a team that joining them would settle. Answers to an `id_switch`, a `short_track` or a `ball_gap` are kept, but no stage applies them yet, so those rows stay in the queue.
+- **Limits:** the count is of events already found, so a long stretch without the ball comes after every doubtful event, though a chance may hide in it. It doesn't know where the goals are. Several rows can wait for one answer, such as a player's team: the next run ranks the rest again. For an `id_switch` it counts the events that would move to another player, not a team that joining them would settle. A `short_track` that linking joined to others counts 0 even if it made an event: `why` says how many events of its player may depend on it. Answers to an `id_switch`, a `short_track` or a `ball_gap` are kept, but no stage applies them yet, so those rows stay in the queue.
 
 ## report
 

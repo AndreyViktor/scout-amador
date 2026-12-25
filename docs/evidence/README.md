@@ -33,6 +33,7 @@ Don't edit an old result. Add a new file, or a dated section, when something is 
 | [T107.md](T107.md) | How many games there are, and how many got each place in the split |
 | [T109.md](T109.md) | The moments to label in one real game, with their time and size, and an estimate for all the games |
 | [T405.md](T405.md) | The clips behind every doubt of tabela and longer_video: how many, and the time and space they take |
+| [T408.md](T408.md) | The review queue of tabela and longer_video before and after the new text for joined short tracks |
 | Other `Txxx.md` | One for each task done with [Flexus](../flexus.md): what was checked, and the limits |
 
 The clips:

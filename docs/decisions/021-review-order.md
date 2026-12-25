@@ -16,7 +16,7 @@ The queue has four kinds of doubt: events, stretches without the ball, tracks th
 
 - **`event`:** 1. If a team is unknown, every unreviewed event that waits for that player's team, because one `team` correction reaches them all ([ADR-020](020-applying-corrections.md)). If both teams are unknown, the player with more such events counts.
 - **`id_switch`:** the events of whichever of the two players has fewer. Those would go to the other's name.
-- **`short_track`:** its player's events if the player is that track alone, else 0, since linking already said whose it is.
+- **`short_track`:** its player's events if the player is that track alone, else 0, since linking already said whose it is. Some of that player's events may still come from this track, so `why` says how many the player has (T408).
 - **`ball_gap`:** 0. No event is known there, and guessing how many are hidden would turn a guess into a fact.
 
 Ties go by kind (`event`, `ball_gap`, `id_switch`, `short_track`), then the longer one, in tenths of a second as shown, then the earlier one. The order of the rows is the rank, and a new column, `why`, says it in words.

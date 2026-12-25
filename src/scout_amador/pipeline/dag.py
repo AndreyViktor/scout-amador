@@ -105,7 +105,7 @@ DEFAULT_STAGES = (
     Stage("ball", 4, ("detect",), _sections("ball", "ball_path", "pitch"), _ball),
     Stage("possession", 3, ("cuts", "teams", "linking", "ball"), _sections("possession"), _possession),
     Stage("events", 2, ("cuts", "linking", "possession"), _events_settings, _events, corrections=EVENT),
-    Stage("review", 4, ("events", "cuts", "linking", "ball"), _sections("review"), _review),
+    Stage("review", 5, ("events", "cuts", "linking", "ball"), _sections("review"), _review),
     Stage("report", 2, ("teams", "ball", "possession", "events", "review"), _detect_settings, run_report),
 )
 
