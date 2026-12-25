@@ -1,0 +1,80 @@
+{
+  "version": "0.4.0",
+  "task": "T107",
+  "role": "developer",
+  "summary": "`scout games split` gives every game in data/incoming/ a place and saves data/registry.json. export, bench and the three score commands refuse holdout games and clips cut from them. Tried on the real folders with a temporary data folder; nothing was written in data/. This resumed session reviewed commit 254c86a again and changed no code: it only adds this handoff.",
+  "evidence": [
+    "docs/evidence/T107.md"
+  ],
+  "decisions": [
+    "registry.json is {games: [{id, place, files: [{path, fingerprint}]}]}, sorted by id, as the RED test expects",
+    "A saved file that is no longer there stays in its game's list, so that its fingerprint still identifies a holdout game",
+    "The same video twice is refused, also within one game",
+    "The tests don't write the places of real dates, as the tester asked. They only check that the four used games aren't holdout",
+    "The roadmap's 'at least 4 bursts from each of the 30 train games' became 'spread over all the train games', because 4 from each of the train games there are now is more than the 130 bursts it asks for. The user may want to set another amount before T109"
+  ],
+  "deviations": [],
+  "components": [
+    {
+      "path": "src/scout_amador/storage/games.py",
+      "symbols": [
+        "Registry",
+        "find_games",
+        "choose_places",
+        "playing_order"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/split.py",
+      "symbols": [
+        "split_games",
+        "refuse_holdout"
+      ]
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "games_split"
+      ]
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "SplitConfig"
+      ]
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_split.py",
+      "symbols": [
+        "test_files_are_in_playing_order_with_relative_paths_and_fingerprints",
+        "test_what_is_not_a_game_is_ignored_and_empty_folders_are_named",
+        "test_one_file_may_have_any_name_but_several_need_the_camera_names",
+        "test_a_split_never_changes_incoming",
+        "test_the_order_of_the_ids_does_not_matter",
+        "test_a_second_run_changes_nothing",
+        "test_a_later_game_moves_no_other",
+        "test_a_game_whose_files_are_gone_keeps_its_place_and_files",
+        "test_a_game_can_get_another_file_and_a_lost_one_is_remembered",
+        "test_a_game_in_never_holdout_leaves_its_turn_to_the_next",
+        "test_holdout_is_the_only_five_games_left_for_it",
+        "test_the_games_we_have_used_are_never_holdout_by_default",
+        "test_a_saved_holdout_game_added_to_the_list_later_is_refused",
+        "test_no_incoming_or_no_game_or_too_few_is_refused",
+        "test_the_same_video_in_two_games_is_refused",
+        "test_a_registry_that_cannot_be_read_stops_everything_and_stays",
+        "test_commands_that_tune_or_train_refuse_a_holdout_clip",
+        "test_every_way_to_recognise_a_holdout_game",
+        "test_what_is_not_from_a_holdout_game_is_allowed",
+        "test_a_holdout_clip_can_still_be_listed_and_labelled"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_split.py",
+      "reason": "Adds the cases for C1 to C4 after the tester's RED test, which is unchanged, and the imports they need"
+    }
+  ]
+}
