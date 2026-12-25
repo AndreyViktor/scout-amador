@@ -1,0 +1,200 @@
+{
+  "version": "0.4.0",
+  "task": "T217",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "Linking never gives one player number to the two tracklets of a row of `cuts`, whatever their teams and colours. That holds when they are joined directly, and when a third tracklet between them would bring them together. The rest of a chain that has to be broken is saved as doubts with the new reason `cut`.",
+      "verification": "Suggested RED, in tests/test_cuts.py: test_linking_does_not_join_the_two_parts_of_a_cut_again runs the default stages on the `two_shirts` clip with teams.min_votes 1000 (both parts uncertain) and linking.max_colour_distance 1, and expects two players. It fails today because both parts get player 0. In tests/test_linking.py, the examples `pair` and `hole` of `test_strategy`."
+    },
+    {
+      "id": "C2",
+      "criterion": "Each part of a cut can still be joined to any other tracklet, and the pair that the cut forbids doesn't count as a rival. Without cuts, linking gives the same result as today.",
+      "verification": "tests/test_linking.py: the examples `other` and `back` of `test_strategy`. The existing tests of that file pass unchanged."
+    },
+    {
+      "id": "C3",
+      "criterion": "`scout run` applies this to games already run: `linking` and what follows it are redone once, but not detection, tracking, cuts, teams or ball. The review queue explains a `cut` doubt in words of its own.",
+      "verification": "The stage's version is 2 in pipeline/dag.py, and the reviewer checks which stages say `running` in the measurement of C4. test_each_doubt_of_linking_is_listed_once_with_its_own_reason in tests/test_review.py goes over every DoubtReason, so it fails if the new one has no text."
+    },
+    {
+      "id": "C4",
+      "criterion": "docs/evidence/T217.md has the output of `scout score-players` on tabela and longer_video before and after the change: joins right, wrong and not judged, and how many cuts were joined again, right and wrong. No right cut is joined again.",
+      "verification": "The developer measures on temporary copies, and the reviewer repeats it with the commands on the page. The `before` columns must match the `after` columns of docs/evidence/T216.md. The page and the diff have none of the names in the two lists, except those that docs/evidence/T213.md already explains."
+    },
+    {
+      "id": "C5",
+      "criterion": "The same page says why a cut makes other wrong joins. It covers #28 -> #32 on tabela, and #19 -> #22 and #9 -> #34 on longer_video, one by one, and the other wrong joins that are left. It says which of them the list can't settle, and why no other rule was added. No default in configs/default.yaml changes.",
+      "verification": "The reviewer checks each reason against the saved tables of the temporary copy, and that `git diff` leaves configs/ alone."
+    }
+  ],
+  "steps": [
+    "tracking/linking.py: link_tracklets gets a last argument `cuts: Collection[tuple[int, int]] = ()`, the (from_tracklet, to_tracklet) of each cut. Drop those pairs from the result of _possible_pairs, before _clear_joins and the doubts, so they are neither joined, nor rivals, nor doubts.",
+    "Same function, where a chain is split: next to _team_clashes, find the joins between the two parts of a cut when both are in the chain. Break all of them, as _team_clashes does, because we can't tell which is wrong. The doubt's reason is the new DoubtReason.CUT = \"cut\", or TEAMS where both apply. This only happens when a tracklet has a hole at the cut and a third one fits in it.",
+    "pipeline/linking.py: run_linking reads the table `cuts` of the `cuts` stage, which it already lists in `after`, and passes the pairs. dag.py: linking goes from version 1 to 2. No other version changes.",
+    "review/flags.py: a text for `cut` in LINK_DOUBTS, such as `joining them would put both sides of a cut in one player`.",
+    "Update the docstrings of tracking/linking.py: the rule now also looks at the cuts (ADR-022).",
+    "Measure as `Run it again` in docs/evidence/T216.md does, in a copy with SCOUT_DATA. For `before`, use the code of commit 924073e: `git archive 924073e src configs | tar -x -C \"$T/old\"`, then the same .venv/bin/scout with PYTHONPATH=$T/old/src. The planner tried this and it works. Run and score with the old code, then run and score with the new. Remove the copy at the end: it holds names.",
+    "Look at the joins that are left and write the reasons. The planner's findings are in `decisions` and `risks`. Check them on the tables before writing them down: tracklets by number, never by name.",
+    "Write docs/evidence/T217.md, link it in the T217 row as [Evidências](evidence/T217.md), amend ADR-022, and update the docs in `files`."
+  ],
+  "files": [
+    {
+      "path": "tests/test_cuts.py",
+      "symbols": [
+        "two_shirts"
+      ],
+      "reason": "RED of C1, through the stages. It reuses the clip and `redone`"
+    },
+    {
+      "path": "tests/test_linking.py",
+      "symbols": [
+        "link"
+      ],
+      "reason": "The examples of C1 and C2. The helper can take the cuts as an optional argument"
+    },
+    {
+      "path": "src/scout_amador/tracking/linking.py",
+      "symbols": [
+        "link_tracklets",
+        "DoubtReason",
+        "_team_clashes"
+      ],
+      "reason": "The rule"
+    },
+    {
+      "path": "src/scout_amador/pipeline/linking.py",
+      "symbols": [
+        "run_linking"
+      ],
+      "reason": "Gives the cuts to the rule"
+    },
+    {
+      "path": "src/scout_amador/pipeline/dag.py",
+      "symbols": [
+        "DEFAULT_STAGES"
+      ],
+      "reason": "Version 2 of linking"
+    },
+    {
+      "path": "src/scout_amador/review/flags.py",
+      "symbols": [
+        "LINK_DOUBTS"
+      ],
+      "reason": "The text of the new reason"
+    },
+    {
+      "path": "docs/decisions/022-cut-by-colour.md",
+      "symbols": [],
+      "reason": "The user's decision of 2026-12-25: linking no longer joins the parts again, so a wrong cut stays. It replaces `The linking rule doesn't change`, two consequences and a rejected alternative"
+    },
+    {
+      "path": "docs/decisions/016-tracklet-linking.md",
+      "symbols": [],
+      "reason": "The `Built` paragraph: never the two parts of a cut"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "cuts (its limit about joining again), and linking (what it reads, does, and its limits)"
+    },
+    {
+      "path": "docs/data-model.md",
+      "symbols": [],
+      "reason": "The reason `cut` in link_doubts"
+    },
+    {
+      "path": "docs/evaluation.md",
+      "symbols": [],
+      "reason": "`Read changes, cuts and joins together` talks about cuts joined again, which now only happens in older runs"
+    },
+    {
+      "path": "docs/evidence/T217.md",
+      "symbols": [],
+      "reason": "Before and after, why the wrong joins that are left happen, what checks each criterion, how to run it again, and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/evidence/README.md",
+      "symbols": [],
+      "reason": "A row for T217.md"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "The cuts line, the next step, the two gaps that name T217, and the user's doubts about the list if a new one is confirmed"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T217 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/tracking/linking.py: _team_clashes returns the joins of a chain to break, and link_tracklets turns each into a doubt. The cuts follow the same path",
+    "src/scout_amador/pipeline/player_score.py: score_run already reads the pairs of the `cuts` table",
+    "tests/test_linking.py: track, pair, link and doubts make each example in two or three lines",
+    "tests/test_cuts.py: test_each_part_has_its_own_team_and_player reads the cuts and the players of a run",
+    "docs/evidence/T216.md: the tables, the recipe and the limits of the same measurement"
+  ],
+  "constraints": [
+    "No setting changes and none is added. The task says not to fit settings to the two clips",
+    "Names in players.json are of real people. None may appear in code, tests, docs, evidence, handoffs, commit messages or shown output. Use tracklet numbers",
+    "tracking/ imports core only, and tests/test_architecture.py checks it",
+    "Never write in data/ or in the lab: measure in a temporary copy",
+    "Measured numbers go only in docs/evidence/",
+    "Leave docs/evidence/T216.md as it is: it is the measurement of that day",
+    "The import of link_tracklets in new tests can stay inside `link`, so pytest names the test"
+  ],
+  "dependencies": [
+    "T216: the `cuts` stage and its table",
+    "T214: scout score-players. T213: labels/players.json of both clips, with the saved run of each, in data/"
+  ],
+  "decisions": [
+    "The forbidden pair isn't a rival either. The cut says that they are two people, so it is no evidence against another partner. As a rival it would nearly always win, because the two parts touch, and it would keep both parts from their real partners. In the planner's trial both ways gave the same joins on the two clips",
+    "The forbidden pair is no doubt: the user has decided it, and the review queue would ask again at every cut with an uncertain team",
+    "A first and a third part may be joined, when a tracklet is cut twice: the first person may come back. They aren't the two sides of one cut",
+    "No other rule. The three other new wrong joins are between tracklets of the same or an uncertain team, near each other and close in time, so the rule has nothing left to refuse them with. Asking for two known equal teams at the edge of a cut would stop none of them and would lose a right join",
+    "What the planner saw in the tables, to check: before the cuts, #28 (tabela) and #22 (longer_video) had the team of their later part, and #34's start was the middle of #4. So the wrong pairs didn't exist or clashed in team. A cut creates new ends in the middle of a crossing, where several people are near, and the right partner often overlaps in time, so it is never a rival",
+    "#32 on tabela was already joined wrongly before the cuts, to #23. The cut gave #23 its right partner, and #32 went to #28",
+    "ADR-022 is amended instead of writing a new one: it is where the choice was left open"
+  ],
+  "test_strategy": [
+    "Examples at 10 fps with `track`, all teams uncertain and the same colour. `pair`: 1 in frames 0-9 and 2 in 10-19, both at x 100. Without cuts they are one player. With cuts [(1, 2)] they are two, with no doubts.",
+    "`other`: the same, plus 3 in frames 14-23 at x 110. Without cuts it is a tie between 2 and 3. With the cut, 1 and 3 are one player, 2 is alone, and there are no doubts. It fails if the forbidden pair stays as a rival.",
+    "`back`: 1 in 0-9, 2 in 10-14, 3 in 15-24, all at x 100, with cuts (1, 2) and (2, 3). 1 and 3 are one player, and 2 is alone, with no doubts.",
+    "`hole`: 1 in 0-9, 3 in 13-16 and 2 in 20-29, all at x 100, with cut (1, 2). Without cuts all three are one player. With it each is alone, and the doubts are (1, 3, cut) and (3, 2, cut).",
+    "The stage test proves that run_linking passes the table on. The planner ran every example on a prototype, and the affected test files passed with it unchanged."
+  ],
+  "edge_cases": [
+    "A run without any cut: the table is empty and nothing changes",
+    "A tracklet cut several times: each cut forbids only its own two parts",
+    "A chain that would mix two teams and also bring two parts together: it is broken at both, and the reason is `teams` where both apply",
+    "A wrong cut: the same person stays two players for good. It costs a right join on tabela, and the evidence must say so",
+    "Leaving a pair out can free a chain that was refused before, such as #35 and #27 on longer_video, which are now joined"
+  ],
+  "invariants": [
+    "Every existing test passes unchanged",
+    "The keys of detect, players, cuts, teams and ball don't change",
+    "Two different known teams are never in one player",
+    "The result doesn't depend on the order of the rows or of the cuts"
+  ],
+  "out_of_scope": [
+    "Finding a change between players of one team. It is behind #2 -> #18 and #18 -> #23 on longer_video: #2 and #4 cross, and #4 goes on with the other person",
+    "Letting linking join tracklets that overlap in time",
+    "Correcting or asking about a wrong cut in the review queue",
+    "The open findings T216/4#R1, #R2 and #R3, about tests of the cuts",
+    "Running the stages in data/: the user's next `scout run` does it"
+  ],
+  "risks": [
+    "The list contradicts itself where several of the wrong joins are, so the score can't settle them. #9 and #22 on longer_video have one name at the same time, which is one of T213's open doubts, and it touches both #19 -> #22 and #9 -> #34: if #9 is the wrong one there, #9 -> #34 may be right. #33 and #34 on tabela and #11 and #27 on longer_video touch #25 -> #34 and #11 -> #32",
+    "There seems to be a doubt that T213 doesn't list: on tabela, #28 and #47 have one name at the same time for a moment before 25.3 s, clearly apart, and in shirts of different colours. #28 -> #32 may then be right. To check it, give each box of the cut run its name as score_players does, and look for frames where two tracklets share one. If it holds, add it to the user's doubts in docs/status.md, without the name",
+    "Two clips at one venue, which also served to choose the limits of the cuts. The result says little about a new game"
+  ]
+}
