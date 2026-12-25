@@ -1,0 +1,95 @@
+{
+  "version": "0.4.0",
+  "task": "T216",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved. I repeated the measurement in a temporary copy, since removed: every count, cut, team, rejoined cut and wrong join in the evidence came out the same. The page says openly that wrong joins rose. I made 19 changes to the code in a scratch copy: the tests, without the three modules that need the encoder or a port, caught 9. Eight others are R1 to R3. The last two change nothing in practice that I could find: the tolerance on min_change, and the minimum of one vote, which only matters below a billionth of a frame. The new test of a cut beside a change of person also holds the comparison that T214/4#R1 is about, now shared, but not for joins as such. One slip of mine: I cleaned up with rm $TMPDIR/*.py, and that folder, /tmp/claude-501, is shared. Any loose .py file other sessions had there is gone. Nothing in the repo or data was touched.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_cuts.py: the RED failed because the module didn't exist, and its test passes unchanged. The other examples of the plan are all there, with the expected cuts. Not looking again at the part after a cut, or adding the differences of all teams, makes them fail. I ran by hand the cases that no test has (R1)."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "test_a_cut_only_renumbers and test_without_tracklets_both_tables_are_empty. Writing the tracklet's first number as from_tracklet makes the first fail. On both clips I compared the tables of players and cuts by det_id: the same rows and values, except tracklet_id."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "The two tests on a generated video. No reader of the uncut tracklets is left besides cuts and the search for the list's run, and with possession, events or review reading them, a test fails. On both clips detect and players stayed up to date. I read the settings against TeamVoter.vote: the four it uses are declared, though only one is tested (R2)."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "tests/test_player_score.py: the exact lines, and the existing tests unchanged. Judging a cut by the wrong end of either part makes a test fail. On both clips, the right cuts are at the times of the changes in the score before, and the wrong ones are in tracklets without a change there."
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "test_the_list_still_names_its_own_run_after_the_cuts, which fails if the list is read with the numbers after the cuts. On both clips the command still says that the last run is the one the list was made on."
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "docs/evidence/T216.md: I ran its steps and got its figures, and the before columns match docs/evidence/T214.md. I searched the commits of the task, with their messages, for all 24 names in the lists: one matches, and docs/evidence/T213.md already explains it."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "medium",
+      "category": "missing_coverage",
+      "origin": "testing",
+      "criterion": "C1",
+      "file": "tests/test_cuts.py",
+      "problem": "Three parts of the rule can break with all the tests passing. If _splits looked again only at the part after a cut, 4 red, 7 blue and 5 red votes at 10 fps would be cut at 11 only, not at 5 and 11, and two people would stay in one tracklet. If it took the latest of equal splits, 5 red, 5 blue, 5 red and 5 blue would be cut at 15 instead of 5. Without the tolerance on the seconds, 0.28 s at 25 fps would need 8 votes instead of 7. The code itself is right today, and on tabela and longer_video the first two changes give the same cuts.",
+      "correction": "Add to test_where_a_tracklet_is_cut: 4 red, 7 blue and 5 red are cut at 5 and 11, and 5 red, 5 blue, 5 red and 5 blue at 5. Add a case with min_colour_s 0.28 at 25 fps and exactly 7 votes on one side.",
+      "cause": {
+        "description": "In every example with two cuts, the first one found is the earliest, and ties give the same cuts in the end",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R2",
+      "severity": "medium",
+      "category": "missing_coverage",
+      "origin": "testing",
+      "criterion": "C3",
+      "file": "tests/test_cuts.py",
+      "problem": "Of the four team settings that cuts declares, only min_share is tested. With names, colors or min_ratio left out of _cuts_settings, every test passes, but a user who changes the vest colours of a game would keep the old cuts, with no warning. Also, run_cuts could give a fixed 10 fps instead of the clip's: the only clip in these tests has 10 fps, and at 30 fps a cut would then need a third of the time. The code itself is right today.",
+      "correction": "In test_a_colour_setting_redoes_the_cuts_but_not_tracking, also change names, colors and min_ratio, each of which has to redo cuts. Add a test of the stage on a clip with another frame rate, where the number of votes decides whether it is cut.",
+      "cause": {
+        "description": "The test takes one setting as an example of all, and the generated clip has the frame rate of the hand examples",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R3",
+      "severity": "low",
+      "category": "missing_coverage",
+      "origin": "testing",
+      "criterion": "C4",
+      "file": "tests/test_player_score.py",
+      "problem": "No test runs the command on a last run that has the cuts stage but no cut. If score_run gave None for an empty list of cuts, the tests would pass, and the line about cuts would disappear, as if the run were from before the stage. The code prints 0 right, 0 wrong, 0 not judged today.",
+      "correction": "Run the command on a run whose cuts table is empty, and expect the line with three zeros.",
+      "cause": {
+        "description": "The difference between no cuts and no stage is tested in score_players only, not in score_run",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_cuts.py",
+      "approved": true,
+      "reason": "Only adds cases and imports. The RED test and its helpers are the same, line by line"
+    },
+    {
+      "path": "tests/test_player_score.py",
+      "approved": true,
+      "reason": "Only adds cases at the end. No existing test changed"
+    }
+  ]
+}
