@@ -1,0 +1,80 @@
+{
+  "version": "0.4.0",
+  "task": "T107",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved. I repeated the trial on the real folders in a temporary data folder, since removed, and got the counts of the evidence, without printing any place. I made 23 changes to the code in a scratch copy: tests/test_split.py caught 18. Four others are in R2, and the last, writing the registry without the .tmp file, matters only if the command is interrupted. R1 and R3 are rare ways past the refusal, which I reproduced. Two notes that don't block. The planner's handoff gives places to four real dates, but in a made-up set of 13 games, so it doesn't show the real split. Nothing is refused until the command runs on the real data/, after the user confirms the 48 folders. The T110 row still says 40 games.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "test_one_command_gives_every_game_its_place, which failed because the command didn't exist, and test_files_are_in_playing_order_with_relative_paths_and_fingerprints. Ordering by name of the date, or by part before recording number, makes them fail. On the real folders: 48 games, 101 files, 38 train, 5 tune and 5 holdout, all paths relative, and every game with several files starts with a GOPR one."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "The tests of the order of the ids, the second run, a later game and a game whose files are gone. Dropping lost files makes one fail. On the real folders the second run gave the same file, byte for byte. I ran by hand a renamed file and a short holdout or tune, which no test has (R2): the code is right."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "test_the_games_we_have_used_are_never_holdout_by_default reads the four dates from configs/default.yaml, and fails if 2026-11-11 is taken out. Ignoring the list in choose_places also fails. On the real folders all four games are there and none is holdout. A saved holdout game added to the list later is refused and nothing is written."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "test_commands_that_tune_or_train_refuse_a_holdout_clip: taking the refusal out of any of the five functions makes it fail. test_every_way_to_recognise_a_holdout_game fails without the id, the fingerprint or the chain of cut_from. I read the callers: bench refuses before it loads a detector, and no other command in src/ tunes or trains. R1 and R3 are rare cases outside the normal use."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "medium",
+      "category": "implementation_defect",
+      "origin": "implementation",
+      "criterion": "C4",
+      "file": "src/scout_amador/pipeline/split.py",
+      "problem": "If a video of a holdout game is replaced by another with the same name, a second scout games split forgets the old fingerprint, and the output doesn't say that a file is missing. A game added before from the old file, with an id that doesn't start with the date, is then no longer refused. I reproduced it: the game 'friday' was refused before the replacement and allowed after it. docs/data-model.md says that files that are gone stay in the list. Recordings in incoming/ are never changed on purpose, so the normal use isn't affected.",
+      "correction": "Keep the fingerprint of a replaced file, or refuse a saved path whose content changed, and say so. Test it with a file replaced under the same name and a workspace made from the old one, which must still be refused.",
+      "cause": {
+        "description": "_gone treats a saved file as still there when its path is, even if its fingerprint changed",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R2",
+      "severity": "medium",
+      "category": "missing_coverage",
+      "origin": "testing",
+      "criterion": "C2",
+      "file": "tests/test_split.py",
+      "problem": "Two rules can break with all the tests passing. If choose_places didn't check that holdout is full, or that tune is, a split with fewer than 5 would be saved without a word: the only case of too few games is the one with none left for train. If _gone compared only names, a split after a file was renamed would be refused as the same video twice. If it compared only fingerprints, a replaced file would be listed twice under one path. The code refuses a short holdout or tune and accepts a renamed file today.",
+      "correction": "Add 13 games with 9 of them in never_holdout, and 13 games with tune at 9: both are refused and nothing is written. Add a file renamed in its folder after a split: the places stay, the list has only the new name, and nothing is said to be missing.",
+      "cause": {
+        "description": "The test of too few games stops at the check for train, and no test renames or replaces a saved file",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R3",
+      "severity": "low",
+      "category": "incorrect_documentation",
+      "origin": "documentation",
+      "criterion": "C4",
+      "file": "docs/evidence/T107.md",
+      "problem": "The limits say that scout clip always saves the game, so its clips are recognised. That isn't so if the game was added under an id that doesn't start with its date and its folder in data/games/ was removed later: the clip's cut_from leads to a name that nothing links to a holdout game. I reproduced it: the clip friday-000100 was refused while the game friday was there, and allowed once it was removed.",
+      "correction": "Add this case to the limits, and advise adding games under their date, which avoids it. Or save the fingerprints of the game's files in cut_from.",
+      "cause": {
+        "description": "A clip saves only the name of its game, and the fingerprints are in the game's own folder",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_split.py",
+      "approved": true,
+      "reason": "Only adds imports and cases after the RED test, which is the same line by line"
+    }
+  ]
+}
