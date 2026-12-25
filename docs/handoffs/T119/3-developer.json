@@ -1,0 +1,21 @@
+{
+  "version": "0.4.0",
+  "task": "T119",
+  "role": "developer",
+  "summary": "claude writes its temporary files in tmp, inside the draft's folder, which is removed after a good, refused or interrupted draft. Ctrl+C, kill and a closed terminal stop claude first. Checked with a fake claude only; the real one was not run.",
+  "evidence": ["docs/evidence/T119.md"],
+  "decisions": [
+    "After the first SIGTERM or SIGHUP, the next ones are ignored until the folder is removed, because a closed terminal can send more than one. The plan did not say this. A second Ctrl+C still cuts the wait short",
+    "The signal handlers are set only while a draft's folder exists, so between two clips a signal ends scout as before"
+  ],
+  "deviations": [
+    {"reason": "New file with the plan's edge cases that the tester left out: claude ignoring SIGTERM, a second signal, nohup, other threads. It leaves tests/test_draft.py untouched", "paths": ["tests/test_draft_stop.py"]}
+  ],
+  "components": [
+    {"path": "src/scout_amador/labels/drafting.py", "symbols": ["TMP_DIR", "STOP_SECONDS", "prompt", "run_claude", "_stop", "_environment"]},
+    {"path": "src/scout_amador/pipeline/draft.py", "symbols": ["exit_on_signals", "_run"]}
+  ],
+  "tests_added": [
+    {"path": "tests/test_draft_stop.py", "symbols": ["test_a_signal_raises_once_and_the_handlers_come_back", "test_an_ignored_signal_stays_ignored", "test_outside_the_main_thread_no_handler_is_set", "test_a_claude_that_ignores_sigterm_is_killed"]}
+  ]
+}

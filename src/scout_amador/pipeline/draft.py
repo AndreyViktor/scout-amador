@@ -1,13 +1,24 @@
 """Draft the ball labels of clips with Claude, and import what passes the check."""
 
+import contextlib
 import shutil
+import signal
 import tempfile
-from collections.abc import Callable
+import threading
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 from scout_amador.core.config import DraftConfig
 from scout_amador.core.errors import ScoutError
-from scout_amador.labels.drafting import DRAFT_FILE, FRAMES_DIR, Reply, find_claude, prompt, run_claude
+from scout_amador.labels.drafting import (
+    DRAFT_FILE,
+    FRAMES_DIR,
+    TMP_DIR,
+    Reply,
+    find_claude,
+    prompt,
+    run_claude,
+)
 from scout_amador.labels.importer import read_draft
 from scout_amador.labels.store import LabelMeta, LabelStore, check_draft_name
 from scout_amador.storage.workspace import Workspace
@@ -60,13 +71,40 @@ def draft_clips(clips: list[Workspace], config: DraftConfig, say: Callable[[str]
         raise ScoutError(f"{len(refused)} of {len(todo)} drafts refused: {', '.join(refused)}")
 
 
+@contextlib.contextmanager
+def exit_on_signals() -> Iterator[None]:
+    """Make `kill` and a closed terminal raise SystemExit, as Ctrl+C raises KeyboardInterrupt.
+
+    By default they end Python on the spot, which would leave the footage's copies and `claude` behind.
+    A signal that is ignored or already handled stays so: `nohup` still works.
+    """
+    replaced: list[signal.Signals] = []
+
+    def leave(number: int, _frame: object) -> None:
+        for s in replaced:  # a closed terminal can send more than one, which would cut the cleaning short
+            signal.signal(s, signal.SIG_IGN)
+        raise SystemExit(128 + number)
+
+    try:
+        if threading.current_thread() is threading.main_thread():  # Python allows it nowhere else
+            for s in (signal.SIGTERM, signal.SIGHUP):
+                if signal.getsignal(s) is signal.SIG_DFL:
+                    replaced.append(s)
+                    signal.signal(s, leave)
+        yield
+    finally:
+        for s in replaced:
+            signal.signal(s, signal.SIG_DFL)
+
+
 def _run(claude: str, ws: Workspace, meta: LabelMeta, config: DraftConfig) -> tuple[Reply, Path | None]:
     """Run Claude on copies of the frames. Its reply and its CSV, if any, are kept next to the drafts."""
     drafts = LabelStore(ws.labels_dir).drafts_dir
     kept = drafts / f"{config.name}.csv"
-    with tempfile.TemporaryDirectory(prefix="draft-") as tmp:
+    with exit_on_signals(), tempfile.TemporaryDirectory(prefix="draft-") as tmp:
         folder = Path(tmp)
         (folder / FRAMES_DIR).mkdir()
+        (folder / TMP_DIR).mkdir()
         for n in range(meta.frames):  # copies, because a link would lead to the clip's labels
             shutil.copyfile(ws.frames_dir / f"{n}.jpg", folder / FRAMES_DIR / f"{n}.jpg")
         reply = run_claude(claude, folder, prompt(meta), config)

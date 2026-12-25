@@ -1,5 +1,6 @@
 """Ask Claude to draft a clip's ball labels, in a folder that holds only the clip's frames (ADR-015)."""
 
+import contextlib
 import json
 import os
 import shutil
@@ -15,11 +16,15 @@ from .importer import COLUMNS, SOURCES, VISIBILITIES
 from .store import LabelMeta
 
 FRAMES_DIR = "frames"
+#: For temporary files. It is inside the draft's folder, so it is removed with it.
+TMP_DIR = "tmp"
 DRAFT_FILE = "draft.csv"
 #: CLAUDE* and ANTHROPIC_* could change the account, the price or where the frames go.
 #: The others would tell the model where the clip's labels are.
 _HIDDEN = ("CLAUDE", "ANTHROPIC_", "SCOUT_")
 _HIDDEN_NAMES = {"PWD", "OLDPWD"}
+#: How long `claude` has to stop its own commands before it is killed.
+STOP_SECONDS = 5.0
 
 
 class Reply(NamedTuple):
@@ -62,6 +67,8 @@ an estimate must never be called "detected". Lights, shoes, heads and spare ball
 the ball, so look at the images to check your result.
 
 `python` has OpenCV, NumPy and SciPy, and ffmpeg is installed. Work only in this folder, and install nothing.
+Every temporary file goes in {TMP_DIR}, inside this folder, which is also $TMPDIR. Never write in /tmp or \
+any other place: this folder is removed at the end, and other places are not.
 Before you finish, check that {DRAFT_FILE} has the header and {meta.frames} rows.
 """
 
@@ -80,24 +87,44 @@ def run_claude(claude: str, folder: Path, text: str, config: DraftConfig) -> Rep
     args += ["--disallowedTools", "WebSearch,WebFetch"]
     args += ["--max-budget-usd", f"{config.max_budget_usd:g}", "--output-format", "json"]
     try:
-        done = subprocess.run(
+        with subprocess.Popen(
             args,
             cwd=folder,
-            env=_environment(),
-            input=text,
-            capture_output=True,
+            env=_environment(folder),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             encoding="utf-8",
             errors="replace",
-        )
+        ) as process:
+            try:
+                stdout, stderr = process.communicate(text)
+            except BaseException:  # Ctrl+C and SystemExit too
+                _stop(process)
+                raise
     except OSError as e:
         return Reply("", str(e))
-    return Reply(done.stdout, _why_stopped(done))
+    done = subprocess.CompletedProcess(args, process.returncode, stdout, stderr)
+    return Reply(stdout, _why_stopped(done))
 
 
-def _environment() -> dict[str, str]:
+def _stop(process: subprocess.Popen[str]) -> None:
+    """Ask first: `claude` runs its commands in other sessions, so only it can stop them."""
+    process.terminate()
+    try:
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            process.wait(STOP_SECONDS)
+    finally:  # also when a second Ctrl+C cuts the wait short
+        process.kill()  # does nothing if it has already ended
+        process.wait()
+
+
+def _environment(folder: Path) -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if not k.startswith(_HIDDEN) and k not in _HIDDEN_NAMES}
     # The Python that runs this has OpenCV, however scout was started.
     env["PATH"] = os.pathsep.join([str(Path(sys.executable).parent), env.get("PATH", os.defpath)])
+    # Claude Code has its own variable, and its commands use TMPDIR.
+    env["TMPDIR"] = env["CLAUDE_CODE_TMPDIR"] = str(folder / TMP_DIR)
     return env
 
 
