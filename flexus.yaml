@@ -2,7 +2,7 @@
 flexus_version: "0.1.0"
 project: scout-amador
 # The exact Flexus version. After a promotion, copy the new one from `flexus status`.
-runtime: "b3f74b99ea685e139f4b3b7608abd8101bad597e"
+runtime: "f7410d5d9b3ffb72a067e5f1f7452bdc4ec0022c"
 profiles: []
 paths:
   architecture: docs/architecture.md
