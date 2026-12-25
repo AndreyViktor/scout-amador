@@ -1,0 +1,45 @@
+{
+  "version": "0.4.0",
+  "task": "T212",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_a_player_who_keeps_the_ball_across_a_join_makes_no_event",
+    "cause": "AssertionError: assert False"
+  },
+  "tests": [
+    {
+      "path": "tests/test_linking_stage.py",
+      "symbols": ["test_a_player_who_keeps_the_ball_across_a_join_makes_no_event"],
+      "criteria": ["C1"]
+    }
+  ],
+  "fixtures": [
+    {
+      "path": "tests/conftest.py",
+      "symbols": ["video"]
+    },
+    {
+      "path": "tests/test_linking_stage.py",
+      "symbols": ["Scene", "run_scene", "tracklets_in", "numbers"]
+    },
+    {
+      "path": "tests/test_linking_stage.py",
+      "symbols": ["SceneWithBall"]
+    }
+  ],
+  "limitations": [
+    "The RED covers the pipeline half of C1 only: a person out of sight for 4 frames, with the ball 12 px either side of their feet on alternate frames, through DEFAULT_STAGES. It asserts the join (the later tracklet has the first one's number, inferred), that possessions is not empty, that events is empty, and that the review queue has no `event` item",
+    "The failure seen is at line 172, on the assert that events is empty: events has one row (shape (1, 11)). That the row goes from tracklet 0 to 1 is the planner's account and was not checked in this session",
+    "Not written here, as the plan asks for the RED only: the unit tests in tests/test_events.py (two possessions of one player at any gap give no event; A, A, B gives one event from the second A), the second scenario where the gap is longer than possession.merge_gap_s, and the tests of C2 to C6",
+    "The scene is synthetic: one person and one ball, a 25-frame video, no real footage. The ball alternates sides, so it moves across the static-spot filter's cells; that the filter keeps it was shown only by the non-empty possessions assertion",
+    "Sandbox suite on this commit: 541 passed, 5 failed, 12 errors. The new test is one of the 5. The other 4 failures (3 in tests/test_attacks.py for the video encoder, 1 in tests/test_labels.py for a local port) and the 12 errors in tests/test_clip_review.py (PermissionError on a local port) were there at the initial commit and are not touched",
+    "ruff check and ruff format --check pass on tests/test_linking_stage.py"
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_linking_stage.py",
+      "reason": "Only adds, at the end of the file: the class SceneWithBall and the RED test. No existing test or helper in the file was changed or removed. The previous tester session (2-tester.json) added these lines without declaring the file, and was refused for that"
+    }
+  ]
+}
