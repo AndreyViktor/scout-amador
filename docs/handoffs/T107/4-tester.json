@@ -1,0 +1,27 @@
+{
+  "version": "0.4.0",
+  "task": "T107",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_one_command_gives_every_game_its_place",
+    "cause": "AssertionError: scout games split exited 2"
+  },
+  "tests": [
+    {
+      "path": "tests/test_split.py",
+      "symbols": ["test_one_command_gives_every_game_its_place"],
+      "criteria": ["C1"]
+    }
+  ],
+  "fixtures": [],
+  "limitations": [
+    "Covers only C1's main case: `scout games split` on 13 made-up games (2027-01-01 to 2027-01-13), one GOPR file each, with the defaults. Expected places are the order of the SHA-256 of each id: 5 holdout, 5 tune, 3 train.",
+    "The plan's hand example names four real dates with their places. The repo must not say which real games are holdout or tune, so this test uses made-up ids only. C3 must check the real dates only for not being holdout, without their places.",
+    "C2 (same places in any order, a second run byte for byte, later games, games whose files are gone), C3 (never_holdout, saved holdout refused, real defaults) and C4 (the five commands refuse holdout) have no test yet. Nor do the GOPR-before-GO01 order, relative paths, skipped folders, or the check that incoming/ is never written.",
+    "The test assumes data/registry.json holds a top-level list `games` of objects with `id` and `place`. The plan doesn't fix that shape. The developer must write it that way, or the test changes with a reason.",
+    "The RED is the missing command: the cause is the exit code of `scout games split` (2, `No such command`), not a wrong place. The developer's first GREEN must fix the registry shape and the hash order, which this test checks.",
+    "The gate ran as `.venv/bin/python -m pytest -q`, because the sandbox blocks uv. Outside this change, the sandbox fails 5 tests and 12 errors in tests/test_attacks.py, tests/test_labels.py and tests/test_clip_review.py (video encoder, PermissionError on a local port). They were not run outside the sandbox.",
+    "The planner's handoff (2-technical_planner.json) already writes the places of four real dates in test_strategy. This test does not repeat them. Whether to remove them from that handoff is for the user."
+  ]
+}
