@@ -114,7 +114,7 @@ A game and a clip have the same layout. `data/` is never committed. Here it is a
 | `flags` | string | Any of `team_unknown`, `long_gap`, `ball_not_visible`, joined by `;`. Empty in a reviewed event |
 | `state` | string | `inferred`, or `reviewed` when a person accepted or corrected it |
 
-**`review_queue`** (review): `time_s`, `end_s`, `kind` (`event`, `short_track`, `id_switch`, `ball_gap`), `reason`, `tracklets`. In `tracklets`, an `event` has player numbers with a `P`, as in the overlay, such as `P3->P7`. The other kinds have tracklet numbers. Every `id_switch` is a row of `link_doubts`, with the same times.
+**`review_queue`** (review): `time_s`, `end_s`, `kind` (`event`, `short_track`, `id_switch`, `ball_gap`), `reason`, `tracklets`, `why`. The order of the rows is the order to review them in: first the doubts whose answer could change the most known events ([ADR-021](decisions/021-review-order.md)). `reason` says what is in doubt, and `why` says why the row is where it is, and how long it lasts. In `tracklets`, an `event` has player numbers with a `P`, as in the overlay, such as `P3->P7`. The other kinds have tracklet numbers. Every `id_switch` is a row of `link_doubts`, with the same times.
 
 **`attacks`** (attacks): one row per visit of the ball to a goal region. `start_s`, `end_s` (first and last sighting), `goal` (`left` or `right`), `sightings`, `best_score`, `clip`, `state`.
 

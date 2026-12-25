@@ -1,0 +1,73 @@
+{
+  "version": "0.4.0",
+  "task": "T403",
+  "role": "developer",
+  "summary": "The review queue is in order of how many known events each answer could change, then by kind, length and time. The new column why says it in words. Tried on the saved tables of tabela and longer_video, and recorded in ADR-021.",
+  "evidence": [
+    "docs/evidence/T403.md"
+  ],
+  "decisions": [
+    "The count travels with each item as `changes` and is dropped before the table is written, so only `why` is new",
+    "Counts per player are made once, in Stakes.of, and passed to the functions that list doubts",
+    "An id_switch with a count of 0 says that no known event would move to another player, not that nothing would change, because joining the tracks could still settle a team",
+    "Items that tie on everything keep the order of the input tables, since sorted is stable"
+  ],
+  "deviations": [],
+  "components": [
+    {
+      "path": "src/scout_amador/review/flags.py",
+      "symbols": [
+        "Stakes",
+        "KIND_ORDER",
+        "_rank",
+        "review_queue",
+        "weak_events",
+        "short_tracks",
+        "unsure_links",
+        "ball_gaps"
+      ]
+    },
+    {
+      "path": "src/scout_amador/core/schemas.py",
+      "symbols": [
+        "SCHEMAS"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/dag.py",
+      "symbols": [
+        "_review",
+        "DEFAULT_STAGES"
+      ]
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_review_order.py",
+      "symbols": [
+        "test_an_event_with_an_unknown_team_counts_every_event_waiting_for_that_team",
+        "test_with_both_teams_unknown_the_player_with_more_waiting_events_counts",
+        "test_an_event_with_known_teams_counts_only_itself",
+        "test_a_link_doubt_counts_the_events_of_the_player_with_fewer",
+        "test_a_short_track_counts_its_events_only_if_the_player_is_that_track_alone",
+        "test_a_reviewed_event_counts_once_for_a_player_on_both_sides_and_never_for_nobody",
+        "test_equal_counts_go_by_kind",
+        "test_then_the_longer_one_goes_first",
+        "test_lengths_that_look_the_same_go_by_time",
+        "test_what_each_row_says_gives_its_place",
+        "test_the_order_of_the_tables_does_not_matter",
+        "test_a_game_with_nothing_gets_an_empty_queue_with_every_column"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_review.py",
+      "reason": "review_queue now takes the tracklet_players table, so the helper queue and one direct call pass it. No assertion changed"
+    },
+    {
+      "path": "tests/test_review_order.py",
+      "reason": "The unit tests of C1 to C4 that the plan leaves to the developer are added to the tester's file. The RED test is unchanged"
+    }
+  ]
+}

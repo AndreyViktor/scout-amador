@@ -28,7 +28,12 @@ def ball(seen: set[int], n: int = 60):
 
 
 def queue(rows, config, seen=frozenset(range(60)), doubts=()):
-    tables = table("events"), table("tracklets", rows), table("link_doubts", list(doubts)), ball(seen)
+    named = {r["tracklet_id"] for r in rows} | {
+        d[k] for d in doubts for k in ("from_tracklet", "to_tracklet")
+    }
+    players = table("tracklet_players", [{"tracklet_id": t, "player_id": t} for t in sorted(named)])
+    links = table("link_doubts", list(doubts))
+    tables = table("events"), table("tracklets", rows), players, links, ball(seen)
     return review_queue(*tables, config.review).to_dicts()
 
 
@@ -63,8 +68,8 @@ def test_tracks_that_linking_did_not_doubt_are_not_listed(config):
 def test_a_weak_event_names_its_players_as_the_overlay_does(config):
     event = {"time_s": 1.0, "type": "possession_change", "from_player": 3, "to_player": 7, "gap_s": 0.5}
     rows = [{**event, "confidence": c, "flags": "team_unknown"} for c in ("low", "medium")]
-    tables = table("events", rows), table("tracklets"), table("link_doubts"), ball(set(range(60)))
-    [item] = review_queue(*tables, config.review).to_dicts()
+    empty = [table(name) for name in ("tracklets", "tracklet_players", "link_doubts")]
+    [item] = review_queue(table("events", rows), *empty, ball(set(range(60))), config.review).to_dicts()
     assert (item["kind"], item["tracklets"]) == ("event", "P3->P7")
     assert (item["time_s"], item["end_s"]) == (1.0, 1.5)
 

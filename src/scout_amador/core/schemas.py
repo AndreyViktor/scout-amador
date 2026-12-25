@@ -81,6 +81,7 @@ SCHEMAS: dict[str, dict[str, pl.DataType | type[pl.DataType]]] = {
         "kind": pl.String,
         "reason": pl.String,
         "tracklets": pl.String,
+        "why": pl.String,
     },
     "attacks": {
         "start_s": pl.Float64,

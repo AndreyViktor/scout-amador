@@ -45,6 +45,7 @@
 ## Done for corrections (M4)
 
 - What a person says about an event or a player's team goes in `corrections.jsonl`, and every `scout run` applies it. A corrected event is `reviewed`, and stays so with other settings and other player numbers: [check](evidence/T404.md), [why it works this way](decisions/020-applying-corrections.md). Only tests write such lines so far: the page is T405. The next `scout run` of each game redoes `events` and what follows it once, but not detection.
+- The review queue starts with the doubts whose answer could change the most events, and each row says why it is there: [check](evidence/T403.md), [why this order](decisions/021-review-order.md). The next `scout run` of each game redoes `review` and `report` once.
 
 ## Done for the final score (M3)
 
@@ -88,6 +89,7 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 | How often linking is right isn't known: it was only compared with unreviewed drafts | T213, T214 |
 | No training notebook yet | T301, T305 |
 | No page saves corrections to events and teams. The engine applies them if they are in the log | T405 |
+| No correction can say whether two tracks are one player, so the answer to an `id_switch` doubt can't be applied | None yet |
 | Only the servers behind the web pages have tests. The pages themselves are checked by hand | None yet |
 
 ## Known problems

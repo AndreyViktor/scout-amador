@@ -74,8 +74,9 @@ def _events(ctx: Context) -> None:
 
 def _review(ctx: Context) -> None:
     events, tracklets = ctx.read("events", "events"), ctx.read("players", "tracklets")
-    doubts, ball = ctx.read("linking", "link_doubts"), ctx.read("ball", "ball")
-    ctx.write("review_queue", review_queue(events, tracklets, doubts, ball, ctx.config.review))
+    players, doubts = ctx.read("linking", "tracklet_players"), ctx.read("linking", "link_doubts")
+    ball = ctx.read("ball", "ball")
+    ctx.write("review_queue", review_queue(events, tracklets, players, doubts, ball, ctx.config.review))
 
 
 def _attacks(ctx: Context) -> None:
@@ -96,7 +97,7 @@ DEFAULT_STAGES = (
     Stage("ball", 4, ("detect",), _sections("ball", "ball_path", "pitch"), _ball),
     Stage("possession", 3, ("players", "teams", "linking", "ball"), _sections("possession"), _possession),
     Stage("events", 2, ("players", "linking", "possession"), _events_settings, _events, corrections=EVENT),
-    Stage("review", 3, ("events", "players", "linking", "ball"), _sections("review"), _review),
+    Stage("review", 4, ("events", "players", "linking", "ball"), _sections("review"), _review),
     Stage("report", 2, ("teams", "ball", "possession", "events", "review"), _detect_settings, run_report),
 )
 

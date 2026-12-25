@@ -57,10 +57,11 @@ What each stage reads, writes and does. Columns are in [data-model.md](data-mode
 
 ## review
 
-- **Reads:** `events`, `tracklets`, `link_doubts`, `ball`. **Settings:** `review`.
+- **Reads:** `events`, `tracklets`, `tracklet_players`, `link_doubts`, `ball`. **Settings:** `review`.
 - **Writes:** `review_queue`.
 - **Does:** lists low-confidence events, very short tracks, pairs of tracks that linking wasn't sure about, and long stretches without a ball.
-- **Limits:** ordered by time, not yet by importance.
+- **Order:** most known events that the answer could change first ([ADR-021](decisions/021-review-order.md)). Ties go by kind (`event`, `ball_gap`, `id_switch`, `short_track`), then the longer one, then the earlier one. `why` says it in words.
+- **Limits:** the count is of events already found, so a long stretch without the ball comes after every doubtful event, though a chance may hide in it. It doesn't know where the goals are. Several rows can wait for one answer, such as a player's team: the next run ranks the rest again. For an `id_switch` it counts the events that would move to another player, not a team that joining them would settle. No correction can hold the answer to an `id_switch` yet.
 
 ## report
 

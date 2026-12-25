@@ -125,6 +125,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | [018](decisions/018-ball-box.md) | One fixed square box around each ball label | Accepted |
 | [019](decisions/019-ball-tracker-next.md) | Improve the ball tracker before the attack clips' rule | Accepted |
 | [020](decisions/020-applying-corrections.md) | Corrections point at a time and place, and are an input of the stages | Accepted |
+| [021](decisions/021-review-order.md) | Review first the doubts that could change the most events | Accepted |
 
 ## Where later features plug in
 
