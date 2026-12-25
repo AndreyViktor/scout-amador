@@ -107,7 +107,7 @@ E3 to E6 are in [the table of experiments](roadmap.md#ball-experiments).
 | T405 | DONE | T403, T404 | A page that plays the seconds behind each doubt and saves the answer, including "I don't know" | A whole queue can be reviewed without opening the full video. [Evidências](evidence/T405.md) |
 | T406 | BLOCKED | T402, T405 | [AGUARDA_HUMANO] Review one full game with it, and time that and today's manual method | Evidence has both times (K08) |
 | T407 | BLOCKED | T406 | [AGUARDA_HUMANO] Decide [gate D2](risks-and-hypotheses.md#investment-gates) | The decision is in an ADR |
-| T408 | IN_PROGRESS | T403 | The review queue doesn't say that no event depends on a short track that linking joined, when one does: finding T403/4#R1 in [FINDINGS.md](FINDINGS.md) | A test with a joined short track that made an event fails before and passes after. [Evidências](evidence/T408.md) |
+| T408 | DONE | T403 | The review queue doesn't say that no event depends on a short track that linking joined, when one does: finding T403/4#R1 in [FINDINGS.md](FINDINGS.md) | A test with a joined short track that made an event fails before and passes after. [Evidências](evidence/T408.md) |
 
 ## M5 Active learning
 

@@ -1,0 +1,31 @@
+{
+  "version": "0.4.0",
+  "task": "T408",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved, with no findings for the backlog. I compared the old and new queue on 1,500 sets of random tables: only `why` of joined short tracks differs, and the number of events in it is right. I made both real queues again: no row changed, as the evidence says. Five changes to the new code, each tried alone in a scratch copy, all made a test fail. Notes that don't block: (1) a joined track whose player has no event no longer says that linking joined it. The tester asked if C2 or step 2 of the plan wins: step 2 does, since the new sentence is true and the evidence names the change. (2) No test would notice if the version of review went back to 4, so I checked the redo by hand. (3) The title of the tester's commit 76a869c is in Portuguese, but AGENTS.md asks for English. (4) T403/4#R1 is still `aberto` in docs/FINDINGS.md: only a person can change that.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_review_order.py: the RED goes through the pipeline and passes now. I ran its scene: tracklet 2 is the only one of P1 that holds the ball, so it did make the only event, and its row says that 1 event of P1 may depend on it. The exact text for 3 events is tested too. In the random tables, all 3,865 rows of joined tracks whose player has events gave the right number, and none said that no known event depends on it."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "The other tests of tests/test_review_order.py and tests/test_review.py pass unchanged. In the 1,500 random cases the rows, their order and every other column are equal, and so is the text of every row that isn't a joined short track. The one other change is a joined track whose player has no event, which now has the same text as a track alone, as step 2 of the plan asks. tabela (34 rows) and longer_video (22) are identical before and after."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "src/scout_amador/pipeline/dag.py: the only change is review from version 4 to 5. I ran the pipeline on the test scene with version 4 and then as it is now: only review and report were redone, the queue had the new text, and a third run redid nothing."
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_review_order.py",
+      "approved": true,
+      "reason": "In 247b125..76a869c the only line removed is the old text of tracklet 5, which was the false sentence of the finding. The new one is still an exact match, with the number of events. The rest is two new tests, and no other assertion changed."
+    }
+  ]
+}
