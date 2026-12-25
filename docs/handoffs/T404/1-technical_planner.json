@@ -1,0 +1,229 @@
+{
+  "version": "0.4.0",
+  "task": "T404",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "After a person corrects an event, the next `scout run` has it in `events` with state `reviewed` and what the person said, in place of the candidate it answers. A candidate that a person said is no event is gone. Neither is an `event` item in the review queue.",
+      "verification": "Suggested RED, new tests/test_corrections.py: run_pipeline(DEFAULT_STAGES) on the tie scene, add an `event` line to corrections.jsonl with corrections.append, run again. `events` has one row, `reviewed`, with the type and teams of `after`. Today it fails: the row is still `inferred`. The developer adds a rejection (`after` null): no row and no `event` item."
+    },
+    {
+      "id": "C2",
+      "criterion": "It stays `reviewed` when the stages run again: with the same settings, with settings that no longer find the event, and when tracking gives its players other numbers. Its two players are then the numbers those people have in the new run, or null if nobody is tracked there.",
+      "verification": "Same file, through the pipeline. Settings: possession max_distance 0.01 and in_box_distance 0.02, which leave no candidate. Numbers: a scene with one more person, listed first, and detect.min_ball_score 0.06 so that detect runs again. Both were tried for this plan (see test_strategy). A unit test of the lookup covers null."
+    },
+    {
+      "id": "C3",
+      "criterion": "A corrected team is in `tracklet_teams` as `reviewed`, for the tracklet that is at that time and place in the current run, and linking, possession and events use it. The answer that it can't be told gives `uncertain` and `unavailable`, never `reviewed`.",
+      "verification": "tests/test_corrections.py, through the pipeline: in the tie scene everybody is uncertain. Correct both holders to red: the candidate becomes pass_candidate. To red and blue: turnover_candidate. A unit test for `uncertain`, and one for a point where nobody is: no team changes, and the run says so."
+    },
+    {
+      "id": "C4",
+      "criterion": "Corrections redo only what depends on them. A new `event` line redoes events, review and report. A new `team` line redoes teams, linking, possession, events, review and report. Ball and clip label lines redo nothing, and a stage of a game without corrections of its kind has the same key as if the log didn't exist.",
+      "verification": "tests/test_corrections.py: the list of stages that weren't cached, after adding each kind of line, as test_a_linking_setting_redoes_linking_and_what_reads_it_only does. `detect` is never in it."
+    },
+    {
+      "id": "C5",
+      "criterion": "The format is written down and checked. A line with an unknown type or team, a missing or non-finite number, a second time that isn't after the first, or a type that its two known teams contradict stops the run with a ScoutError that names corrections.jsonl and the line's `at`. A line that isn't JSON is refused by its number. The log itself is never rewritten.",
+      "verification": "Parametrized tests of the readers in tests/test_corrections.py, one case for each mistake, and one for a half-written last line. test_corrections_are_only_ever_added keeps passing. The reviewer compares docs/data-model.md with the models in code."
+    },
+    {
+      "id": "C6",
+      "criterion": "Answers combine in order: the last one about an event or a person wins, a correction of an already reviewed event replaces it, and answering one event never removes another reviewed event.",
+      "verification": "Unit tests of the function that applies events: corrected twice gives one row, corrected and then rejected gives none, and two neighbouring reviewed events whose times overlap both stay."
+    }
+  ],
+  "steps": [
+    "Tester: only the RED of C1 with the settings part of C2, in the new tests/test_corrections.py. It needs no code that doesn't exist: corrections.append is there. Import SceneWithBall and run_ball_scene from test_linking_stage inside the test.",
+    "review/corrections.py: pydantic models of the two kinds, next to append and read. A place is time_s, x, y. An event is type, `from` and `to`, each a place with a team. An `event` line has `before` (an event, required) and `after` (an event or null). A `team` line has a place, `before` and `after` (team names). Two typed readers take the raw lines and the team names, and turn a ValidationError into a ScoutError. `read` raises a ScoutError with the line number for a line that isn't JSON.",
+    "pipeline/stage.py: Stage.corrections: str | None = None, the kind it applies. Context.corrections: list[dict], empty by default, the lines of that kind.",
+    "pipeline/runner.py, run_pipeline: if any stage has a kind, read the log once, at the start. stage_key adds that stage's lines to the digest only when there are some, so existing keys don't change. The same lines go into the Context: the stage never reads the file, or a line added meanwhile could end up under the wrong key.",
+    "New pipeline/corrections.py. tracklet_at(tracklets, frames, place): at the analysed frame nearest in time, among the boxes that hold the point, the one whose centre is nearest, else None. correct_teams and correct_events work on tables and return tables.",
+    "correct_teams: for each line in order, the tracklet at its place gets the team, basis `person`, votes null, and state `reviewed`, or `unavailable` for `uncertain`. pipeline/teams.py run_teams calls it after assign_teams, which doesn't change.",
+    "correct_events: go through the lines in order and keep a list of reviewed events. Each line removes the one with the times of its `before`, then adds its `after`. Then drop each candidate that overlaps in time with a reviewed event, or that overlaps with some `before` and is between the same two players. Add a row per reviewed event and sort by time_s. ball_visible_in_gap comes from the existing BallVisibility.",
+    "pipeline/dag.py: `teams` gets corrections='team'. `events` gets corrections='event', is also after players and linking (for the lookup), and declares teams.names beside its own section. candidate_events doesn't change.",
+    "What can't be placed: say it with ctx.say and put the count in ctx.notes, so the manifest has it. A team correction then changes nothing in that run. An event stays, with a null player.",
+    "Docs in `files`, ADR-020, evidence with what checks each criterion, and the link `[Evidências](evidence/T404.md)` in the T404 row."
+  ],
+  "files": [
+    {
+      "path": "src/scout_amador/review/corrections.py",
+      "symbols": [
+        "read",
+        "append"
+      ],
+      "reason": "The format of the two new kinds, its checks, and a clear error for a broken line"
+    },
+    {
+      "path": "src/scout_amador/pipeline/corrections.py",
+      "symbols": [
+        "tracklet_at",
+        "correct_teams",
+        "correct_events"
+      ],
+      "reason": "Applies the corrections over the tables. It needs review/ and events/ together, so it belongs in pipeline/",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/pipeline/stage.py",
+      "symbols": [
+        "Stage",
+        "Context"
+      ],
+      "reason": "A stage declares the kind of correction it applies, and is given those lines"
+    },
+    {
+      "path": "src/scout_amador/pipeline/runner.py",
+      "symbols": [
+        "stage_key",
+        "run_pipeline"
+      ],
+      "reason": "Corrections are part of the key of the stage that applies them"
+    },
+    {
+      "path": "src/scout_amador/pipeline/teams.py",
+      "symbols": [
+        "run_teams"
+      ],
+      "reason": "Applies team corrections after the colour vote"
+    },
+    {
+      "path": "src/scout_amador/pipeline/dag.py",
+      "symbols": [
+        "_events",
+        "DEFAULT_STAGES"
+      ],
+      "reason": "events applies its corrections, and reads tracklets and players for them"
+    },
+    {
+      "path": "tests/test_corrections.py",
+      "symbols": [],
+      "reason": "RED of C1 and C2, then all the criteria",
+      "new": true
+    },
+    {
+      "path": "docs/data-model.md",
+      "symbols": [],
+      "reason": "The format of `event` and `team` lines, who a place points at, basis `person`, null votes, reviewed events with their types and confidence, null players"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "teams and events: they read corrections, and the limits. Possession score: it scores the tables with team corrections applied"
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "Corrections in the key, the arrows players and linking to events, the review/ and pipeline/ rows, and ADR-020 in the list"
+    },
+    {
+      "path": "docs/decisions/020-applying-corrections.md",
+      "symbols": [],
+      "reason": "New decision: corrections point at time and place, are an input of the stage that makes the table, and win over the rules",
+      "new": true
+    },
+    {
+      "path": "docs/prd.md",
+      "symbols": [],
+      "reason": "RF-05's state says that events can't be corrected"
+    },
+    {
+      "path": "docs/evidence/T404.md",
+      "symbols": [],
+      "reason": "What checks each criterion, and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/evidence/README.md",
+      "symbols": [],
+      "reason": "The row for T404.md"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "What is done, and the known gap about corrections: what is left is the page, T405"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T404 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/pipeline/runner.py, stage_key: `source` is already an input besides settings and earlier stages. Corrections are a second one",
+    "src/scout_amador/pipeline/teams.py and linking.py: logic that combines modules lives in pipeline/, as functions on tables, with a thin run_ function",
+    "src/scout_amador/review/clip_review/server.py, ClipSession.update: how a page logs a change with before and after. T405 will do the same",
+    "src/scout_amador/storage/workspace.py: pydantic models with extra='forbid' for a file's format",
+    "src/scout_amador/pipeline/dag.py, _detect_settings: a stage whose settings aren't just whole sections",
+    "tests/test_linking_stage.py: SceneWithBall, run_ball_scene, tracklets_in and numbers. Leave them where they are and import them",
+    "tests/test_export.py imports the helper wasb_reader inside the test: pytest puts tests/ on the path",
+    "docs/evidence/T212.md: the table of what checks each criterion. A script isn't needed here"
+  ],
+  "constraints": [
+    "review/ and events/ import only core (tests/test_architecture.py), so they meet in pipeline/corrections.py",
+    "A stage declares every setting it reads. events reads teams.names only to check the lines",
+    "Never write in data/: no real correction is added there. Tests use tmp_path",
+    "No new setting, and no change to configs/default.yaml",
+    "Never turn a guess into a fact: `reviewed` is only for what a person said. Possessions stay `inferred` even when a team was corrected",
+    "corrections.jsonl is only ever added to (ADR-005)"
+  ],
+  "dependencies": [
+    "T212's player numbers in `events`, already on main. No new package"
+  ],
+  "decisions": [
+    "People are identified by time and place, not by number: tracklet and player numbers change whenever tracking or linking runs again, and would then name someone else. The place is the centre of the person's box at an analysed frame, in source pixels (ADR-014). For an event, the times are its own: when the first player last had the ball, and when the second first had it",
+    "The person's word wins over the rules. A reviewed event stays in `events` even if a new run finds no candidate there. That is what `stays so when the stages run again` asks for",
+    "Corrections are an input of the stage that writes the table, not a later patch. So what comes after always sees one corrected table, and the cache stays right. What the model said isn't lost: it is in `before`, and in the run folder from before the correction",
+    "A rejected event leaves `events` instead of staying with a special type. Every reader of `events` counts rows, and would have to know to skip it. The log keeps the answer",
+    "A reviewed event's type is `pass`, `turnover` or `possession_change`, without `_candidate`, which means that nobody has confirmed it. summary.json then counts the two apart with no change. confidence is `high`, which data-model.md says rules never give, and flags is empty, so the queue leaves it out with no change to flags.py",
+    "An accepted event answers every candidate that overlaps it. A rejection answers only a candidate between the same two people, so a different event that a new run finds in those seconds stays as a doubt instead of vanishing",
+    "Two events are the same when both times match, within a small tolerance, because gap_s is a difference of floats. The place isn't compared: after a new detection the box can move a little",
+    "Known teams must agree with the type: the same team for a pass, two teams for a turnover. With an uncertain team, any of the three types is accepted",
+    "Team corrections are applied in `teams`, before linking, so linking can use them: two known teams are never joined. The teams of a reviewed event are what the person said, and a later team correction doesn't change them",
+    "Stage versions stay as they are: with no corrections, the output is the same. The key of `events` changes anyway, once, because it reads two more stages"
+  ],
+  "test_strategy": [
+    "RED scene, tried for this plan: SceneWithBall([100.0], [50.0, 150.0]) with default settings gives one event, at 0.9 s, gap 0.6 s, from tracklet 0 to 1, both teams uncertain, confidence low. Read the times from the saved table. The places are the centres of the two boxes in `tracklets`: about (100, 140) at 0.9 s and (50, 140) at 1.5 s",
+    "RED line: `before` is that candidate, `after` the same places with type turnover, and teams red and blue (the default names). Expected after the second run: one row, `reviewed`, turnover, red to blue. Then load_config({'possession': {'max_distance': 0.01, 'in_box_distance': 0.02}}): today that gives no events at all, and the reviewed row must still be there",
+    "Change of numbers, tried: a detector that lists another person at x=280 first, in every frame, with a higher score, and detect.min_ball_score 0.06. The same event is then between players 1 and 2 instead of 0 and 1",
+    "Unit tests on small tables for the lookup and for the order of answers. Use the pipeline only for what goes through stages"
+  ],
+  "edge_cases": [
+    "Tracklet and player 0 are valid numbers: compare with None, never test for truth",
+    "Two boxes hold the point, as in a duel: the nearer centre wins",
+    "The new run analyses other frames, or the person isn't tracked at that frame: no tracklet, so it is said and not guessed",
+    "Several team corrections on the pieces of one player, or two on one tracklet: the last one on that tracklet wins",
+    "The times of an accepted event touch the next candidate's, or overlap it",
+    "No tracklets, no possessions or no candidates in the run: a reviewed event is still written, with null players",
+    "A log that has only ball_label lines, a missing log, and one with blank lines",
+    "A team was renamed in the game's config after a correction: refused with the names that are known, not applied"
+  ],
+  "invariants": [
+    "Without `event` and `team` lines, every table is the same as today, and the keys of detect to possession too: nothing is detected again",
+    "`scout attacks` doesn't read the log: none of its stages applies corrections",
+    "candidate_events and assign_teams don't change, and neither do the columns of any table",
+    "Ball and clip labels and their lines in the log stay as they are",
+    "Candidates that nobody answered stay `inferred`, with the same values"
+  ],
+  "out_of_scope": [
+    "Any page or command that writes corrections, and working out the places for a person: T405. Until then only tests write them",
+    "Saving `I don't know` about a doubt so that it isn't asked again: T405. It can add its own kind, because each stage takes only its own",
+    "Order of the review queue: T403",
+    "Adding an event that the rules missed, correcting who a tracklet is, and corrections to possession",
+    "Undoing an answer back to an unreviewed candidate"
+  ],
+  "risks": [
+    "A new run can break a corrected person's track in pieces. Only the piece at that time and place gets the team, though linking passes it on to the pieces it joins. Say so in the limits",
+    "An accepted event also hides a new candidate that covers much more time than it does. The person watched only the event's own seconds. Say so in the limits",
+    "scout score-possession and the final score (T313) would count team corrections in the engine's favour. Say it in the docs: a game used to measure the engine shouldn't have any",
+    "Every batch of answers makes new run folders for the stages it redoes. `scout clean` already handles them",
+    "In the sandbox, at the initial commit, 4 tests fail and 12 can't start: test_attacks.py (3), test_labels.py (1) and test_clip_review.py (12). They need the video encoder or a local port. Leave them alone",
+    "The prompt cites docs/ENGINEERING-STANDARDS.md of the project, which doesn't exist here. CLAUDE.md and AGENTS.md hold the local rules"
+  ]
+}
