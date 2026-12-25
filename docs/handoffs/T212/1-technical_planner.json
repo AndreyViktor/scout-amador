@@ -1,0 +1,242 @@
+{
+  "version": "0.4.0",
+  "task": "T212",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "A broken track that linking joined doesn't look like a pass to oneself: in a full run, a player who has the ball, is lost and comes back with it gives no event and no `event` item in the review queue. Two possessions in a row by one player never make an event, whatever the gap, and also when they are of one tracklet.",
+      "verification": "Suggested RED, tests/test_linking_stage.py: run_pipeline(DEFAULT_STAGES) on a scene with a ball at the feet of the person who leaves and comes back. `events` is empty and the queue has no `event`. Today it fails: there is one possession_change from tracklet 0 to 1. Then tests/test_events.py: candidate_events on two possessions of one player, farther apart than possession.merge_gap_s, gives nothing, and A, A, B gives one event, from the second A."
+    },
+    {
+      "id": "C2",
+      "criterion": "`possessions` has one row per stretch of a player, with `player_id` in place of `tracklet_id`. The pieces of one player are joined by the same rules as before, and the shortest-possession rule counts the frames of all of them.",
+      "verification": "tests/test_events.py: holders 1 then 2, both of player 1, give one row with the frames of both, also when each piece alone is too short to count. In the pipeline test of C1, the saved table has one row, from the first tracklet's first frame with the ball to the second one's last."
+    },
+    {
+      "id": "C3",
+      "criterion": "Tracklets that weren't joined still count as different players: a doubt isn't treated as a join, so the change between them is still an event.",
+      "verification": "tests/test_linking_stage.py: the tie (early=[100], late=[50, 150]) with the ball at the feet of one of the two gives one event between two different player numbers. The existing tests of event kinds in tests/test_events.py keep their results."
+    },
+    {
+      "id": "C4",
+      "criterion": "A possession's team is the known team of any tracklet of that player, and `uncertain` only when none has one. `events` has `from_player` and `to_player` in place of `from_tracklet` and `to_tracklet`, and the queue shows them as the overlay does, such as `P3->P7`.",
+      "verification": "tests/test_events.py: a red and an uncertain tracklet of one player, with the ball only during the uncertain one, give a red possession, and the next player in red makes a pass_candidate. tests/test_review.py: a low-confidence event gives an item whose `tracklets` is `P3->P7`."
+    },
+    {
+      "id": "C5",
+      "criterion": "Saved runs stay right: `possession` reads `linking`, so a linking setting redoes linking, possession, events, review and report, and nothing else. The versions of possession, events and review go up.",
+      "verification": "tests/test_linking_stage.py: the existing test of what a linking setting redoes, with the longer list. test_round_trip_through_parquet covers the two changed schemas."
+    },
+    {
+      "id": "C6",
+      "criterion": "`scout score-possession` still works: by player, a possession belongs to the person that the list gives for the player's number, which is their first tracklet. A run from before this change is refused, with advice to run `scout run` again.",
+      "verification": "tests/test_possession_score.py: the hand example keeps its numbers with `player_id` in the table. A new test writes a possessions table with the old `tracklet_id` column and expects a ScoutError that names `scout run`."
+    }
+  ],
+  "steps": [
+    "Tester: only the RED of C1, as a new test in tests/test_linking_stage.py. Leave the existing tests and helpers alone: the developer changes those that name the old columns.",
+    "core/schemas.py: possessions gets player_id Int64 in place of tracklet_id. events gets from_player and to_player in place of from_tracklet and to_tracklet. possession_frames doesn't change.",
+    "events/possession.py: possession_segments(by_frame, player_of, team_of, fps, c). Both dicts go by tracklet. Turn each frame's holder into player_of[tracklet] while reading the rows, and use the player as the key of the two joining loops, which stay as they are. The team of a player is the known team among their tracklets, in one line. possession_by_frame doesn't change.",
+    "events/rules.py, candidate_events: skip the pair when both possessions have the same player_id, before anything else.",
+    "pipeline/dag.py: _possession also reads tracklet_players. Stage possession becomes version 3 and is after players, teams, linking and ball. events becomes 2, review 3.",
+    "review/flags.py, weak_events: `P{from_player}->P{to_player}`. The other kinds keep tracklet numbers.",
+    "evaluation/possession.py and pipeline/possession_score.py: use player_id where they use possessions' tracklet_id. The list's format doesn't change, because a player's number is a tracklet's number. score_game raises a ScoutError when `possessions` has no player_id. Keep `missing: 3, 5` in the message of _check_players.",
+    "Evidence: count possessions, events, and events of one player with themselves, before and after, on the saved detections of tabela and longer_video in data/ (5 looks a second, read only). Call each Stage.run with a Context whose `out` is in $TMPDIR and whose `detect` input is the saved folder in runs/latest-attacks.json. `_possession` takes its shortest possession from info.fps, which is too long at 5 looks a second, so call possession_segments with fps divided by detect.every, on both sides.",
+    "Docs in `files`. The T212 row gets `[Evidências](evidence/T212.md)`."
+  ],
+  "files": [
+    {
+      "path": "src/scout_amador/core/schemas.py",
+      "symbols": [
+        "SCHEMAS"
+      ],
+      "reason": "possessions and events name players"
+    },
+    {
+      "path": "src/scout_amador/events/possession.py",
+      "symbols": [
+        "possession_segments"
+      ],
+      "reason": "Stretches and team by player"
+    },
+    {
+      "path": "src/scout_amador/events/rules.py",
+      "symbols": [
+        "candidate_events"
+      ],
+      "reason": "No event from a player to themselves, and the new columns"
+    },
+    {
+      "path": "src/scout_amador/pipeline/dag.py",
+      "symbols": [
+        "_possession",
+        "DEFAULT_STAGES"
+      ],
+      "reason": "possession reads linking, and three versions go up"
+    },
+    {
+      "path": "src/scout_amador/review/flags.py",
+      "symbols": [
+        "weak_events"
+      ],
+      "reason": "Player numbers, as the overlay writes them"
+    },
+    {
+      "path": "src/scout_amador/evaluation/possession.py",
+      "symbols": [
+        "score_possession"
+      ],
+      "reason": "Looks people up by player number"
+    },
+    {
+      "path": "src/scout_amador/pipeline/possession_score.py",
+      "symbols": [
+        "score_game",
+        "_check_players"
+      ],
+      "reason": "The same, and the error for an older run"
+    },
+    {
+      "path": "tests/test_linking_stage.py",
+      "symbols": [
+        "Scene",
+        "test_a_linking_setting_redoes_linking_and_the_review_only"
+      ],
+      "reason": "RED of C1, then C2, C3 and C5 through the pipeline. The existing test's list gains possession and events, so its name needs to change"
+    },
+    {
+      "path": "tests/test_events.py",
+      "symbols": [
+        "segments",
+        "events"
+      ],
+      "reason": "C1, C2 and C4. The helpers use the old signature and column"
+    },
+    {
+      "path": "tests/test_review.py",
+      "symbols": [],
+      "reason": "C4: the text of an event's item"
+    },
+    {
+      "path": "tests/test_possession_score.py",
+      "symbols": [
+        "_possessions",
+        "_held"
+      ],
+      "reason": "C6. The helpers write the old column"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "possession, events and the possession score: what they read, what they do, and the limit that this task removes"
+    },
+    {
+      "path": "docs/data-model.md",
+      "symbols": [],
+      "reason": "possessions, events, review_queue's `tracklets`, and which numbers a list of players must have"
+    },
+    {
+      "path": "docs/evaluation.md",
+      "symbols": [],
+      "reason": "Possession by player: whose name a player's number gets, and that a wrong join counts against the engine"
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "The arrow from linking to possession in the diagram"
+    },
+    {
+      "path": "docs/decisions/016-tracklet-linking.md",
+      "symbols": [],
+      "reason": "It says that possession and events go by tracklet until T212"
+    },
+    {
+      "path": "docs/evidence/T212.md",
+      "symbols": [],
+      "reason": "What checks each criterion, the counts before and after, and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/evidence/README.md",
+      "symbols": [],
+      "reason": "The row for T212.md"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "What is done, the next step, and the known gap that this closes"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T212 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/pipeline/overlay.py: render_overlay joins tracklet_players to other tables by tracklet_id",
+    "tests/test_linking_stage.py: Scene, run_scene, tracklets_in and numbers. The scene has no ball yet",
+    "tests/test_events.py: by_frame, segments and events build small runs without a pipeline",
+    "docs/evidence/T211.md: shape of the evidence, and the table of what checks each criterion"
+  ],
+  "constraints": [
+    "events/, review/ and evaluation/ import only core (tests/test_architecture.py), so tracklet_players reaches them through pipeline/",
+    "Never write in data/: outputs go to $TMPDIR",
+    "No default setting changes, and no new setting",
+    "Measured numbers go in docs/evidence/ only",
+    "The footage and the runs in other temporary folders under /tmp belong to other sessions. Use data/ and your own folder"
+  ],
+  "dependencies": [
+    "T211's tracklet_players, already on main: one row for every tracklet. No new package"
+  ],
+  "decisions": [
+    "The player's number replaces the tracklet's in possessions and events. Keeping both would need a first and a last tracklet per row, and the overlay already shows both numbers on every box, so one leads to the other",
+    "possession_frames keeps the tracklet: it is what was seen in that frame, and the overlay uses it to mark the box. The overlay's code doesn't change: the marked box already reads `#29 P10 *`. T211 left its top line to this task, but the criterion doesn't need it",
+    "No event between two possessions of the same player, even after a long gap. Joining isn't enough: linking allows a longer gap than possession.merge_gap_s, so a joined track can still give two possessions in a row. In a trial on the saved detections, tabela also had such events within one tracklet",
+    "The two possessions stay apart in that case. Joining them would say that the player had the ball all along, which nobody saw",
+    "The player's team comes from any of their tracklets, because one possession can cover a known and an uncertain one. Linking never puts two known teams in one player, so there is nothing to choose between. `tracklet_teams` doesn't change",
+    "By player, the score uses the name of the player's first tracklet. If a join is wrong, the time of the other person counts as wrong, and that is right: the engine did say it was one player",
+    "The review queue's column keeps its name, `tracklets`. The `P` tells a player's number from a tracklet's",
+    "No new ADR: ADR-016 already decides that possession by player uses the links. Its text about T212 is updated"
+  ],
+  "test_strategy": [
+    "RED scenario, tried for this plan on conftest's video with default settings: the person of run_scene(early=[100], late=[140]), plus a ball box 8 px wide at y 172 to 180, 12 px to the right of the person in even frames and to the left in odd ones, score 0.6, only while the person is there. Linking joins tracklets 0 and 1. Today there are two possessions, one event and one `event` item. With the change there should be one possession and no event",
+    "The ball has to move: one that stays in the same 8 px cell for over a quarter of the frames is dropped as a fixture (ball.static_max_share)",
+    "Second scenario, also tried: person and ball in frames 0 to 6 and from 19 on. Linking still joins, but the gap is longer than merge_gap_s, so two possessions of one player remain. It proves the skip in candidate_events through the pipeline. Scene's frame limits are fixed today, so it needs them as arguments",
+    "Read ids and times from the saved tables, as the file already does: ByteTrack confirms a track on its second frame",
+    "Everything about teams goes in tests/test_events.py: people in the scene have no vest colour, so they are all uncertain"
+  ],
+  "edge_cases": [
+    "Tracklet and player 0 are valid numbers: compare with None, never test for truth",
+    "Three or more tracklets in one player, with the ball in the first and the last only",
+    "Another player touches the ball for one frame between two pieces of one player: dropped as before, and the pieces are joined",
+    "A real possession by B between two of A: two events, A to B and B to A",
+    "Nobody tracked, or nobody with the ball: both tables are saved empty, with their columns",
+    "A list of players that names a joined tracklet but not the player's first one is refused, with that number"
+  ],
+  "invariants": [
+    "`tracklets`, `tracklet_teams`, `tracklet_players`, `link_doubts`, `ball` and `possession_frames` don't change",
+    "Without any join, possessions are the same as today, apart from the column's name. Events too, except those of a tracklet with itself",
+    "`scout attacks` runs the same stages, and no detection is redone",
+    "player_id in the tables is the number in tracklet_players. Whether that player was joined at all is in that table's `state`"
+  ],
+  "out_of_scope": [
+    "The linking rule and its settings, and how often it is right: T213 and T214",
+    "Marking a tracklet as reviewed, or correcting events: T404",
+    "Statistics by player, and player numbers in summary.json",
+    "Order of the review queue: T403",
+    "Changing the possession or event thresholds"
+  ],
+  "risks": [
+    "A wrong join now hides a real pass between two people, and nothing warns about it. T211's evidence suspects such joins on tabela. Say so in the limits, for T214",
+    "A player who passes and gets the ball back, with the other player's touch unseen or too short, now gives no event at all. Before, it gave a wrong one",
+    "The counts at 5 looks a second differ from a full run: linking joins more there. They show the effect, not its size. A full detection of both clips isn't needed for any criterion",
+    "In the sandbox, 4 tests fail and 12 can't start at the initial commit: test_attacks.py (3), test_labels.py (1) and test_clip_review.py (12). They need the video encoder or a local port. Leave them alone",
+    "The prompt cites docs/ENGINEERING-STANDARDS.md of the project, which doesn't exist here. CLAUDE.md and AGENTS.md hold the local rules"
+  ]
+}
