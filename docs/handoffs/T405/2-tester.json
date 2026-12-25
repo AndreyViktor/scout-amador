@@ -1,0 +1,29 @@
+{
+  "version": "0.4.0",
+  "task": "T405",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_a_yes_with_its_teams_is_applied_by_the_next_run",
+    "cause": "ModuleNotFoundError: No module named 'scout_amador.pipeline.doubt_review'"
+  },
+  "tests": [
+    {
+      "path": "tests/test_doubt_review.py",
+      "symbols": ["test_a_yes_with_its_teams_is_applied_by_the_next_run", "table_of"],
+      "criteria": ["C3"]
+    }
+  ],
+  "fixtures": [
+    {"path": "tests/test_corrections.py", "symbols": ["ball_scene"]},
+    {"path": "tests/conftest.py", "symbols": ["video"]},
+    {"path": "tests/test_linking_stage.py", "symbols": ["SceneWithBall"]}
+  ],
+  "limitations": [
+    "RED is an import error, not an assertion: the module that holds the behaviour does not exist yet. The assertions on the event and on the two reviewed teams are not yet seen to fail; the developer must check them when the module exists",
+    "The interface is chosen by the tester, because the plan does not fix it: open_doubts(ws, config, folder) returns a session with a `doubts` list of dicts that have a `kind`; session.update takes a list of {doubt: index in the queue, answer: 'yes', teams: [from team, to team]}. The developer may rename it, but then the test changes and the change is declared",
+    "The doubt is found by its index in the queue, because review_queue has no id column",
+    "Only the yes with two teams is tested. Not tested: no, I don't know, an answer that changes an earlier one, the same answer twice, two equal teams, a team that can't be told, the other three kinds, C1 (clips, parts, payload order), C2 (answers kept across sessions and runs), C4 (unknown keeps the candidate; stages up to date) and C5 (refusals, 403, 404, 206, empty queue)",
+    "The test uses tmp_path for the clips folder and never touches data/. It makes no clip and opens no port, so it runs in the sandbox"
+  ]
+}
