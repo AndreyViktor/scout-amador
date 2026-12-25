@@ -17,6 +17,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, task-evidence, progress, lint, format, test. No session writes in `data/`, and the repo never says which games are holdout or tune.
 
-**State:** planned. Next is the failing test.
+**State:** built, with tests for the criteria and a trial on the real recording: [evidence](evidence/T109.md). Next is the review.
 
 **Blockers:** none for this task. For T110, two recordings can't be added whole as they are: `GO010915.MP4` of 2026-09-02 can't be read, and the two files of 2026-09-23 have different frame rates. The user should copy them again from OneDrive.

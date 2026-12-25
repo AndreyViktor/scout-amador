@@ -193,3 +193,13 @@ split:
   holdout: 5
   # Games the engine was built or tuned on. In quotes, because YAML turns a bare date into a date object.
   never_holdout: ["2026-11-11", "2026-12-09", "2026-12-13", "2026-12-16"]
+
+# Only `scout moments` reads this, and only from this file. No stage does. Changing an amount or a length moves
+# the moments, so settle them before the clips are cut (ADR-024).
+moments:
+  # Short bursts in each train game.
+  bursts: 4
+  burst_s: 1.0
+  # Longer clips in each tune or holdout game.
+  clips: 2
+  clip_s: 15.0

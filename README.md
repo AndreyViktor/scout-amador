@@ -74,6 +74,7 @@ A full game takes over an hour on an M1: [first results](docs/evidence/2026-12-a
 | `scout inspect <game> [table]` | Show a table, or save it with `--csv` |
 | `scout clean <game>` | List the run folders that no current run uses. With `--remove`, remove them: [what it keeps](docs/stage-contracts.md#cleaning) |
 | `scout clip <game> --at 600 --seconds 15` | Cut a clip for labelling, at 30 fps and without sound: [how](docs/stage-contracts.md#cutting-a-clip-for-labelling) |
+| `scout moments <game>` | Cut the moments to label in a game of the split, spread evenly over it: [how](docs/stage-contracts.md#the-moments-to-label) |
 | `scout label <clip>` | Review ball labels in the browser |
 | `scout draft <clip>...` | Let Opus draft ball labels, skipping clips already drafted. It sends the frames to Claude and uses your subscription |
 | `scout import-draft <clip> <csv> --name <model>` | Check and add a model's ball draft |

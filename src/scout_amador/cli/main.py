@@ -120,6 +120,14 @@ def clip(
 
 
 @app.command()
+def moments(game: GameId) -> None:
+    """Cut the moments to label in a game, spread evenly over it. Those already cut are skipped."""
+    from scout_amador.pipeline.moments import cut_moments
+
+    cut_moments(data_root(), game, load_config().moments, typer.echo)
+
+
+@app.command()
 def label(
     game: GameId,
     draft: Annotated[str | None, typer.Option(help="Draft to start from when nothing is labelled.")] = None,

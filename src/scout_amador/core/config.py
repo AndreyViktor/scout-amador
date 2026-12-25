@@ -172,6 +172,13 @@ class SplitConfig(Section):
     never_holdout: list[str]
 
 
+class MomentsConfig(Section):
+    bursts: int = Field(ge=1)
+    burst_s: float = Field(gt=0, allow_inf_nan=False)
+    clips: int = Field(ge=1)
+    clip_s: float = Field(gt=0, allow_inf_nan=False)
+
+
 class EngineConfig(Section):
     pitch: PitchConfig
     detect: DetectConfig
@@ -190,6 +197,7 @@ class EngineConfig(Section):
     export: ExportConfig
     speed: SpeedConfig
     split: SplitConfig
+    moments: MomentsConfig
 
 
 def default_config_path() -> Path:

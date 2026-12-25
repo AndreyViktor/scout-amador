@@ -1,0 +1,68 @@
+{
+  "version": "0.4.0",
+  "task": "T109",
+  "role": "developer",
+  "summary": "scout moments <game> cuts the moments to label: the middle of equal parts of the game, four 1 s bursts in a train game and two 15 s clips in a tune or holdout game. A second run cuts only what is missing. Tried on the recording of 2026-11-11 in a temporary folder.",
+  "evidence": [
+    "docs/evidence/T109.md"
+  ],
+  "decisions": [
+    "A game whose files aren't in the registry's playing order is refused, which the plan didn't list: alphabetical order puts GO01 before GOPR, and the moments would differ",
+    "A clip already there also has to start on the same frame by its cut_from, not only have the same id, game and length",
+    "The number of frames of a clip is the function clip_frames in pipeline/clip.py, shared with cut_clip, so the check and the cut can't disagree",
+    "docs/roadmap.md stays as it is: its sentence still fits"
+  ],
+  "deviations": [],
+  "components": [
+    {
+      "path": "src/scout_amador/pipeline/moments.py",
+      "symbols": [
+        "choose_moments",
+        "cut_moments"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/clip.py",
+      "symbols": [
+        "clip_id",
+        "clip_frames",
+        "cut_clip"
+      ]
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "MomentsConfig"
+      ]
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "moments"
+      ]
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_moments.py",
+      "symbols": [
+        "test_each_moment_is_in_its_own_part_of_the_game",
+        "test_a_real_length_gives_the_moments_worked_out_in_the_plan",
+        "test_a_game_one_frame_too_short_is_refused",
+        "test_wrong_amounts_are_refused",
+        "test_a_second_run_changes_nothing_and_a_lost_clip_is_cut_again",
+        "test_a_moment_already_cut_by_hand_is_kept",
+        "test_only_the_length_of_the_game_counts",
+        "test_moments_are_spread_over_all_the_files_of_a_game",
+        "test_what_is_refused_cuts_nothing",
+        "test_a_game_without_one_of_its_files_goes_on_and_names_it"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_moments.py",
+      "reason": "Adds the cases for C2 to C5 and the settings after the tester's two tests, which are unchanged, and the imports they need"
+    }
+  ]
+}

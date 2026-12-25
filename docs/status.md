@@ -29,6 +29,7 @@
 
 - `scout clip` cuts a clip for labelling from a game, at a constant 30 fps, and adds it to `data/`: [check](evidence/T108.md). No clip has been added to the real `data/` with it yet.
 - `scout games split` gives every game a place, train, tune or holdout, and the commands that tune or train refuse holdout games: [check](evidence/T107.md), [why this way](decisions/023-game-split.md). **It hasn't run on the real `data/` yet,** so nothing is refused so far.
+- `scout moments` cuts the moments to label in a game, evenly spaced and without looking at the video: [check](evidence/T109.md), [why this way](decisions/024-moments-to-label.md). It hasn't run on the real `data/` yet: that is T110.
 - `scout draft` lets Opus draft the ball labels of clips. Only tried with a fake `claude` so far: [check](evidence/T111.md).
 - `scout export` writes a clip's reviewed ball labels as COCO, for box detectors: [check](evidence/T115.md). Every ball gets [the same box](decisions/018-ball-box.md).
 - `scout export --format wasb` writes the same labels for WASB: [check](evidence/T116.md). WASB's own reader opens the folder. Nothing has been trained on it yet.
@@ -69,8 +70,9 @@
 
 ## Next step
 
-- **Claude, with [Flexus](flexus.md):** T109, towards the clips to label, and T405.
-- **The user, then Claude in a normal session:** confirm that [every dated folder](evidence/T107.md#limits) in `data/incoming/` is a game, and that all beyond the 5 tune and 5 holdout ones are train. Then run `scout games split` on the real `data/`, before anything is labelled, and copy `registry.json` to the backup.
+- **Claude, with [Flexus](flexus.md):** T405.
+- **The user, first:** copy [two recordings](evidence/T109.md#two-recordings-to-copy-again) from OneDrive again, of 2026-09-02 and 2026-09-23. They can't be added whole as they are, and the split keeps each file's fingerprint.
+- **The user, then Claude in a normal session:** confirm that [every dated folder](evidence/T107.md#limits) in `data/incoming/` is a game, and that all beyond the 5 tune and 5 holdout ones are train. Then run `scout games split` on the real `data/`, before anything is labelled, and copy `registry.json` to the backup. Then T110: `scout games add <date>` for each game, with its files in the registry's order, and `scout moments <date>`. Change [the amounts](decisions/024-moments-to-label.md) before that, if at all.
 - **Claude, in a normal session:** the test drafts of T112, which the user allowed on 2026-12-24 ([the command](evidence/T111.md#for-t112) needs another `--name`), and T207, WASB in the benchmark, the next step of [improving the ball tracker](decisions/019-ball-tracker-next.md) that needs no labels. T206, which decides on motion, waits for the tune clips (T201).
 - **The user, for M1:** T118, renting an L4 for [the speed test](evidence/T117.md#for-t118).
 - **The user, for M2:** decide whether linking may join the two parts of a cut again: [what it costs](evidence/T216.md#every-cut). It needs a new task. Also, four doubts left in [who is who](evidence/T213.md#limits). They can change [the score](evidence/T214.md#limits) a little.

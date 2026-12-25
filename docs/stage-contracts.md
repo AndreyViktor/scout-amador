@@ -193,6 +193,15 @@ Anything else is rejected, with the reasons. Nothing is repaired silently.
 - **Refused, and nothing is added:** an unknown game, a time below 0, a length without a single frame, a clip that would end after the game, a source file with fewer frames than when it was added, and a clip that already exists. A second clip from the same frame counts as existing, even with another length.
 - **Limits:** the game's vest colours and goals aren't copied. In a file with a slightly uneven frame rate, the first frame can differ from the number in the id, or the clip can be refused. A 29.97 fps clip longer than about 16 s repeats a frame now and then: [check](evidence/T108.md).
 
+### The moments to label
+
+`scout moments <game>` chooses the moments to label in a game and cuts each one as `scout clip` does. The game is one of [the registry](data-model.md#the-game-registry), added with `scout games add` under its date. **Settings:** `moments`, from `configs/default.yaml` only. No stage reads it. [Why it works this way](decisions/024-moments-to-label.md).
+
+- **The rule:** the game is divided into as many equal parts as there are moments, and each moment is in the middle of its part. A train game gives short bursts, and a tune or holdout game gives fewer, longer clips. Only the length, the frame rate and the place count, never what the video shows.
+- **Running it again** cuts only what is missing. A clip that is already there with the same start and length is kept, also if `scout clip` made it.
+- **A game without some of its files** is cut from those it has, and the output names the others.
+- **Refused, and nothing is cut:** no registry, a game that isn't in it under that id (a clip or one part of a game, for example), a file that isn't that game's, files out of playing order, a game too short for its moments, and another clip under the id of a moment.
+
 ### Label tool
 
 `scout label <clip>` opens the browser tool on this computer only. It starts from the saved labels, or from a draft if there are none. Every change is saved and logged at once. "Next unreviewed" goes to interpolated positions first. The frames of a clip in several files are numbered over the whole clip.

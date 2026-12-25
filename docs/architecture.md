@@ -83,7 +83,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | `evaluation/` | Ball scoring by zone, attack clips against a list, possession by team and by player, tracking and linking against a list of who is who | Event metrics |
 | `render/` | Drawing on frames | |
 | `storage/` | Game workspaces, the game registry and the rule of the split | Storage interface and OneDrive adapter (M1) |
-| `pipeline/` | Stages, runner, applying corrections, benchmark, speed test, adding games, splitting them and refusing holdout ones, cutting clips for labelling, overlay, attack clips and their score, possession score, player score, drafting clips, exporting labels, cleaning old runs | |
+| `pipeline/` | Stages, runner, applying corrections, benchmark, speed test, adding games, splitting them and refusing holdout ones, cutting clips for labelling and choosing their moments, overlay, attack clips and their score, possession score, player score, drafting clips, exporting labels, cleaning old runs | |
 | `cli/` | The `scout` command | |
 
 ## Stack
@@ -130,6 +130,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | [021](decisions/021-review-order.md) | Review first the doubts that could change the most events | Accepted |
 | [022](decisions/022-cut-by-colour.md) | A stage of its own cuts a tracklet where the shirt changes colour | Accepted |
 | [023](decisions/023-game-split.md) | The split follows a hash of the date, and a saved place never changes | Accepted |
+| [024](decisions/024-moments-to-label.md) | The moments to label are evenly spaced, whatever they show | Accepted |
 
 ## Where later features plug in
 
