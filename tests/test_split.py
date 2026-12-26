@@ -353,6 +353,36 @@ def test_what_is_not_from_a_holdout_game_is_allowed(root: Path):
     refuse_holdout(_workspace(root, "loop-b", cut_from="loop-a"))
 
 
+def test_training_refuses_every_way_to_recognise_a_tune_or_holdout_game(root: Path):
+    from scout_amador.pipeline.split import refuse_unless_train
+
+    _split(root)
+    tune = "2027-01-05"
+    for game, place in [(tune, "tune"), (HOLDOUT, "holdout")]:
+        refused = [
+            _workspace(root, f"{place}-file", root / "incoming" / game / "GOPR0001.MP4"),
+            _workspace(root, f"{place}-cut-again", cut_from=f"{place}-file"),
+            _workspace(root, f"{game}-part1"),  # encoded again
+            _workspace(root, f"{place}-orphan", cut_from=game),  # its game isn't in games/
+        ]
+        for ws in refused:
+            with pytest.raises(ScoutError, match=f"{ws.id}' is from {game}, a {place} game"):
+                refuse_unless_train(ws)
+
+
+def test_training_allows_train_games_and_what_is_outside_the_split(root: Path):
+    from scout_amador.pipeline.split import refuse_unless_train
+
+    before_the_split = _workspace(root, "early", cut_from="2027-01-05")
+    refuse_unless_train(before_the_split)  # no registry yet
+    _split(root)
+    refuse_unless_train(_workspace(root, "clip01"))
+    refuse_unless_train(_workspace(root, "2027-01-051"))
+    refuse_unless_train(_workspace(root, "train", root / "incoming" / TRAIN / "GOPR0001.MP4"))
+    refuse_unless_train(_workspace(root, "loop-a", cut_from="loop-b"))
+    refuse_unless_train(_workspace(root, "loop-b", cut_from="loop-a"))
+
+
 def test_a_holdout_clip_can_still_be_listed_and_labelled(root: Path, monkeypatch):
     from scout_amador.cli.main import app
     from scout_amador.pipeline.label import open_session

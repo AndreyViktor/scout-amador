@@ -83,7 +83,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | `evaluation/` | Ball scoring by zone, attack clips against a list, possession by team and by player, tracking and linking against a list of who is who | Event metrics |
 | `render/` | Drawing on frames | |
 | `storage/` | Game workspaces, the game registry and the rule of the split | Storage interface and OneDrive adapter (M1) |
-| `pipeline/` | Stages, runner, applying corrections, preparing the doubts to review, benchmark, speed test, adding games, splitting them and refusing holdout ones, cutting clips for labelling and choosing their moments, overlay, attack clips and their score, possession score, player score, drafting clips, exporting labels, cleaning old runs | |
+| `pipeline/` | Stages, runner, applying corrections, preparing the doubts to review, benchmark, speed test, adding games, splitting them and refusing those a command may not use, cutting clips for labelling and choosing their moments, overlay, attack clips and their score, possession score, player score, drafting clips, exporting labels, cleaning old runs | |
 | `cli/` | The `scout` command | |
 
 ## Stack

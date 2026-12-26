@@ -6,7 +6,7 @@ How quality is measured. Results are in [evidence/](evidence/README.md).
 
 Whole games are split before any labelling: **5 tune, 5 holdout, and all the others train**. `scout games split` does it, [by a hash of the date](decisions/023-game-split.md), and saves it in `data/`, out of git.
 
-- **Train:** training labels come only from these. Every game gives a few one-second bursts. A tune or holdout game gives two 15 s clips instead. `scout moments` [chooses them](stage-contracts.md#the-moments-to-label) without looking at the video.
+- **Train:** training labels come only from these, and `scout export` [refuses tune and holdout games](stage-contracts.md#the-split). Every game gives a few one-second bursts. A tune or holdout game gives two 15 s clips instead. `scout moments` [chooses them](stage-contracts.md#the-moments-to-label) without looking at the video.
 - **Tune:** choosing settings, thresholds and models. All experiments report on these.
 - **Holdout:** scored once, at the end of a milestone. Never used to choose anything. The commands that tune or train [refuse these games](stage-contracts.md#the-split).
 - The games that clip01, tabela, longer_video and go010934 come from are never in the holdout set, because the engine was built or tuned while looking at them. Nor is 2026-11-11, on which rules were compared.

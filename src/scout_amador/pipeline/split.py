@@ -1,4 +1,7 @@
-"""Give every game its place in the split, and keep holdout games out of tuning and training (ADR-023)."""
+"""Give every game its place in the split, and refuse the games a command may not use (ADR-023).
+
+Holdout games are kept out of tuning and training, and tune games out of training.
+"""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -7,6 +10,7 @@ from scout_amador.core.config import SplitConfig
 from scout_amador.core.errors import ScoutError
 from scout_amador.storage.games import (
     GameFile,
+    Place,
     RegisteredGame,
     Registry,
     choose_places,
@@ -69,22 +73,41 @@ def _refuse_shared_videos(games: list[RegisteredGame]) -> None:
 
 
 def refuse_holdout(ws: Workspace) -> None:
-    """Stop if the game or clip is from a holdout game. Whatever tunes or trains calls this first."""
+    """Stop if the game or clip is from a holdout game. Whatever tunes calls this first."""
+    if game := _origin(ws, "holdout"):
+        raise ScoutError(f"{ws.id!r} is from {game.id}, a holdout game: never tune or train on it")
+
+
+def refuse_unless_train(ws: Workspace) -> None:
+    """Stop if the game or clip is from a holdout or tune game. Whatever makes training data calls this first.
+
+    What isn't from any game in the split is allowed, such as clip01.
+    """
+    refuse_holdout(ws)
+    if game := _origin(ws, "tune"):
+        raise ScoutError(
+            f"{ws.id!r} is from {game.id}, a tune game: training labels come only from train games"
+        )
+
+
+def _origin(ws: Workspace, place: Place) -> RegisteredGame | None:
+    """The game with this place in the split that the game or clip is from, also through other clips."""
     registry = Registry.load(ws.root)
     if registry is None:
-        return
-    holdout = [g for g in registry.games if g.place == "holdout"]
+        return None
+    games = [g for g in registry.games if g.place == place]
     known = Workspace.ids(ws.root)
     name, seen = ws.id, set()
     while name not in seen:
         seen.add(name)
         info = Workspace.open(ws.root, name).info if name in known else None
         prints = {f.fingerprint for f in info.files} if info else set()
-        for game in holdout:
+        for game in games:
             # The id also covers a game that was encoded again, or that is no longer in games/.
             named = name == game.id or name.startswith(f"{game.id}-")
             if named or prints & {f.fingerprint for f in game.files}:
-                raise ScoutError(f"{ws.id!r} is from {game.id}, a holdout game: never tune or train on it")
+                return game
         if info is None or info.cut_from is None:
-            return
+            return None
         name = info.cut_from.game
+    return None

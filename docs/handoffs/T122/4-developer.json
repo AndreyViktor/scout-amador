@@ -1,0 +1,45 @@
+{
+  "version": "0.4.0",
+  "task": "T122",
+  "role": "developer",
+  "summary": "scout export refuses clips of tune games as well as holdout ones, in both formats and before writing. Train clips and clips outside the split still export, and the commands that tune are unchanged.",
+  "evidence": [
+    "docs/evidence/T122.md"
+  ],
+  "decisions": [
+    "refuse_unless_train calls refuse_holdout first, so a clip that matches both places gets the holdout message",
+    "The private helper _origin takes one place and holds the search that refuse_holdout had, with no change in what it recognises"
+  ],
+  "deviations": [],
+  "components": [
+    {
+      "path": "src/scout_amador/pipeline/split.py",
+      "symbols": [
+        "refuse_unless_train",
+        "refuse_holdout",
+        "_origin"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/export.py",
+      "symbols": [
+        "_read_labels"
+      ]
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_split.py",
+      "symbols": [
+        "test_training_refuses_every_way_to_recognise_a_tune_or_holdout_game",
+        "test_training_allows_train_games_and_what_is_outside_the_split"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_split.py",
+      "reason": "Adds the two direct tests of refuse_unless_train that the plan asks of the developer. No existing test changed."
+    }
+  ]
+}
