@@ -1,0 +1,41 @@
+{
+  "version": "0.4.0",
+  "task": "T122",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved, with no findings. In a scratch copy I broke the rule in six ways: export with the holdout guard only, the training guard without holdout, the holdout guard taking tune too, train refused, the guard called after writing, and the tuning commands on the training guard. Tests failed each time, for the right reason. I also ran both guards, without writing, on every game and clip in data/ beside the real registry: refuse_unless_train refused all those of tune and holdout games and allowed all the others, clip01 included, and refuse_holdout still allowed the tune ones. That covers part of the last limit in docs/evidence/T122.md. The 120 tests the evidence names passed here too, none skipped. Notes that don't block: (1) docs/evidence/T107.md still says that export accepts tune games, on purpose, because old evidence isn't edited. (2) An export reads the registry twice, once for each place, which costs nothing that matters.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_export.py: test_a_clip_of_a_tune_or_holdout_game_is_refused_and_nothing_is_written, tune cases. The clip has labels and frames, so it could be exported, and the test compares every file of the data folder before and after. Both formats failed at 4b6ee95 because export wrote the folder. They fail again if export calls refuse_holdout, or if the guard runs after writing."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "The holdout cases of the same test, in both formats, and test_commands_that_tune_or_train_refuse_a_holdout_clip, which didn't change. Both fail if refuse_unless_train doesn't call refuse_holdout."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "tests/test_export.py: test_a_train_clip_and_a_clip_outside_the_split_still_export, in both formats with a registry present. Its train cases fail if train is refused. The two footage tests of clip01 passed here beside the real registry, writing to a temporary folder."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "tests/test_split.py: test_commands_that_tune_still_accept_a_tune_clip fails for all four commands if they use refuse_unless_train. If refuse_holdout itself took tune games, test_what_is_not_from_a_holdout_game_is_allowed would fail."
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_export.py",
+      "approved": true,
+      "reason": "The tester gave _clip an optional cut_from, which leaves the clip of the existing tests as it was, and added a helper and two tests. No existing test or assertion changed."
+    },
+    {
+      "path": "tests/test_split.py",
+      "approved": true,
+      "reason": "The tester added the test of C4, and the developer two direct tests of refuse_unless_train. Both ranges only add lines."
+    }
+  ]
+}
