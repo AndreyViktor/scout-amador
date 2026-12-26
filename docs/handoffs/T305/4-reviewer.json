@@ -1,0 +1,86 @@
+{
+  "version": "0.4.0",
+  "task": "T305",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "I repeated the real path on a temporary copy of the registry and the labelled clips, now removed: both sets have the same games and clips on each side, RF-DETR's set is the same byte for byte as with the code from before the task, a second WASB set is the same as the first, and all the amounts are those of docs/evidence/T305.md. In 8 samples drawn at random the ball is at its label in the 3 images, though faint in some. A shorter training of mine gave weights that scout bench loaded, with the sha256 of training.json. With the published weights, the detector's heat differs from before by less than 0.000001, because the input is no longer copied into one block: no effect on use. I broke seven things in the training: five passed all the tests, see R1 and R2. The code is right today. test_a_short_training_learns_where_the_ball_is depends a little on the seed: it is fixed, and 6 of 7 others I tried pass too. Not checked: Colab, a GPU and workers above 0.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "test_both_sets_have_the_same_clips_on_each_side_and_wasbs_reader_opens_them passes, and I built both sets from a copy of the real bursts: same games and clips on each side. The test also shows that no tune, holdout or outside clip gets in"
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "test_each_image_has_its_own_ball_where_the_dot_is, test_no_sample_crosses_a_gap, test_the_first_window_holds_the_ball_nearest_to_the_middle_frame, test_a_ball_that_leaves_the_window_is_no_ball_there. On the real bursts a second set was identical, and 8 samples I looked at have the ball at the label"
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "test_wasb_training_set_trains_weights_that_bench_loads, unchanged since the RED. My own run on real bursts gave the three files, and results.json has the sha256 of training.json. Nothing in the path reads the published weights"
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "The tests of the wanted heat, the loss by hand, the mirrored sample, the short training, the weights kept and the loss that is never a number. I read _learn, _check and train_wasb: the right side is learnt from and the other one checks"
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "test_the_notebook_installs_from_the_lockfile_and_stays_in_the_session and test_the_notebooks_own_line_trains. I read every cell: OUT is named once, nothing leaves the session. It hasn't run on Colab, which the evidence says and T306 covers"
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "test_a_refused_set_leaves_the_earlier_one and test_a_refused_training_writes_nothing compare all files before and after, with a case for each refusal of the plan"
+    },
+    {
+      "criterion": "C7",
+      "status": "proven",
+      "evidence": "tests/test_training.py, tests/test_wasb.py and tests/test_bench.py are unchanged and pass. RF-DETR's set of the real bursts is byte for byte the same with the code of 8bc0dac and of 3b3147f"
+    },
+    {
+      "criterion": "C8",
+      "status": "proven",
+      "evidence": "docs/evidence/T305.md: I got the same amounts for the set, and a shorter training and scout bench also worked on real bursts. ADR-029, stage-contracts.md, data-model.md and status.md agree with the code, and say that the training starts from nothing"
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "medium",
+      "category": "missing_coverage",
+      "origin": "testing",
+      "criterion": "C3",
+      "file": "tests/test_wasb_training.py",
+      "problem": "No test notices if scout train learns from the wrong side. In pipeline/training.py I passed samples['valid'] to learn from and samples['train'] to check with, and all 34 tests of the file passed. WASB would then learn from the 7 check games and not the 29 others, with no error, and its comparison with RF-DETR would be wrong. The code is right today.",
+      "correction": "Replace train_wasb with a fake that keeps what it is given, run scout train on a made-up set, and expect the images to learn from to be in train/ and the ones that check to be in valid/.",
+      "cause": {
+        "description": "The tests of scout train look only at the files it writes, and those of train_wasb call it directly with their own samples",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R2",
+      "severity": "medium",
+      "category": "missing_coverage",
+      "origin": "testing",
+      "criterion": "C4",
+      "file": "tests/test_wasb_training.py",
+      "problem": "Four parts of the training in detection/wasb_training.py can break with all 34 tests passing. I tried each: images left in BGR, while scout bench gives the network RGB; the loss on valid/ worked out without net.eval(), which also lets those images change the network; the samples no longer shuffled; and no sample mirrored. The first two would give worse weights or keep the wrong epoch, with no error. The code is right today.",
+      "correction": "Read back a sample with a dot of one pure colour and expect it in the channel that Wasb gives it. Check that _check leaves every value of the network's state_dict as it was. Check that the loader of train/ shuffles and mirrors, and that the one of valid/ does neither.",
+      "cause": {
+        "description": "The made-up dots are white, _check is replaced in the tests that choose the weights, and the short training learns well enough without these parts",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_wasb_training.py",
+      "approved": true,
+      "reason": "The tester's test is the same, line by line. The change adds the tests that the tester left to the developer, their imports and helpers, and updates the docstring"
+    }
+  ]
+}
