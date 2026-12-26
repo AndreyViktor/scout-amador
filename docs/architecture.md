@@ -132,6 +132,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | [023](decisions/023-game-split.md) | The split follows a hash of the date, and a saved place never changes | Accepted |
 | [024](decisions/024-moments-to-label.md) | The moments to label are evenly spaced, whatever they show | Accepted |
 | [025](decisions/025-answers-to-doubts.md) | Every doubt takes yes, no or "I don't know" | Accepted |
+| [026](decisions/026-first-training-set.md) | The first training uses 50 bursts | Accepted |
 
 ## Where later features plug in
 

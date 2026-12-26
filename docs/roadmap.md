@@ -18,7 +18,7 @@ Comes before M1. A clip each time the ball gets near a goal, over a full game, w
 
 Labelled frames from our own games: take them from the external drive, [split them](evaluation.md#splits), cut clips, let Opus draft the labels, review them, and export them for training. The first speed test on an L4 is here too, because the cost of a game is still an estimate. [Tasks](TASKS.md#m1-data).
 
-**Done when** there are about 4,000 labelled training frames, as roughly 130 one-second bursts spread over all the train games, and labelled clips for the holdout games.
+**Done when** there are 50 labelled one-second bursts spread over the train games, [enough for the first training](decisions/026-first-training-set.md), and labelled clips for the holdout games. The other 94 bursts wait for its result.
 
 ## M2 Tracking without training
 

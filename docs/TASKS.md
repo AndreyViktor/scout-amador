@@ -43,7 +43,7 @@ The last two steps of [the plan](plans/attack-clips.md#steps).
 | T110 | DONE | T109 | Run that over the 40 games, straight from the external drive, where they all are. In a normal session, because it writes to `data/` | [The amounts in the roadmap](roadmap.md#m1-data) are cut. [Evidências](evidence/T110.md) |
 | T111 | DONE | – | `scout draft <clip>` runs Opus in an empty workspace, with [the command that worked](evidence/2026-12-opus-drafting.md#the-command-that-worked) and a prompt that states [the format](stage-contracts.md#draft-import), then imports the result. It takes several clips, and skips those already drafted | Tests with a fake `claude` cover a good draft, a bad one, and a run that stops partway. [Evidências](evidence/T111.md) |
 | T112 | DONE | T111 | A few test drafts on the user's Claude subscription, of clip01, and how much of the limit a clip uses | Evidence says how well the draft matches clip01's labels, and what share of the limit it used. [Evidências](evidence/T112.md) |
-| T113 | BLOCKED | T110, T112 | [AGUARDA_HUMANO] Draft the training bursts in batches that fit the limit, and review them in `scout label` | Every burst is reviewed |
+| T113 | DONE | T110, T112 | Draft 50 training bursts in batches that fit the limit, and review them: enough for [the first training](decisions/026-first-training-set.md) | Every one of the 50 is reviewed. [Evidências](evidence/2026-12-first-bursts.md) |
 | T114 | BLOCKED | T110, T112 | [AGUARDA_HUMANO] Draft and review the holdout clips | Every frame is reviewed, and [the zones](evaluation.md#zones) are named |
 | T115 | DONE | – | `scout export` to COCO, for box detectors. Labels hold the ball's centre but not its size, so settle which box to write | clip01 exports, and a COCO reader finds the ball where the labels say. [Evidências](evidence/T115.md) |
 | T116 | DONE | T115 | `scout export` to WASB's format | WASB's own reader finds the ball where the labels say. [Evidências](evidence/T116.md) |
@@ -51,6 +51,7 @@ The last two steps of [the plan](plans/attack-clips.md#steps).
 | T118 | BLOCKED | T117 | [AGUARDA_HUMANO] Rent an L4, on Colab or serverless, and run the test and `make check` on it | Evidence has the measured speed and cost, in place of [the estimate](evidence/2026-12-gpu-costs.md), and says whether the tests pass on Linux |
 | T119 | DONE | T112 | `scout draft` leaves nothing behind: `claude` works, temporary files included, in a folder that is always removed, also when it fails or is stopped. One draft left 2.1 GB in `/tmp`: [what happened](evidence/T112.md) | Tests with the fake `claude` show that its temporary files are gone after a good draft, a refused one and an interrupted one. [Evidências](evidence/T119.md) |
 | T120 | DONE | T108 | A clip starts on the frame its id says also in a file whose video starts later than its sound: finding T108/4#R1 in [FINDINGS.md](FINDINGS.md) | A test with a video track that starts 0.1 s late fails before and passes after. [Evidências](evidence/T120.md) |
+| T121 | DEFERRED | T113, T304 | Draft and review the other 94 training bursts, only if T304 or T307 shows that [more labels could help](decisions/026-first-training-set.md) | Every burst is reviewed |
 
 ## M2 Tracking without training
 

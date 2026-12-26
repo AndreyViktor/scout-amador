@@ -75,7 +75,7 @@
 - **The user, now:** try the page of T405: `scout run tabela`, then `scout review tabela`. Only its server and its clips have tests: [what to look at](evidence/T405.md#to-try-by-hand). Timing a full game is T406, which waits for T402.
 - **The user, when possible:** the original of `GO010915.MP4`, of 2026-09-02, which [can't be read](evidence/T109.md#two-recordings-to-copy-again). OneDrive has the same size, so copying it again won't help. 2026-09-23 has two frame rates. Both games are train, and are left out of the cutting for now.
 - **The user, now:** T201. All 10 tune clips are drafted and wait for a review.
-- **The user, then Claude in a normal session:** T113. Fifty bursts are drafted and [reviewed](evidence/2026-12-first-bursts.md#the-second-batch-and-the-tune-clips). The other 94 need a yes, because of [what they use of the subscription](evidence/2026-12-first-bursts.md#what-the-rest-would-use).
+- **Nothing to do for the training bursts:** 50 are [reviewed](evidence/2026-12-first-bursts.md#the-second-batch-and-the-tune-clips), and the first training [uses those](decisions/026-first-training-set.md). The other 94 (T121) wait for its result.
 - **Claude, with [Flexus](flexus.md):** T104 and T301 can start. T104 matters less now that every game is on the drive. T301 needs the training packages, which are installed on this Mac: `uv sync --group train`. A plain `uv sync`, as in `make setup`, removes them. T207 can wait: WASB's published weights [almost never find the ball here](evidence/2026-12-wasb-first-look.md), so it needs training (T305). T206, which decides on motion, waits for the tune clips (T201).
 - **The user, for M1:** T118, renting an L4 for [the speed test](evidence/T117.md#for-t118).
 - **The user, for M2:** five doubts left in [who is who](evidence/T213.md#limits): the four listed there, and a new one on tabela, where #28 and #47 are one person from 24.5 to 25.3 s, in shirts of different colours. They decide whether [most of the wrong joins left](evidence/T217.md#why-a-cut-makes-other-wrong-joins) are really wrong.
@@ -92,7 +92,6 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 | Attack clips have only been tried on full games at one venue. The game of 2026-09-09 is at another one, by its picture | None yet |
 | Footage must be on a local drive. All of the 2026 games are on the external one, copied from OneDrive by hand | T105 |
 | The copy of the labels on the Mac, in `../scout-amador-backup`, is made by hand | None yet |
-| Nothing forces Claude to keep its temporary files in the draft's folder, which is removed. [The prompt asks for it](evidence/T119.md#limits), but no real draft has run with that prompt: look at `/tmp` after the next one | T113 |
 | Nothing has run on Linux or CUDA. The lockfile covers it, untested | T118 |
 | At a few looks per second the path search fills no gaps, and mostly picks the strongest candidate: [why](evidence/T204.md#what-the-divided-price-does) | None yet |
 | Motion candidates are saved but not used by default. With them the search [doesn't pick the ball in the air](evidence/T205.md), though it is often there | T206, T207 |
