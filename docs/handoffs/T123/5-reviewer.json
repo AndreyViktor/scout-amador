@@ -1,0 +1,95 @@
+{
+  "version": "0.4.0",
+  "task": "T123",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved. I made two videos again from real clips, a burst and a 15 s tune clip, in a temporary folder since removed: all 480 frames of the clips were in their place, and every picture's time was n / 30 s. I applied the confirmation's rule in memory to all the drafts in data/: each of the 11,038 frames got its draft's own word. I ran the page's script in Node with my own stand-in for the browser: the ring on each frame, both loops, slow motion, stepping, V, a confirmation with an edit still unsaved, its undo, and a save that fails. Only R2 came out of it. Of 12 changes to the code, the tests caught 11, and the other is R1. The tests that need a port ran only in the Runner's gate. Nobody has used the page in a real browser: headless Brave doesn't start in the sandbox. docs/status.md says so, and the evidence says what to try.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "test_the_video_has_the_game_around_the_clip and test_a_long_clip_keeps_its_place_with_the_default_seconds_around_it pass here, and fail if the part after the clip starts a frame late or the start ignores the game's limits. On 2026-01-21-068471 and 2026-01-28-027138 I found no frame out of place, as docs/evidence/T123.md says."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "test_a_clip_without_its_game_plays_alone (video or folder missing), test_a_clip_that_was_not_cut_from_a_game_plays_alone and test_a_clip_without_its_own_video_still_opens pass here."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "test_confirm_rest_gives_each_unreviewed_frame_the_drafts_word (the RED, unchanged) and the four tests after it pass here. They fail if a reviewed frame is touched, if out is ignored, if a filled position beats the draft, or if nothing is logged. The rule gives the draft's own word on every real draft."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "test_the_command_opens_clips_in_order_and_removes_the_videos and test_an_unknown_clip_is_refused_before_any_frame_is_extracted pass here. test_the_server_keeps_the_clips_apart_and_refuses_other_websites needs a port and passed in the Runner's gate at 530483a."
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "I read ui.html against the plan and ran its script in Node with a stand-in for the browser: each control does what the criterion asks. test_the_server_serves_the_tool_and_refuses_other_sites checks that they are in the page. docs/evidence/T123.md says plainly that their behaviour has no test and that no real browser was used."
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "docs/evidence/T123.md, section To try by hand: the command, each key and what should be seen, with slow motion, a clip without its game and undoing a confirmation. The keys match ui.html."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "medium",
+      "category": "missing_coverage",
+      "origin": "testing",
+      "criterion": "C3",
+      "file": "tests/test_label_page.py",
+      "problem": "No test confirms a frame whose position came from one draft while the page shows another draft that says out or hidden there. The plan lists this case: what is on screen is what is confirmed. I took the check `not from_draft` out of the out branch of _confirmed, and the tests of this file that need no port still passed. With that change, C would erase the position and save the frame as out. The code is right today. It can happen on a clip with several drafts, such as clip01, which has four.",
+      "correction": "Save labels that start from one draft, open the clip with another whose word for those frames is out and hidden, confirm, and expect the positions kept and the frames visible.",
+      "cause": {
+        "description": "Every test of the confirmation has a single draft, so a position from a draft never meets a different word.",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R2",
+      "severity": "low",
+      "category": "implementation_defect",
+      "origin": "implementation",
+      "criterion": "C5",
+      "file": "src/scout_amador/review/label_server/ui.html",
+      "problem": "If the person presses a key or clicks before the video is ready, V opens it later with neither `All of it` nor `Only the clip` lit, although it is playing all of it. The buttons are lit only by setLoop, which runs only when the video starts by itself. I reproduced it by running the page's script in Node. Pressing 1 or 2 puts it right.",
+      "correction": "Light the button of the current loop from the start, for example with the class `on` already on the first button in the page.",
+      "cause": {
+        "description": "show(true) doesn't set the loop buttons, and the loadeddata handler calls setLoop only when nothing was touched.",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R3",
+      "severity": "note",
+      "category": "unnecessary_code",
+      "origin": "implementation",
+      "criterion": "C3",
+      "file": "src/scout_amador/review/label_server/ui.html",
+      "problem": "The rule of the confirmation is written twice, in _confirmed and in seen. I compared the two and they agree in every branch, and comments in both say to change them together. No test would notice if they drifted apart.",
+      "correction": "None needed now. If the rule changes, the server could send what each frame would become.",
+      "cause": {
+        "description": "The page shows beforehand what C will do, and only the server may decide it.",
+        "basis": "assessed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_label_page.py",
+      "approved": true,
+      "reason": "Only new cases after the tester's test, which is unchanged. The helper clip_with_draft gained an optional name with the old one as default."
+    },
+    {
+      "path": "tests/test_labels.py",
+      "approved": true,
+      "reason": "Only the new addresses, the list of sessions and the clip's id in the fixture. Every refusal it checked is still checked, and it also looks for the video and its buttons."
+    }
+  ]
+}
