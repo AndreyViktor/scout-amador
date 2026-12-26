@@ -1,0 +1,142 @@
+{
+  "version": "0.4.0",
+  "task": "T122",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "`scout export` refuses a clip of a tune game in both formats, coco and wasb, with a ScoutError that names the clip and the game and says it is a tune game. Nothing is written.",
+      "verification": "RED in tests/test_export.py: a clip with reviewed labels and its frames, cut from a tune game of a made-up registry, is exported with each format. Today both exit 0 and write the folder. The test compares every file of the data folder before and after with `_files`."
+    },
+    {
+      "id": "C2",
+      "criterion": "`scout export` still refuses a clip of a holdout game in both formats, and nothing is written.",
+      "verification": "The same test with place holdout, which already passes today. test_commands_that_tune_or_train_refuse_a_holdout_clip in tests/test_split.py passes unchanged."
+    },
+    {
+      "id": "C3",
+      "criterion": "With a registry present, a train clip and a clip whose game isn't in the split, such as clip01, still export in both formats.",
+      "verification": "New test in tests/test_export.py with the same registry: a clip cut from the train game, and one without `cut_from`, exit 0 and write all 12 images in each format. Both pass today and fail if the rule refuses too much. The two footage tests of clip01 also pass where data/ has the clip, beside the real registry."
+    },
+    {
+      "id": "C4",
+      "criterion": "The commands that tune, `scout bench` and the three score commands, still accept tune games, as docs/evaluation.md says.",
+      "verification": "New test in tests/test_split.py: on a bare clip cut from a tune game, the commands of COMMANDS other than export stop at what the clip lacks, not at the split. It fails if someone puts the tune rule in `refuse_holdout`."
+    }
+  ],
+  "steps": [
+    "Tester: in tests/test_export.py, add C1, C2 and C3. Reuse `_clip`, `_export`, `_files` and `both_formats`. Give the clip its `cut_from` with an optional argument of `_clip`, or by writing game.json again, and save a `Registry` with one made-up game of each place (dates in 2027, `files=[]`).",
+    "Tester: in tests/test_split.py, add C4 as a new test, with `_split`, `_workspace` and COMMANDS. 2027-01-05 is a tune game there. Leave the existing tests alone.",
+    "Developer: in pipeline/split.py, move the search of `refuse_holdout` for the game a clip comes from to a private helper that takes the places to look for and returns the game or None. `refuse_holdout` keeps its behaviour and its message.",
+    "Developer: add `refuse_unless_train(ws)` next to it: it refuses holdout with the message of `refuse_holdout`, and tune with its own, such as `'x' is from <game>, a tune game: training labels come only from train games`.",
+    "Developer: in pipeline/export.py, `_read_labels` calls `refuse_unless_train` in place of `refuse_holdout`. It is the first thing both formats do, so nothing is written before it.",
+    "Developer: add a direct test of `refuse_unless_train` for the other ways to recognise a tune game: by its file, by its id, and through another clip. Follow test_every_way_to_recognise_a_holdout_game.",
+    "Developer: update the docs in `files`, write docs/evidence/T122.md and link it in the T122 row as [Evidências](evidence/T122.md)."
+  ],
+  "files": [
+    {
+      "path": "tests/test_export.py",
+      "symbols": ["_clip", "_export", "_files", "both_formats"],
+      "reason": "RED of C1, and the guards of C2 and C3"
+    },
+    {
+      "path": "tests/test_split.py",
+      "symbols": ["COMMANDS", "_workspace", "_split"],
+      "reason": "Guard of C4, and the developer's direct test of refuse_unless_train"
+    },
+    {
+      "path": "src/scout_amador/pipeline/split.py",
+      "symbols": ["refuse_holdout", "refuse_unless_train"],
+      "reason": "The new rule, sharing the search for the clip's game. The module docstring says only holdout is kept out of training"
+    },
+    {
+      "path": "src/scout_amador/pipeline/export.py",
+      "symbols": ["_read_labels"],
+      "reason": "Calls the new rule"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "`The split`, the paragraph on refused holdout games, and `Export`, the line on what is refused: export also refuses tune games"
+    },
+    {
+      "path": "docs/evaluation.md",
+      "symbols": [],
+      "reason": "`Splits`, Train: `scout export` enforces the rule"
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "The `pipeline/` row says `refusing holdout ones`"
+    },
+    {
+      "path": "docs/evidence/T122.md",
+      "symbols": [],
+      "reason": "What checks each criterion, and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "The `scout export` line in `Done for training data (M1)`, T122 out of the next step, and its row out of `Known gaps`"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T122 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/pipeline/split.py: refuse_holdout recognises a game by file, by id and through cut_from, and stops on a loop of clips",
+    "tests/test_export.py: test_a_refused_first_export_writes_nothing runs the command with each format and checks that nothing was written",
+    "tests/test_split.py: test_commands_that_tune_or_train_refuse_a_holdout_clip goes through the command line for every command",
+    "docs/evidence/T107.md: the table of what checks each part, and the limits"
+  ],
+  "constraints": [
+    "The repo never says which real games are tune or holdout (ADR-023). Tests use made-up dates, and the evidence names no real game's place",
+    "The rule stays in pipeline/, not in cli/, so a notebook that imports the package is stopped too (ADR-023)",
+    "The tune message must not contain the word holdout, which the tests in tests/test_split.py look for",
+    "Never write in data/. The footage tests export clip01 to a temporary folder",
+    "docs/evidence/T107.md stays as it is, though its limits say that export accepts tune games: old evidence isn't edited"
+  ],
+  "dependencies": [
+    "T107: the registry and refuse_holdout",
+    "T115: scout export"
+  ],
+  "decisions": [
+    "A second function instead of a places argument on `refuse_holdout`: the four other callers don't change, and each name says its rule",
+    "Refuse what is known to be tune or holdout, instead of asking for a train game: the task wants clips whose game isn't in the split, such as clip01, to export",
+    "No option to export a tune clip anyway. The images that check a training come from train games too (T301), and scout bench reads the labels directly",
+    "No new ADR: the rule is already in docs/evaluation.md, and this only enforces it",
+    "No stage version changes: no stage calls export"
+  ],
+  "test_strategy": [
+    "The planner ran the change and the tests of C1 to C3 in a temporary copy, since removed. Before it, only the two tune cases failed, because the clip was exported. After it they passed, with test_export, test_split, test_bench and test_architecture, and the two footage tests of clip01 passed against the real data/",
+    "Use a clip that could be exported for C1. On the bare clip of tests/test_split.py a missing refusal also ends in a ScoutError, for the missing labels",
+    "Assert the message as well as the exception type, for the same reason"
+  ],
+  "edge_cases": [
+    "A tune clip that was exported before this change: it is refused and the earlier folder stays",
+    "No registry: nothing is refused, as before",
+    "A registry that can't be read: ScoutError, as before",
+    "A clip cut from another clip of a tune game, and a game added under another id from a tune game's file"
+  ],
+  "invariants": [
+    "refuse_holdout keeps its signature, its message and what it recognises",
+    "scout bench, score-attacks, score-possession and score-players accept tune games",
+    "Cutting, labelling and scout run work on tune clips"
+  ],
+  "out_of_scope": [
+    "T107/7#R1 in docs/FINDINGS.md, a replaced file whose fingerprint is forgotten: it is in T124",
+    "Removing exports made before: no workspace in data/ has an export folder today",
+    "Choosing which train games check the training, which is T301"
+  ],
+  "risks": [
+    "Like the holdout rule, this is a guard against mistakes: a clip added by hand from a tune game, encoded again and under another id, isn't recognised"
+  ]
+}
