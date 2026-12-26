@@ -1,0 +1,114 @@
+{
+  "version": "0.4.0",
+  "task": "T207",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved. I ran the clip01 benchmark and the comparison with the first look again, on a temporary copy, and every figure in docs/evidence/T207.md came out the same except the times. I read the licences at their sources. I also broke the code in 25 ways in a copy: 15 were caught. Of the 10 that weren't, 8 are in R1 and R2. The other two matter little: more windows below the frame, and a centre not weighted by the heat. No finding blocks: the code is right in each case. The temporary copies are removed, and data/ wasn't written to.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "I ran the command on a temporary copy of clip01: two entries, two candidates files, all 2,354 WASB rows without size, no people figure, positions inside the frame. test_bench_scores_rfdetr_and_wasb_side_by_side and test_wasb_gives_each_frame_its_own_candidates_once check it"
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "I ran the first look's script again with WasbNet in place of the authors' network: 3%, 8% and 26% at heat 0.5, 0.3 and 0.1, and 70%, 39%, 21% and 6% by zone, as in docs/evidence/T207.md. The strict load of the published file passes. R1 is about the tests"
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "test_wasb_gives_each_frame_its_own_candidates_once with 3, 8, 9 and 10 frames, which fails if the last group counts its old frames, and test_wasb_refuses_a_clip_of_two_frames"
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "tests/test_wasb.py. It fails when I break the distance between copies, the rule about one window, the crop in Wasb, the batches of windows or the edge of the frame. R2 is about the crop in the command"
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "I tried it by hand: scout run and scout speed refuse WASB before opening the weights, and scout attacks detects through the same run_detect. Bad names, a missing file and a text file each give a clear error. Also test_only_the_benchmark_runs_wasb, test_a_bad_name_is_refused and test_a_file_that_is_not_wasbs_weights_is_refused"
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "I read the sources again on 2026-12-26: LICENSE.md is MIT, NTT Communications 2023, hrnet.py has Microsoft's MIT header, README, MODEL_ZOO.md and GET_STARTED.md give no terms for the weights, and the dataset page has the quoted sentence. docs/evidence/T207.md and ADR-028 match them and the plan"
+    },
+    {
+      "criterion": "C7",
+      "status": "proven",
+      "evidence": "My own run on the CPU gave the same figures as docs/evidence/T207.md for both models: reachable at each step, the tracker, candidates per frame, and the table of balls that only one reaches. Only the times differ, as expected"
+    },
+    {
+      "criterion": "C8",
+      "status": "proven",
+      "evidence": "My run gave rfdetr-small@1280 60 right, 58 wrong, reachable 37.7%, as in docs/evidence/T302.md. The diff doesn't touch configs/, core/ or pipeline/detect.py, and no existing test changed its assertions"
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "medium",
+      "category": "missing_coverage",
+      "origin": "testing",
+      "criterion": "C2",
+      "file": "tests/test_wasb.py",
+      "problem": "No test notices a change in what the real network computes, or in how the weights are opened. I tried each change, with the published weights present: the net left in training mode, bilinear instead of nearest upsampling, no ReLU at the end of the bottleneck, wrong ImageNet means for green and blue, and torch.load with weights_only=False, which lets a weights file run code. All 52 tests of the two files pass each time, because every test of positions replaces forward and uses only the red channel, and the two that run the real network look only at the shape. The strict load can't see any of these. The code itself is right today: I repeated the comparison with the first look and got its figures.",
+      "correction": "In the footage test, give the published weights a fixed image made in the test, with three different colours, and compare a few heat values with those of today. Add a file whose pickle would create a marker file: Wasb refuses it with a ScoutError and the marker doesn't exist.",
+      "cause": {
+        "description": "The plan left the network's values to the evidence, which is a one-off check, and asked for no test of weights_only",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R2",
+      "severity": "medium",
+      "category": "missing_coverage",
+      "origin": "testing",
+      "criterion": "C4",
+      "file": "tests/test_bench.py",
+      "problem": "Three things between the settings and the result can break with all the tests passing. With run_benchmark giving Wasb a crop of 0 instead of detect.crop_top, a user who measures the roof crop would get the full frame for WASB and the crop for RF-DETR, with no error. With MIN_HEAT at 0.45 instead of 0.1, most balls found on clip01 would disappear, since only 3% are reachable at 0.5. Without the division by 3, the time per frame would be three times too long. The code itself is right today.",
+      "correction": "Run the bench command with WASB and detect.crop_top above 0, with a dot above the crop: it isn't found, and crop_top is in results.json. In tests/test_wasb.py, a dot with heat of about 0.2 is a candidate and one of about 0.05 isn't. Replace the clock, and expect a third of the time of one call.",
+      "cause": {
+        "description": "The crop is tested only on Wasb built by hand, the test dots are all much brighter than the least heat, and the time is only looked for in the text",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R3",
+      "severity": "low",
+      "category": "incorrect_documentation",
+      "origin": "documentation",
+      "criterion": null,
+      "file": "docs/TASKS.md",
+      "problem": "docs/status.md says that T305 waits for the user's answer about training from the published weights, but its row in docs/TASKS.md is a plain TODO that doesn't mention the question. With T207 done, nothing in the row stops Flexus from starting T305, and its planner may not see that a decision is open. ADR-028 does say that the decision is the user's.",
+      "correction": "Once the user answers, write the answer in T305's row. Until then, say in the row that the start of the training is the user's decision, or that the notebook must also work from no weights.",
+      "cause": {
+        "description": "The question was written in status.md and ADR-028 only",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R4",
+      "severity": "note",
+      "category": "defective_test",
+      "origin": "testing",
+      "criterion": "C1",
+      "file": "tests/test_bench.py",
+      "problem": "The RED failed on the import of wasb_net, before the command ran, not on the unknown model that the plan expected. It is still the missing behaviour, and the test does check the command now. Its comment that WasbNet doesn't exist yet is out of date.",
+      "correction": "None needed. Drop the comment when the file is next changed.",
+      "cause": {
+        "description": "The test needs WasbNet to save the weights",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_bench.py",
+      "approved": true,
+      "reason": "The tester only added a test. The developer added two tests with their helper and one import, and swapped the order of two imports in the tester's test. No assertion was changed or removed"
+    }
+  ]
+}
