@@ -71,7 +71,9 @@ def session(tmp_path):
     rows = blank_labels(META, draft(tmp_path, GOOD), "opus")
     (tmp_path / "frames").mkdir()
     (tmp_path / "frames" / "0.jpg").write_bytes(b"jpeg")
-    return LabelSession(rows, {"n": 4}, store.save_labels, tmp_path / "log.jsonl", tmp_path / "frames"), store
+    return LabelSession(
+        rows, {"clip": "clip1", "n": 4}, store.save_labels, tmp_path / "log.jsonl", tmp_path / "frames"
+    ), store
 
 
 def test_an_edit_is_saved_and_logged_once(session, tmp_path):
@@ -111,7 +113,7 @@ def test_bad_edits_change_nothing(session, tmp_path, change):
 
 def test_the_server_serves_the_tool_and_refuses_other_sites(session):
     s, _ = session
-    server = make_server(s, 0)
+    server = make_server([s], 0)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_address[1]}"
 
@@ -124,14 +126,19 @@ def test_the_server_serves_the_tool_and_refuses_other_sites(session):
             return e.code, e.read()
 
     try:
-        assert b"Ball label review" in call("/")[1]
-        assert len(json.loads(call("/api/data")[1])["labels"]) == 4
-        assert call("/frames/0.jpg") == (200, b"jpeg")
-        assert call("/frames/99.jpg")[0] == 404
-        assert call("/api/labels", [])[0] == 400
-        assert call("/api/labels", s.labels, Origin="http://evil.example")[0] == 403
-        assert call("/api/data", Host="evil.example")[0] == 403
-        assert json.loads(call("/api/labels", s.labels, Origin=base)[1]) == {"ok": True, "changed": 0}
+        assert b"Clips to label" in call("/")[1]
+        page = call("/c/clip1/")[1]
+        parts = [b"Ball label review", b'<video id="vid"', b'id="toVideo"', b'id="toFrames"', b'id="slow"']
+        for part in [*parts, b'data-loop="all"', b'data-loop="clip"', b'id="rest"']:
+            assert part in page
+        assert len(json.loads(call("/c/clip1/api/data")[1])["labels"]) == 4
+        assert call("/c/clip1/frames/0.jpg") == (200, b"jpeg")
+        assert call("/c/clip1/frames/99.jpg")[0] == 404
+        assert call("/c/clip1/api/labels", [])[0] == 400
+        assert call("/c/clip1/api/labels", s.labels, Origin="http://evil.example")[0] == 403
+        assert call("/c/clip1/api/data", Host="evil.example")[0] == 403
+        saved = call("/c/clip1/api/labels", s.labels, Origin=base)[1]
+        assert json.loads(saved) == {"ok": True, "changed": 0}
     finally:
         server.shutdown()
         server.server_close()

@@ -130,17 +130,25 @@ def moments(game: GameId) -> None:
 
 @app.command()
 def label(
-    game: GameId,
+    clips: Annotated[list[str], typer.Argument(metavar="CLIP", help="One clip id, or several.")],
     draft: Annotated[str | None, typer.Option(help="Draft to start from when nothing is labelled.")] = None,
     port: int = 8765,
     browser: Annotated[bool, typer.Option(help="Open the page.")] = True,
 ) -> None:
     """Review ball labels in the browser."""
-    from scout_amador.pipeline.label import open_session
+    from scout_amador.pipeline.label import open_labels
     from scout_amador.review.label_server.server import make_server
+    from scout_amador.review.made_clips import MadeClips
 
-    ws, _ = _open(game)
-    _serve(make_server(open_session(ws, draft, typer.echo), port), browser)
+    opened = [Workspace.open(data_root(), c) for c in clips]
+    # The videos are footage: they go when the page is closed.
+    with tempfile.TemporaryDirectory(prefix="scout-label-") as folder:
+        made = MadeClips(Path(folder))
+        try:
+            sessions = open_labels(opened, draft, load_config().label_page, made, typer.echo)
+            _serve(make_server(sessions, port), browser)
+        finally:
+            made.close()
 
 
 @app.command("mark-goals")

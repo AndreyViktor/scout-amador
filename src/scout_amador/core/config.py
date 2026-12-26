@@ -138,6 +138,11 @@ class ReviewPageConfig(Section):
     part_s: float = Field(gt=0, allow_inf_nan=False)
 
 
+class LabelPageConfig(Section):
+    before_s: float = Field(ge=0, allow_inf_nan=False)
+    after_s: float = Field(ge=0, allow_inf_nan=False)
+
+
 class AttacksConfig(Section):
     goals: dict[Literal["left", "right"], Annotated[Polygon, Field(min_length=3)]]
     margin: float = Field(ge=0)
@@ -211,6 +216,7 @@ class EngineConfig(Section):
     events: EventsConfig
     review: ReviewConfig
     review_page: ReviewPageConfig
+    label_page: LabelPageConfig
     attacks: AttacksConfig
     scoring: ScoringConfig
     draft: DraftConfig

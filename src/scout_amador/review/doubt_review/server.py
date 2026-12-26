@@ -12,6 +12,7 @@ from scout_amador.core.types import UNCERTAIN
 from .. import corrections
 from ..corrections import ANSWERS, DOUBT, EVENT, NO, TEAM, UNKNOWN, YES
 from ..local_server import LocalHandler
+from ..made_clips import MadeClips
 from .teams import KnownTeams
 
 UI = Path(__file__).with_name("ui.html")
@@ -39,9 +40,8 @@ class DoubtSession:
     ):
         self.game, self.doubts, self.teams = game, doubts, teams
         self.choices = [*names, UNCERTAIN]
-        self._make, self._folder, self._log = make, folder, log
-        self._saving, self._making = threading.Lock(), threading.Lock()
-        self._closed = False
+        self._make, self._clips, self._log = make, MadeClips(folder), log
+        self._saving = threading.Lock()
 
     def payload(self) -> dict:
         shown = ("kind", "time_s", "end_s", "question", "reason", "why", "parts", "answer")
@@ -61,28 +61,11 @@ class DoubtSession:
         """One part of the seconds behind a doubt, made the first time. None if there is no such part."""
         if not (0 <= doubt < len(self.doubts) and 0 <= part < self.doubts[doubt]["parts"]):
             return None
-        out = self._folder / f"{doubt}-{part}.mp4"
-        if out.exists():
-            return out
-        with self._making:
-            if self._closed:
-                raise ScoutError("the command has stopped")
-            if not out.exists():
-                tmp = self._folder / f".{doubt}-{part}.part.mp4"  # half a clip never looks finished
-                try:
-                    self._make(doubt, part, tmp)
-                    tmp.replace(out)
-                except BrokenPipeError as e:
-                    raise ScoutError("ffmpeg stopped while making the clip: see the terminal") from e
-                finally:
-                    tmp.unlink(missing_ok=True)
-        return out
+        return self._clips.get(f"{doubt}-{part}", lambda out: self._make(doubt, part, out))
 
     def close(self) -> None:
         """Wait for the clip being made, and make no more, so that the folder can go."""
-        self._closed = True
-        with self._making:
-            pass
+        self._clips.close()
 
     def update(self, new: object) -> None:
         """Save answers: a list of {doubt, answer, teams}. If any is wrong, none is saved."""

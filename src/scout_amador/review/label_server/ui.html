@@ -34,19 +34,58 @@
   footer { padding: 10px 16px 16px; }
   #timeline { width: 100%; height: 34px; cursor: pointer; border-radius: 3px; }
   #counts { margin-top: 6px; font-size: 12px; }
+  a { color: var(--ref2); }
+  .bar { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; align-items: center; }
+  .bar button.on { border-color: var(--label); color: var(--label); }
+  .bar kbd { float: none; margin-left: 5px; }
+  #box { position: relative; overflow: hidden; background: #000; border-radius: 4px; cursor: zoom-in; outline: 3px solid transparent; }
+  #box.in { outline-color: var(--label); }
+  #box.big { cursor: zoom-out; }
+  #inner { position: absolute; inset: 0; }
+  #vid { width: 100%; height: 100%; display: block; }
+  #ring { position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; border: 2px solid var(--label); border-radius: 50%; pointer-events: none; display: none; }
+  #ring.hidden { border-style: dashed; }
+  #box.big #ring { transform: scale(.45); }
+  #now { position: absolute; left: 12px; top: 10px; padding: 3px 10px; border-radius: 6px; background: #000a; font-weight: 600; pointer-events: none; }
+  #rest { width: 100%; background: #15803d; }
+  body.video .frames-only, body.frames .video-only { display: none; }
 </style>
 </head>
-<body>
+<body class="frames">
 <header>
   <h1 id="clip">Ball label review</h1>
   <span id="pos" class="muted"></span>
   <span id="badge" class="badge"></span>
   <span id="src" class="muted"></span>
   <span id="save" class="muted"></span>
+  <a id="list" href="/" hidden>All clips</a>
+  <a id="next" href="/" hidden>Next clip →</a>
 </header>
 <main>
-  <div id="stage"><canvas id="main"></canvas></div>
+  <div id="stage">
+    <div class="bar">
+      <button id="toVideo">Video <kbd>V</kbd></button>
+      <button id="toFrames">Frame by frame <kbd>V</kbd></button>
+      <span class="bar video-only" style="margin:0">
+        <button data-loop="all">All of it <kbd>1</kbd></button>
+        <button data-loop="clip">Only the clip <kbd>2</kbd></button>
+        <button id="slow">Slow motion <kbd>L</kbd></button>
+        <span class="muted">Click the video to enlarge it</span>
+      </span>
+      <span id="note" class="muted"></span>
+    </div>
+    <div id="box" class="video-only">
+      <div id="inner"><video id="vid" muted playsinline loop preload="auto"></video><div id="ring"></div></div>
+      <div id="now"></div>
+    </div>
+    <canvas id="main" class="frames-only"></canvas>
+  </div>
   <aside>
+    <div class="card">
+      <h2>The rest of the clip</h2>
+      <button id="rest">Confirm the rest as the draft says <kbd>C</kbd></button>
+      <div class="muted" style="font-size:12px;margin-top:4px">Only frames not reviewed yet. One Undo takes it all back.</div>
+    </div>
     <div class="card">
       <h2>Close-up <span class="muted" id="zf"></span></h2>
       <canvas id="zoom" width="712" height="444"></canvas>
@@ -93,27 +132,74 @@ const main = $('main'), zoom = $('zoom'), tl = $('timeline');
 
 function img(f) {
   if (f < 0 || f >= D.n) return null;
-  if (!imgs.has(f)) { const im = new Image(); im.onload = () => { if (f === cur) draw(); }; im.src = `/frames/${f}.jpg`; imgs.set(f, im); }
+  if (!imgs.has(f)) { const im = new Image(); im.onload = () => { if (f === cur) draw(); }; im.src = `frames/${f}.jpg`; imgs.set(f, im); }
   return imgs.get(f);
 }
 function pos(f) { const r = L[f]; return (r && r.x !== '' && r.x != null) ? [ +r.x, +r.y ] : null; }
 function kind(r) { return r.visibility === 'hidden' ? 'hidden' : r.visibility === 'out' ? 'out' : r.status; }
 function refNames() { return Object.keys(D.sources).filter(k => k !== D.draft); }
 
+// What confirming the rest makes of a frame, by the rule of _confirmed in server.py: change both together.
+function seen(f) {
+  const r = L[f], said = D.said[f];
+  if (r.status !== 'draft') return r.visibility;
+  if (pos(f) && r.source.includes(':')) return 'visible';
+  if (said === 'hidden' || said === 'out') return said;
+  return pos(f) ? 'visible' : null;
+}
+
 // ---------- saving
-let saveTimer;
+let saveTimer, unsaved = false, sending = Promise.resolve(), confirming = false;
 function changed() {
   $('save').textContent = 'Saving…';
+  unsaved = true;
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
-    try {
-      const r = await fetch('/api/labels', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(L) });
-      $('save').textContent = r.ok ? `Saved to ${D.labels_path}` : 'Save failed: ' + (await r.text());
-    } catch (e) { $('save').textContent = 'Save failed: server not reachable'; }
-  }, 300);
+  saveTimer = setTimeout(save, 300);
   draw();
 }
-function edit(f, fields) { undoStack.push([f, { ...L[f] }]); Object.assign(L[f], fields); changed(); }
+// One at a time, so an older save never lands after a newer one. False if the labels aren't saved.
+function save() {
+  clearTimeout(saveTimer);
+  sending = sending.then(async () => {
+    if (!unsaved) return true;
+    unsaved = false;
+    try {
+      const r = await fetch('api/labels', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(L) });
+      if (!r.ok) throw new Error(await r.text());
+      if (!unsaved) $('save').textContent = `Saved to ${D.labels_path}`;
+      return true;
+    } catch (e) {
+      unsaved = true;
+      $('save').textContent = 'Save failed: ' + (e instanceof TypeError ? 'server not reachable' : e.message);
+      return false;
+    }
+  });
+  return sending;
+}
+// While the rest is being confirmed the server's labels are about to replace these, so an edit would be lost.
+function edit(f, fields) {
+  if (confirming) return;
+  undoStack.push([[f, { ...L[f] }]]); Object.assign(L[f], fields); changed();
+}
+async function confirmRest() {
+  if (confirming) return;
+  confirming = true;
+  try {
+    if (!await save()) { note('Nothing was confirmed: the last edit could not be saved.'); return; }
+    const r = await fetch('api/confirm', { method: 'POST' });
+    if (!r.ok) throw new Error(await r.text());
+    const { changed: n, labels } = await r.json();
+    const before = labels.flatMap((row, f) => row.status !== L[f].status ? [[f, L[f]]] : []);
+    if (before.length) undoStack.push(before);
+    L = labels;
+    const left = L.filter(row => row.status === 'draft').length;
+    note(`${n} confirmed, ${left} left to review.` + (left ? ' The draft says nothing about those.' : ''));
+    if (n) $('save').textContent = `Saved to ${D.labels_path}`;
+    draw(); mark();
+  } catch (e) {
+    note('Could not confirm: ' + (e instanceof TypeError ? 'server not reachable' : e.message));
+  } finally { confirming = false; }
+}
 
 // ---------- actions
 function go(f) { cur = Math.max(0, Math.min(D.n - 1, f)); for (let i = -3; i <= 6; i++) img(cur + i); draw(); }
@@ -127,7 +213,14 @@ const act = {
   },
   hidden() { edit(cur, { visibility: 'hidden', status: L[cur].status === 'corrected' ? 'corrected' : 'confirmed' }); go(cur + 1); },
   out() { edit(cur, { x: '', y: '', visibility: 'out', status: 'confirmed', source: 'manual' }); go(cur + 1); },
-  undo() { const u = undoStack.pop(); if (u) { L[u[0]] = u[1]; cur = u[0]; changed(); } },
+  undo() {
+    if (confirming) return;
+    const u = undoStack.pop();
+    if (!u) return;
+    for (const [f, row] of u) L[f] = row;
+    if (u.length === 1 && !isVideo()) cur = u[0][0];
+    changed(); mark();
+  },
   use2() { const n = refNames()[0], p = n && D.sources[n][cur]; if (p) edit(cur, { x: p[0], y: p[1], visibility: 'visible', status: 'corrected', source: n }); },
   use3() { const p = D.detector[cur]; if (p) edit(cur, { x: p[0], y: p[1], visibility: 'visible', status: 'corrected', source: 'detector' }); },
   nextDraft() {
@@ -138,6 +231,7 @@ const act = {
     if (f < 0) alert('Every frame has been reviewed.'); else go(f);
   },
   fill() {
+    if (confirming) return;
     // Re-interpolate unreviewed frames between reviewed frames that have a position.
     const anchors = L.map((r, f) => (r.status !== 'draft' && pos(f)) ? f : -1).filter(f => f >= 0);
     if (anchors.length < 2) { alert('Review at least two frames with a ball position first.'); return; }
@@ -151,14 +245,15 @@ const act = {
     }
     if (!updates.length) { alert('No unreviewed frames between reviewed ones.'); return; }
     if (!confirm(`Re-interpolate ${updates.length} unreviewed frames between your reviewed frames?`)) return;
-    for (const [f, x, y] of updates) { undoStack.push([f, { ...L[f] }]); Object.assign(L[f], { x, y, source: 'interp_from_review' }); }
+    for (const [f, x, y] of updates) { undoStack.push([[f, { ...L[f] }]]); Object.assign(L[f], { x, y, source: 'interp_from_review' }); }
     changed();
   },
   play() {
+    if (isVideo()) { if (vid.paused) play(); else vid.pause(); return; }
     if (playing) { clearInterval(playing); playing = null; return; }
     playing = setInterval(() => { if (cur >= D.n - 1) { clearInterval(playing); playing = null; } else go(cur + 1); }, 1000 / 15);
   },
-  toggle() { showMarkers = !showMarkers; draw(); },
+  toggle() { showMarkers = !showMarkers; draw(); mark(); },
 };
 
 // ---------- drawing
@@ -182,9 +277,7 @@ function markers(ctx, toC, s) {
   const p = pos(cur);
   if (p) { const [x, y] = toC(p); crosshair(ctx, x, y, s, COL.label, L[cur].visibility === 'hidden'); }
 }
-function draw() {
-  const im = img(cur), r = L[cur];
-  // main view
+function drawMain(im, r) {
   const w = main.clientWidth, h = Math.round(w * D.height / D.width), dpr = devicePixelRatio || 1;
   if (main.width !== w * dpr) { main.width = w * dpr; main.height = h * dpr; main.style.height = h + 'px'; }
   const ctx = main.getContext('2d'), sc = main.width / D.width;
@@ -192,6 +285,10 @@ function draw() {
   if (im && im.complete) ctx.drawImage(im, 0, 0, main.width, main.height);
   markers(ctx, p => [p[0] * sc, p[1] * sc], dpr);
   if (r.visibility === 'out') { ctx.fillStyle = COL.out; ctx.font = `${16 * dpr}px system-ui`; ctx.fillText('OUT OF FRAME', 12 * dpr, 28 * dpr); }
+}
+function draw() {
+  const im = img(cur), r = L[cur];
+  if (!isVideo()) drawMain(im, r);
   // close-up around the label (or the last known position)
   let c = pos(cur); for (let i = 1; !c && i < D.n; i++) c = pos(cur - i) || pos(cur + i);
   c = c || [D.width / 2, D.height / 2];
@@ -207,7 +304,8 @@ function draw() {
   $('pos').textContent = `frame ${cur} / ${D.n - 1} · ${(cur / D.fps).toFixed(2)} s`;
   $('badge').textContent = { draft: 'unreviewed', confirmed: 'confirmed', corrected: 'corrected', hidden: "can't see", out: 'out of frame' }[k];
   $('badge').style.background = COL[k];
-  $('src').textContent = r.source ? `source: ${r.source}` : '';
+  const says = r.status === 'draft' && { hidden: "can't see it", out: 'out of frame' }[seen(cur)];
+  $('src').textContent = [r.source && `source: ${r.source}`, says && `the draft says: ${says}`].filter(Boolean).join(' · ');
   drawTimeline();
 }
 function drawTimeline() {
@@ -230,6 +328,7 @@ function drawTimeline() {
 // ---------- input
 main.addEventListener('click', e => { const b = main.getBoundingClientRect(); setXY((e.clientX - b.left) / b.width * D.width, (e.clientY - b.top) / b.height * D.height); });
 zoom.addEventListener('click', e => {
+  if (isVideo()) { stopHere(); return; }
   const b = zoom.getBoundingClientRect(), v = zoom._view;
   setXY(v.x0 + (e.clientX - b.left) / b.width * zoom.width / v.f, v.y0 + (e.clientY - b.top) / b.height * zoom.height / v.f);
 });
@@ -237,12 +336,131 @@ let dragging = false;
 tl.addEventListener('mousedown', e => { dragging = true; seekTl(e); });
 addEventListener('mousemove', e => dragging && seekTl(e));
 addEventListener('mouseup', () => dragging = false);
-function seekTl(e) { const b = tl.getBoundingClientRect(); go(Math.floor((e.clientX - b.left) / b.width * D.n)); }
-document.querySelectorAll('button[data-act]').forEach(b => b.addEventListener('click', () => act[b.dataset.act]()));
+function seekTl(e) {
+  const b = tl.getBoundingClientRect();
+  go(Math.floor((e.clientX - b.left) / b.width * D.n));
+  if (isVideo()) seek(cur);
+}
+document.querySelectorAll('button[data-act]').forEach(b => b.addEventListener('click', () => {
+  b.blur(); // or Enter would press it again
+  if (isVideo() && !IN_VIDEO.includes(b.dataset.act)) { stopHere(); return; }
+  act[b.dataset.act]();
+}));
+
+// ---------- video
+const vid = $('vid'), box = $('box'), IN_VIDEO = ['undo', 'play', 'toggle'];
+let loop = 'all', ready = false, touched = false, at = 0, exact = false;
+function note(text) { $('note').textContent = text; }
+function isVideo() { return document.body.className === 'video'; }
+function play() { vid.play().catch(() => {}); }
+// The middle of a frame of the clip, so that rounding can't show the one before it. -1 is the frame before the clip.
+function seek(f) { vid.currentTime = Math.max(0, D.clip_at_s + (f + .5) / D.fps); }
+// The clip's frame on screen: below 0 before the clip, D.n or more after it.
+function shown() { return Math.floor((at - D.clip_at_s) * D.fps + (exact ? .5 : .001)); }
+function show(video) {
+  if (video && !ready) return;
+  if (playing) act.play(); // the frame view's own player
+  document.body.className = video ? 'video' : 'frames';
+  $('toVideo').classList.toggle('on', video); $('toFrames').classList.toggle('on', !video);
+  note('');
+  if (video) { seek(cur); play(); } else { vid.pause(); go(cur); }
+}
+// While the video plays, the frame on screen is gone before the click: stop on it, and mark with the next one.
+function stopHere() { show(false); note(`Stopped on frame ${cur}: mark it now.`); }
+function setLoop(which) {
+  loop = which;
+  document.querySelectorAll('[data-loop]').forEach(b => b.classList.toggle('on', b.dataset.loop === loop));
+  if (loop === 'clip') seek(0); else vid.currentTime = 0;
+  play();
+}
+function slow() {
+  vid.playbackRate = vid.playbackRate === 1 ? .25 : 1;
+  $('slow').classList.toggle('on', vid.playbackRate !== 1);
+}
+// The mark over the video, for the frame on screen.
+function mark() {
+  if (!isVideo()) return;
+  const f = shown(), inside = f >= 0 && f < D.n, says = inside && seen(f), p = inside && showMarkers && says !== 'out' && pos(f);
+  box.classList.toggle('in', inside);
+  $('now').textContent = inside ? `Clip · frame ${f}` + ({ hidden: " · can't see it", out: ' · out of frame' }[says] || '')
+    : f < 0 ? 'Before the clip' : 'After the clip';
+  const ring = $('ring');
+  ring.style.display = p ? 'block' : 'none';
+  ring.classList.toggle('hidden', says === 'hidden');
+  if (p) { ring.style.left = p[0] / D.width * 100 + '%'; ring.style.top = p[1] / D.height * 100 + '%'; }
+  if (inside && f !== cur) go(f);
+}
+function step() {
+  mark();
+  const f = shown();
+  if (isVideo() && loop === 'clip' && !vid.paused && !vid.seeking && (f < 0 || f >= D.n)) seek(0);
+}
+function follow() {
+  if ('requestVideoFrameCallback' in vid) { // says exactly which picture is on screen
+    exact = true;
+    const next = (_, frame) => { at = frame.mediaTime; step(); vid.requestVideoFrameCallback(next); };
+    vid.requestVideoFrameCallback(next);
+  } else {
+    const next = () => { at = vid.currentTime; step(); requestAnimationFrame(next); };
+    next();
+  }
+}
+async function openVideo(next) {
+  if (D.clip_at_s === null) { note("No video: the clip's own file isn't here."); return; }
+  note('Making the video. The frames work meanwhile.');
+  // The first byte is asked for apart, because a video element can't say why it failed.
+  const part = { headers: { Range: 'bytes=0-0' } };
+  try {
+    const r = await fetch('video.mp4', part);
+    if (!r.ok) { note('No video: ' + (await r.json()).error); return; }
+  } catch (e) { note('No video: server not reachable'); return; }
+  vid.addEventListener('error', () => { ready = false; if (isVideo()) show(false); note("No video: the browser can't play it."); });
+  vid.addEventListener('loadeddata', () => {
+    ready = true;
+    follow();
+    if (touched) note('The video is ready: V.');
+    else { show(true); setLoop('all'); }
+    if (next) fetch(`/c/${next}/video.mp4`, part).catch(() => {}); // made while this one is watched
+  }, { once: true });
+  vid.src = 'video.mp4';
+}
+box.addEventListener('click', e => {
+  const b = box.getBoundingClientRect(), big = box.classList.toggle('big');
+  $('inner').style.transformOrigin = `${(e.clientX - b.left) / b.width * 100}% ${(e.clientY - b.top) / b.height * 100}%`;
+  $('inner').style.transform = big ? 'scale(3)' : '';
+});
+$('toVideo').addEventListener('click', e => { e.currentTarget.blur(); show(true); });
+$('toFrames').addEventListener('click', e => { e.currentTarget.blur(); show(false); });
+$('slow').addEventListener('click', e => { e.currentTarget.blur(); slow(); });
+$('rest').addEventListener('click', e => { e.currentTarget.blur(); confirmRest(); });
+document.querySelectorAll('[data-loop]').forEach(b => b.addEventListener('click', () => { b.blur(); setLoop(b.dataset.loop); }));
+for (const kind of ['keydown', 'mousedown']) addEventListener(kind, () => { touched = true; }, true);
+// True if the key was for the video. The keys that mark a frame wait for the frame view.
+function videoKey(k) {
+  if (k === '1') setLoop('all');
+  else if (k === '2') setLoop('clip');
+  else if (k === 'l') slow();
+  else if (k === ' ') act.play();
+  else if (k === 'arrowright' || k === 'arrowleft' || k === 'd' || k === 'a') { vid.pause(); seek(shown() + (k === 'arrowright' || k === 'd' ? 1 : -1)); }
+  else if (['enter', 'h', 'o', '3', 'n', 'f'].includes(k)) note('Press V to mark frame by frame.');
+  else return false;
+  return true;
+}
+
+// ---------- leaving
+for (const id of ['list', 'next']) $(id).addEventListener('click', async e => {
+  e.preventDefault();
+  const to = e.currentTarget.href;
+  if (await save()) location.href = to;
+});
+addEventListener('beforeunload', e => { if (unsaved) e.preventDefault(); });
 addEventListener('keydown', e => {
-  if (e.metaKey || e.ctrlKey) return;
+  if (e.metaKey || e.ctrlKey || !D) return;
   const step = e.shiftKey ? 10 : 1, k = e.key.toLowerCase();
-  if (k === 'arrowright' || k === 'd') go(cur + step);
+  if (isVideo() && videoKey(k)) { e.preventDefault(); return; }
+  if (k === 'v') show(!isVideo());
+  else if (k === 'c') { if (!e.repeat) confirmRest(); }
+  else if (k === 'arrowright' || k === 'd') go(cur + step);
   else if (k === 'arrowleft' || k === 'a') go(cur - step);
   else if (k === 'enter' || k === ' ') act.confirm();
   else if (k === 'h') act.hidden();
@@ -262,13 +480,19 @@ addEventListener('keydown', e => {
 addEventListener('resize', () => draw());
 
 (async () => {
-  D = await (await fetch('/api/data')).json();
+  D = await (await fetch('api/data')).json();
   L = D.labels;
+  const clips = (await (await fetch('/api/clips')).json()).map(c => c.id), next = clips[clips.indexOf(D.clip) + 1];
+  $('list').hidden = clips.length < 2;
+  $('next').hidden = !next;
+  if (next) $('next').href = `/c/${next}/`;
+  box.style.aspectRatio = `${D.width} / ${D.height}`;
   $('clip').textContent = `Ball labels · ${D.clip}`;
   document.title = `Ball labels · ${D.clip}`;
   $('ref2name').textContent = refNames()[0] ? `Reference: ${refNames()[0]}` : 'Reference (none loaded)';
   $('save').textContent = `Saves to ${D.labels_path}`;
-  go(0);
+  show(false);
+  openVideo(next);
 })();
 </script>
 </body>

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ball labels</title>
+<style>
+  body { margin: 0 auto; max-width: 640px; padding: 16px; background: #111418; color: #e6e9ee; font: 14px/1.4 -apple-system, system-ui, sans-serif; }
+  h1 { font-size: 15px; }
+  a { display: flex; justify-content: space-between; padding: 8px 12px; margin: 4px 0; background: #1a1f26; border: 1px solid #2a313b; border-radius: 6px; color: inherit; text-decoration: none; }
+  a:hover { background: #2f3844; }
+  .done { color: #22c55e; }
+</style>
+</head>
+<body>
+<h1>Clips to label</h1>
+<div id="clips"></div>
+<script>
+async function load() {
+  const box = document.getElementById('clips');
+  let clips;
+  try { clips = await (await fetch('/api/clips')).json(); }
+  catch (e) { box.textContent = 'Server not reachable.'; return; }
+  if (clips.length === 1) { location.replace(`/c/${clips[0].id}/`); return; }
+  box.replaceChildren(...clips.map(c => {
+    const a = document.createElement('a'), name = document.createElement('span'), count = document.createElement('span');
+    a.href = `/c/${c.id}/`;
+    name.textContent = c.id;
+    count.textContent = `${c.reviewed} of ${c.frames} frames reviewed`;
+    if (c.reviewed === c.frames) count.className = 'done';
+    a.append(name, count);
+    return a;
+  }));
+}
+addEventListener('pageshow', load); // also when coming back, so the counts are today's
+</script>
+</body>
+</html>

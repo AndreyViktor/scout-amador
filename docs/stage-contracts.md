@@ -219,7 +219,12 @@ Anything else is rejected, with the reasons. Nothing is repaired silently.
 
 ### Label tool
 
-`scout label <clip>` opens the browser tool on this computer only. It starts from the saved labels, or from a draft if there are none. Every change is saved and logged at once. "Next unreviewed" goes to interpolated positions first. The frames of a clip in several files are numbered over the whole clip.
+`scout label <clip>...` opens the browser tool on this computer only. With several clips, the first page lists them in the order given, with how many frames of each are reviewed. An unknown clip is refused before anything opens.
+
+- **Labels:** each clip starts from its saved labels, or from a draft if there are none. Every change is saved and logged at once. "Next unreviewed" goes to interpolated positions first. The frames of a clip in several files are numbered over the whole clip.
+- **The video** shows the clip with a few seconds of its game before and after, and the label's mark on top. It joins the clip's own file to the seconds around it, so the mark stays on its frame. It is made when the page asks for it, in a temporary folder that goes when the command stops. **Settings:** `label_page.before_s` and `label_page.after_s`, from `configs/default.yaml` only. No stage reads them.
+- **Without its game on the disk,** or if it wasn't cut from one, a clip plays alone. If the clip's own video is missing but its frames are there, the page opens without a video.
+- **C confirms every frame not reviewed yet as the draft says:** visible where the draft put the ball, hidden or out where it says so. Where the draft says hidden or out and `Fill gaps` placed the ball, the draft wins. Any other filled position becomes visible. Reviewed frames stay as they were, and a frame with neither a position nor a word from the draft stays unreviewed. One Undo takes it all back.
 
 ### Export
 

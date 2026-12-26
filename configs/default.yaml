@@ -144,6 +144,12 @@ review_page:
   # A doubt that lasts longer than this, with the seconds around it, plays in equal parts.
   part_s: 20.0
 
+# Only `scout label` reads this, and only from this file. No stage does, so changing it redoes nothing.
+label_page:
+  # The page plays this much of the game before and after the clip.
+  before_s: 3.0
+  after_s: 2.0
+
 attacks:
   # Image region of each goal mouth, in source pixels: {left: [[x, y], ...], right: [...]}.
   # Set per video with `scout mark-goals`.

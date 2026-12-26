@@ -31,6 +31,7 @@
 - `scout games split` gives every game a place, train, tune or holdout, and the commands that tune or train refuse holdout games: [check](evidence/T107.md), [why this way](decisions/023-game-split.md). It ran on `data/` on 2026-12-25: 38 train, 5 tune, 5 holdout.
 - `scout moments` cuts the moments to label in a game, evenly spaced and without looking at the video: [check](evidence/T109.md), [why this way](decisions/024-moments-to-label.md). All readable games are cut: [amounts](evidence/T110.md).
 - `scout draft` lets Opus draft the ball labels of clips. [Check](evidence/T111.md), [one real draft](evidence/T112.md), and [fifty bursts and the tune clips](evidence/2026-12-first-bursts.md). Its folder, temporary files included, is removed even when it is interrupted: [check](evidence/T119.md).
+- `scout label` takes several clips, plays each with a few seconds of its game around it and the label's mark on top, and one key confirms the rest as the draft says: [check](evidence/T123.md). **Nobody has used the new page in a browser yet.**
 - `scout export` writes a clip's reviewed ball labels as COCO, for box detectors: [check](evidence/T115.md). Every ball gets [the same box](decisions/018-ball-box.md). It refuses clips of tune and holdout games: [check](evidence/T122.md).
 - `scout export --format wasb` writes the same labels for WASB: [check](evidence/T116.md). WASB's own reader opens the folder. Nothing has been trained on it yet.
 
@@ -75,9 +76,9 @@
 
 - **The user, now:** try the page of T405: `scout run tabela`, then `scout review tabela`. Only its server and its clips have tests: [what to look at](evidence/T405.md#to-try-by-hand). Timing a full game is T406, which waits for T402.
 - **The user, when possible:** the original of `GO010915.MP4`, of 2026-09-02, which [can't be read](evidence/T109.md#two-recordings-to-copy-again). OneDrive has the same size, so copying it again won't help. 2026-09-23 has two frame rates. Both games are train, and are left out of the cutting for now.
-- **The user, now:** T201. All 10 tune clips are drafted and wait for a review.
+- **The user, now:** T201. All 10 tune clips are drafted and wait for a review. `scout label` with their ids opens them from one list: [what to look at first](evidence/T123.md#to-try-by-hand).
 - **Nothing to do for the training bursts:** 50 are [reviewed](evidence/2026-12-first-bursts.md#the-second-batch-and-the-tune-clips), and the first training [uses those](decisions/026-first-training-set.md). The other 94 (T121) wait for its result.
-- **Claude, with [Flexus](flexus.md):** T123, T207, T305 and T124, in this order. One test of T301 needs the training packages, which are installed on this Mac: `uv sync --group train`. A plain `uv sync`, as in `make setup`, removes them, and the test is skipped. T207 is there because T305 needs it: WASB's published weights [almost never find the ball here](evidence/2026-12-wasb-first-look.md). They, and the script that ran them, are in `data/experiments/2026-12-25-wasb-clip01/`. T104 needs the internet, so it isn't for Flexus, and matters less now that every game is on the drive. T206, which decides on motion, waits for the tune clips (T201).
+- **Claude, with [Flexus](flexus.md):** T207, T305 and T124, in this order. One test of T301 needs the training packages, which are installed on this Mac: `uv sync --group train`. A plain `uv sync`, as in `make setup`, removes them, and the test is skipped. T207 is there because T305 needs it: WASB's published weights [almost never find the ball here](evidence/2026-12-wasb-first-look.md). They, and the script that ran them, are in `data/experiments/2026-12-25-wasb-clip01/`. T104 needs the internet, so it isn't for Flexus, and matters less now that every game is on the drive. T206, which decides on motion, waits for the tune clips (T201).
 - **The user, for M1:** T118, renting an L4 for [the speed test](evidence/T117.md#for-t118).
 - **The user, for M2:** five doubts left in [who is who](evidence/T213.md#limits): the four listed there, and a new one on tabela, where #28 and #47 are one person from 24.5 to 25.3 s, in shirts of different colours. They decide whether [most of the wrong joins left](evidence/T217.md#why-a-cut-makes-other-wrong-joins) are really wrong.
 
@@ -103,7 +104,6 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 | The score commands refuse holdout games, so there is no way yet to give the final score on them | T313 |
 | The training notebook for RF-DETR has never run on Colab, and there is none for WASB | T303, T305 |
 | Answers about tracks and stretches without the ball are saved, but no stage applies them, so those doubts stay in the queue: [why](decisions/025-answers-to-doubts.md) | None yet |
-| The label page with video is a prototype outside the repo | T123 |
 | Only the servers behind the web pages have tests. The pages themselves are checked by hand | None yet |
 
 ## Known problems

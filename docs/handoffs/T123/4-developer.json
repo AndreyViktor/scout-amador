@@ -1,0 +1,106 @@
+{
+  "version": "0.4.0",
+  "task": "T123",
+  "role": "developer",
+  "summary": "scout label takes several clips and lists them, plays each one with seconds of its game around it and the label's mark on top, and confirms the rest as the draft says with one key. Every frame was in its place in the videos of four real clips. The page's behaviour has no test in the repo and nobody has used it in a browser: the evidence says what to try.",
+  "evidence": [
+    "docs/evidence/T123.md"
+  ],
+  "decisions": [
+    "The video joins the clip's own file to the seconds of game around it, as the plan decided",
+    "The page takes the frame on screen from requestVideoFrameCallback where the browser has it, and from the video's clock otherwise",
+    "A marking button or a click on the close-up while the video is shown only stops on the frame, because the picture is gone before the click",
+    "The page blocks edits during a confirmation, saves one request at a time, and saves before going to another clip, so no edit is lost",
+    "open_session checks the draft's name before it extracts frames, and the error names the clip",
+    "The rule of what a confirmation gives is in _confirmed in server.py and again in seen in ui.html, so the page shows it beforehand. Comments in both say to change them together"
+  ],
+  "deviations": [],
+  "components": [
+    {
+      "path": "src/scout_amador/pipeline/label.py",
+      "symbols": [
+        "open_labels",
+        "clip_video",
+        "open_session"
+      ]
+    },
+    {
+      "path": "src/scout_amador/review/made_clips.py",
+      "symbols": [
+        "MadeClips"
+      ]
+    },
+    {
+      "path": "src/scout_amador/review/label_server/server.py",
+      "symbols": [
+        "LabelSession.confirm_rest",
+        "LabelSession.progress",
+        "make_server"
+      ]
+    },
+    {
+      "path": "src/scout_amador/review/label_server/ui.html",
+      "symbols": [
+        "seen",
+        "confirmRest",
+        "mark",
+        "openVideo"
+      ]
+    },
+    {
+      "path": "src/scout_amador/review/label_server/index.html",
+      "symbols": []
+    },
+    {
+      "path": "src/scout_amador/review/doubt_review/server.py",
+      "symbols": [
+        "DoubtSession.clip",
+        "DoubtSession.close"
+      ]
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "LabelPageConfig"
+      ]
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "label"
+      ]
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_label_page.py",
+      "symbols": [
+        "test_a_frame_the_draft_says_nothing_about_stays_unreviewed",
+        "test_without_a_draft_nothing_is_confirmed",
+        "test_labels_never_saved_take_the_word_of_each_frame",
+        "test_the_drafts_hidden_and_out_win_over_a_position_filled_in_between",
+        "test_the_video_has_the_game_around_the_clip",
+        "test_a_long_clip_keeps_its_place_with_the_default_seconds_around_it",
+        "test_no_seconds_around_the_clip_can_be_asked_for",
+        "test_a_clip_without_its_game_plays_alone",
+        "test_a_clip_that_was_not_cut_from_a_game_plays_alone",
+        "test_a_clip_without_its_own_video_still_opens",
+        "test_a_game_that_goes_away_after_opening_is_an_error_with_its_reason",
+        "test_an_unknown_draft_names_its_clip",
+        "test_the_command_opens_clips_in_order_and_removes_the_videos",
+        "test_an_unknown_clip_is_refused_before_any_frame_is_extracted",
+        "test_the_server_keeps_the_clips_apart_and_refuses_other_websites"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_label_page.py",
+      "reason": "Adds the tests of C1 to C4 beside the tester's RED, which is unchanged. The helper clip_with_draft takes an optional name, to make two clips."
+    },
+    {
+      "path": "tests/test_labels.py",
+      "reason": "The server takes a list of sessions and serves each under /c/<id>/, so the server test uses the new addresses and also looks for the video and its buttons, and the session fixture's static data has the clip's id. Every refusal it checked is still checked."
+    }
+  ]
+}
