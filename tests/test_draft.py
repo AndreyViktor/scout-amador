@@ -4,9 +4,11 @@ No test runs the real `claude`: a fake one comes first on the PATH and writes wh
 """
 
 import contextlib
+import errno
 import json
 import os
 import re
+import shutil
 import signal
 import stat
 import subprocess
@@ -403,3 +405,120 @@ def test_an_interrupted_run_leaves_no_draft_and_no_copies(clip, fake_claude, sys
         if pid_file.exists():
             with contextlib.suppress(ProcessLookupError):
                 os.kill(int(pid_file.read_text()), signal.SIGKILL)
+
+
+@pytest.fixture
+def plain_signals():
+    """The signals as a shell gives them: Ctrl+C raises, a kill or a hangup ends Python. Put back after."""
+    watched = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+    before = {s: signal.getsignal(s) for s in watched}
+    signal.signal(signal.SIGINT, signal.default_int_handler)
+    signal.signal(signal.SIGTERM, signal.SIG_DFL)
+    signal.signal(signal.SIGHUP, signal.SIG_DFL)
+    yield
+    for s, handler in before.items():
+        signal.signal(s, handler)
+
+
+def _signal_while_removed(monkeypatch, sig: int) -> None:
+    """The first removal of a folder gets `sig` first, as a signal that comes while it is removed."""
+    real_rmtree = shutil.rmtree
+    sent = []
+
+    def rmtree(path, *args, **kwargs):
+        if not sent:
+            sent.append(path)
+            signal.raise_signal(sig)
+        return real_rmtree(path, *args, **kwargs)
+
+    monkeypatch.setattr(shutil, "rmtree", rmtree)
+
+
+@pytest.mark.parametrize(
+    "sig", [signal.SIGINT, signal.SIGTERM, signal.SIGHUP], ids=["ctrl-c", "kill", "hangup"]
+)
+def test_a_signal_while_the_folder_is_removed_does_not_cut_the_removal_short(
+    clip, fake_claude, system_tmp, monkeypatch, plain_signals, sig
+):
+    from scout_amador.core.config import load_config
+    from scout_amador.pipeline.draft import draft_clips
+
+    (fake_claude / "draft.csv").write_text(GOOD_CSV)
+    _signal_while_removed(monkeypatch, sig)
+    before = {s: signal.getsignal(s) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+
+    with pytest.raises((KeyboardInterrupt, SystemExit)) as stop:
+        draft_clips([clip], load_config().draft, lambda _: None)
+
+    assert list(system_tmp.iterdir()) == []  # the folder is removed, whole
+    if sig == signal.SIGINT:
+        assert isinstance(stop.value, KeyboardInterrupt)
+    else:
+        assert stop.value.code == 128 + sig
+    assert {s: signal.getsignal(s) for s in before} == before
+
+
+def test_a_hangup_during_the_removal_after_ctrl_c_does_not_cut_the_removal_short(
+    clip, fake_claude, system_tmp, monkeypatch, plain_signals
+):
+    from scout_amador.core.config import load_config
+    from scout_amador.pipeline import draft
+
+    (fake_claude / "draft.csv").write_text(GOOD_CSV)
+
+    def ctrl_c_while_claude_runs(*_args, **_kwargs):
+        signal.raise_signal(signal.SIGINT)
+
+    monkeypatch.setattr(draft, "run_claude", ctrl_c_while_claude_runs)
+    _signal_while_removed(monkeypatch, signal.SIGHUP)
+
+    with pytest.raises((KeyboardInterrupt, SystemExit)):
+        draft.draft_clips([clip], load_config().draft, lambda _: None)
+
+    assert list(system_tmp.iterdir()) == []
+
+
+def _busy_folders(monkeypatch, busy: int) -> list[str]:
+    """The first `busy` removals fail, as if a process still wrote there. Returns the folders tried."""
+    real_rmtree = shutil.rmtree
+    tried: list[str] = []
+
+    def rmtree(path, *args, **kwargs):
+        tried.append(str(path))
+        if len(tried) <= busy:
+            raise OSError(errno.ENOTEMPTY, "Directory not empty", str(path))
+        return real_rmtree(path, *args, **kwargs)
+
+    monkeypatch.setattr(shutil, "rmtree", rmtree)
+    return tried
+
+
+def test_a_folder_that_stays_is_named_and_the_next_clip_is_still_drafted(
+    three, fake_claude, monkeypatch, scout
+):
+    (fake_claude / "draft.csv").write_text(GOOD_CSV)
+    tried = _busy_folders(monkeypatch, busy=10**9)  # never free
+
+    code, printed = scout("draft", "clip1", "clip2")
+
+    assert code == 0, printed
+    assert "Traceback" not in printed
+    assert [drafts(ws) for ws in three[:2]] == [{"opus56"}, {"opus56"}]
+    folders = set(tried)
+    assert len(folders) == 2
+    assert all(folder in printed for folder in folders)
+
+
+def test_a_folder_freed_after_two_tries_is_removed_and_not_mentioned(
+    clip, fake_claude, system_tmp, monkeypatch, scout
+):
+    (fake_claude / "draft.csv").write_text(GOOD_CSV)
+    tried = _busy_folders(monkeypatch, busy=2)
+
+    code, printed = scout("draft", "clip1")
+
+    assert code == 0, printed
+    assert drafts(clip) == {"opus56"}
+    assert list(system_tmp.iterdir()) == []
+    assert len(tried) >= 3
+    assert not any(folder in printed for folder in tried)

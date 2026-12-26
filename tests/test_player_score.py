@@ -253,6 +253,8 @@ def test_the_list_ignores_capitals_spaces_and_other_keys(tmp_path):
         ({"added": []}, "names"),
         ({"names": {}}, "names"),
         ({"names": {"zulmira": [[0, "ana"]]}}, "whole number"),
+        ({"names": {"zulmira": [1, 2]}}, "whole number"),
+        ({"names": {"zulmira": "ana"}}, "whole number"),
         ({"names": {"1": []}}, "names.1"),
         ({"names": {"1": [[5, "zulmira"], [5, "ana"]]}}, "must go up"),
         ({"names": {"1": [[5, "zulmira"], [4, "ana"]]}}, "must go up"),

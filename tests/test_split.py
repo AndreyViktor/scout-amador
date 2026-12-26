@@ -178,6 +178,25 @@ def test_a_game_can_get_another_file_and_a_lost_one_is_remembered(root: Path):
     assert [Path(f["path"]).name for f in files] == ["GOPR0001.MP4", "GO010001.MP4", "GO020001.MP4"]
 
 
+def test_a_replaced_video_keeps_the_old_fingerprint_and_says_so(root: Path):
+    from scout_amador.pipeline.split import refuse_holdout
+
+    video = root / "incoming" / HOLDOUT / "GOPR0001.MP4"
+    _split(root)
+    friday = _workspace(root, "friday", video)  # made from the holdout game's video
+    video.write_bytes(b"another video, same name")
+    _, said = _split(root)
+    with pytest.raises(ScoutError, match=f"'friday' is from {HOLDOUT}, a holdout game"):
+        refuse_holdout(friday)
+    new = _workspace(root, "friday-new", video)  # made from the video that replaced it
+    with pytest.raises(ScoutError, match=f"'friday-new' is from {HOLDOUT}, a holdout game"):
+        refuse_holdout(new)
+    assert any(line.startswith("files replaced") and HOLDOUT in line for line in said.splitlines()), said
+    before = (root / "registry.json").read_bytes()
+    _split(root)
+    assert (root / "registry.json").read_bytes() == before
+
+
 # Games that are never holdout
 
 

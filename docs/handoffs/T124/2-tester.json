@@ -1,0 +1,33 @@
+{
+  "version": "0.4.0",
+  "task": "T124",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "tests/test_split.py::test_a_replaced_video_keeps_the_old_fingerprint_and_says_so",
+    "cause": "Failed: DID NOT RAISE ScoutError"
+  },
+  "tests": [
+    {"path": "tests/test_split.py", "symbols": ["test_a_replaced_video_keeps_the_old_fingerprint_and_says_so"], "criteria": ["C1"]},
+    {"path": "tests/test_draft.py", "symbols": ["test_a_signal_while_the_folder_is_removed_does_not_cut_the_removal_short", "test_a_hangup_during_the_removal_after_ctrl_c_does_not_cut_the_removal_short"], "criteria": ["C2"]},
+    {"path": "tests/test_draft.py", "symbols": ["test_a_folder_that_stays_is_named_and_the_next_clip_is_still_drafted", "test_a_folder_freed_after_two_tries_is_removed_and_not_mentioned"], "criteria": ["C3"]},
+    {"path": "tests/test_player_score.py", "symbols": ["test_a_bad_list_is_refused_without_showing_names"], "criteria": ["C4"]}
+  ],
+  "fixtures": [
+    {"path": "tests/test_draft.py", "symbols": ["plain_signals", "_signal_while_removed", "_busy_folders", "clip", "three", "fake_claude", "system_tmp", "scout"]},
+    {"path": "tests/test_split.py", "symbols": ["root", "_workspace", "_split", "_saved"]}
+  ],
+  "limitations": [
+    "C2 and C3 raise the signals and the OSError inside the test process, by wrapping shutil.rmtree. A real running scout that is killed or hung up on during a removal is not tested here: the developer records that run in the evidence",
+    "C3 tests do not patch the time limit, because its constant does not exist yet: each folder waits the real limit, so the two C3 tests take a few seconds",
+    "C4 tests check that the message has no key that is not a whole number through the existing assertion; they do not count the errors of a bad key",
+    "C5 (the page, by hand) has no test. C6, C7 and C8 are not added: the plan left them to the developer, and they pass on today's code",
+    "tests/test_label_page.py, tests/test_labels.py, tests/test_clip_review.py and tests/test_doubt_review.py fail or error with PermissionError when they bind a local port, and tests/test_attacks.py has 2 encoder failures (h264_videotoolbox) plus 1 port PermissionError. All fail here because of the sandbox, not this change, and were not run outside it",
+    "The RED result is from the sandboxed run: 9 new tests fail as declared, the other 1003 pass or are the sandbox failures above"
+  ],
+  "test_changes": [
+    {"path": "tests/test_split.py", "reason": "adds one test for C1 between the holdout tests; no existing test changed"},
+    {"path": "tests/test_player_score.py", "reason": "adds two cases to the list of test_a_bad_list_is_refused_without_showing_names for C4"},
+    {"path": "tests/test_draft.py", "reason": "adds the imports errno and shutil, the fixture plain_signals, the helpers _signal_while_removed and _busy_folders, and the tests for C2 and C3; no existing test changed"}
+  ]
+}
