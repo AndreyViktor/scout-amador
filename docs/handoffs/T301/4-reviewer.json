@@ -1,0 +1,91 @@
+{
+  "version": "0.4.0",
+  "task": "T301",
+  "role": "reviewer",
+  "verdict": "changes_requested",
+  "summary": "One thing blocks: the notebook's training cell crashes on Colab before the first step (R1). The rest holds. What I did myself: tests/test_training.py, test_export.py, test_speed.py and test_architecture.py pass (96, 1 skipped). Five wrong changes to the code, each tried alone in a scratch copy (clip01 let in, tune let in, no room around the ball, sides split by clip, box moved 3 px), all made a test fail. 54,000 crops of random balls at three frame sizes all held the whole ball, with its box in place, or none of it. I trained with `scout train` outside pytest, and the code zip has what the package needs to load its settings. Note that doesn't block: with workers: 2, the training hung here too, outside pytest. The log says why: this sandbox forbids the socket that torch's shared memory needs (`torch_shm_manager: Operation not permitted`). So that hang says nothing about Colab, and the default is still untried.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "test_training_set_puts_each_train_game_on_one_side_and_no_other_clip_in_it reads both sides with supervision. It failed when I let clip01 in, when I let the tune game in, and when I split the sides by clip instead of by game."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "The tests of the crops in tests/test_training.py: at least two of them failed when I took away the room around the ball or moved the box by 3 px. Also my own check of choose_crops: 9,000 random balls, many at the image's edge, at 720p, 1080p and 4K, 6 crops each. Every crop was inside the image, and held the ball with its room, centred in its box, or none of it."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "The four tests of weights in tests/test_training.py, and the adapter tests of tests/test_speed.py, which are unchanged. With the real rfdetr I opened the stock weights by their path: person 1 and ball 37. Weights I trained at 128 px opened with no person, ball 0 and a position grid of 8, which is 128 / 16."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "test_the_notebooks_training_gives_weights_that_bench_loads ran here with the real rfdetr and passed: the bench exits 0 and has the hash of training.json. The run on real bursts is in docs/evidence/T301.md. I didn't repeat it."
+    },
+    {
+      "criterion": "C5",
+      "status": "not_proven",
+      "evidence": "The install line, the empty outputs and the upload to the session only are right. The training isn't: with the MPLBACKEND that Colab's kernel gives to every `!` line, `scout train` ends with a ValueError and writes no weights (R1). The test of the notebook's line can't see it, because it runs in the test's own process, without that variable."
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "test_a_refused_training_set_writes_nothing, test_a_refused_training_writes_nothing (four cases) and test_a_frame_that_cannot_be_read_leaves_the_earlier_set compare the files before and after, and the messages. A training that fails after it starts isn't in this criterion: see R2."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "high",
+      "category": "implementation_defect",
+      "origin": "implementation",
+      "criterion": "C5",
+      "file": "notebooks/train_rfdetr.ipynb",
+      "problem": "The training cell crashes on Colab. A notebook kernel sets MPLBACKEND=module://matplotlib_inline.backend_inline, and `!` lines inherit it. The environment made by `uv sync` has matplotlib 3.11.2 but not matplotlib_inline, so matplotlib refuses to be imported, and rfdetr's training imports it through torchmetrics. I ran `scout train` with that variable: exit 1, `ValueError: Key backend: 'module://matplotlib_inline.backend_inline' is not a valid value for backend`, and an empty output folder. Without the variable, the same command works.",
+      "correction": "Give the training line a backend that always exists, such as `MPLBACKEND=agg .venv/bin/scout train ...`: with the kernel's variable exported, that ran to the end here. Add a test that fails without the fix: run the notebook's line, with what comes before `.venv/bin/scout`, in a new process that has the kernel's MPLBACKEND. Today's test drops that part, and runs in a process where matplotlib may already be loaded. Name this in the evidence.",
+      "consequence": "In T303 the user makes the set, uploads the footage, waits for the install, and the training stops with a long error before the first step. The notebook, which is what this task delivers, gives no weights on Colab until someone finds the cause.",
+      "cause": {
+        "description": "Colab has ipykernel 6.17.1 (googlecolab/backend-info), whose kernelapp.py sets MPLBACKEND when it is empty, and Colab's kernel is a subclass of it. I reproduced the crash on the Mac with that value, not on Colab itself. Other projects report the same error on Colab.",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R2",
+      "severity": "medium",
+      "category": "implementation_defect",
+      "origin": "implementation",
+      "criterion": "C5",
+      "file": "notebooks/train_rfdetr.ipynb",
+      "problem": "Training a second time in one session is easy to get wrong. `scout train` makes its output folder before the training starts, so after any crash, such as the GPU running out of memory, running the cell again is refused with `already exists`. The text says to use another name, but not that the download cell has the first name written in it. After two trainings, someone who changes only the training cell downloads the weights of the first one, with no warning.",
+      "correction": "Keep the output folder's name in one place that both cells read, or say in the text to change it in both. The note on memory should also say that a new name is needed after a crash.",
+      "cause": {
+        "description": "The path /content/rfdetr-small-ball is written in two cells, and pipeline/training.py makes the folder before it calls the training. I saw the refusal after the crash of R1.",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R3",
+      "severity": "low",
+      "category": "unnecessary_code",
+      "origin": "testing",
+      "criterion": "C3",
+      "file": "src/scout_amador/detection/rfdetr.py",
+      "problem": "_open_weights reads the size with getattr(model, \"size\", size), so a model without a size passes the check of size in silence. Every real rfdetr model has one. The default is there only because the fake model in test_weights_with_only_a_ball_class_find_the_ball_and_no_person has none.",
+      "correction": "Use model.size, and give the fake model size = \"rfdetr-small\".",
+      "cause": {
+        "description": "The developer's handoff says that only the tester's fake needs the default, and the classes in rfdetr/variants.py set size.",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_training.py",
+      "approved": true,
+      "reason": "In 33f4410..8af5500 the developer only adds imports, helpers and tests. The tester's two tests and their helpers are the same, and no line was removed. What the notebook's test misses is in R1."
+    }
+  ]
+}
