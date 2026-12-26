@@ -1,0 +1,261 @@
+{
+  "version": "0.4.0",
+  "task": "T124",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "T107/7#R1: when a video in incoming/ is replaced by another with the same name, a second `scout games split` keeps the old fingerprint in the registry beside the new one and says so. A workspace made from the old file is still refused as holdout (and as tune, for training).",
+      "verification": "RED in tests/test_split.py: split, add a workspace 'friday' from the holdout game's file, overwrite that file with other bytes, split again. refuse_holdout must still raise for 'friday' and also for a workspace made from the new file, the output must name the game as replaced, and a third split must leave registry.json byte for byte the same. Today refuse_holdout doesn't raise for 'friday' after the second split."
+    },
+    {
+      "id": "C2",
+      "criterion": "T119/4#R1: Ctrl+C, kill or a closed terminal that arrives while the draft's folder is being removed doesn't cut the removal short, whether the run ended well or was already interrupted. The command then ends as that signal asks.",
+      "verification": "RED, one case per signal, plus a hangup during the removal that follows a Ctrl+C: shutil.rmtree wrapped to call signal.raise_signal once before the real one. The system's temporary folder must be empty afterwards, with KeyboardInterrupt or SystemExit(128+n) raised and the handlers back. Today the folder stays in all of them (tried)."
+    },
+    {
+      "id": "C3",
+      "criterion": "T119/4#R3: if the draft's folder can't be removed at once, scout tries again for a few seconds. If it still can't, the draft is imported, the output names the folder to remove by hand, there is no traceback and the next clip is drafted.",
+      "verification": "RED in tests/test_draft.py with shutil.rmtree wrapped to raise OSError(ENOTEMPTY): always, with the time limit patched to a short one, two clips are both saved, exit code 0, and the output has each folder's path. Failing twice and then working: the folder is gone and nothing is said about it. Today the OSError leaves the command and no draft is saved. The developer also tries it with a real process that goes on writing, and records it in the evidence."
+    },
+    {
+      "id": "C4",
+      "criterion": "T214/4#R2: the message about a refused list of who is who never has a key that isn't a whole number, also when the values under it are wrong too.",
+      "verification": "RED in tests/test_player_score.py: new cases in the list of test_a_bad_list_is_refused_without_showing_names, {\"names\": {\"zulmira\": [1, 2]}} and {\"names\": {\"zulmira\": \"ana\"}}, with the message 'whole number'. Today the message has 'names.zulmira.0'. The existing cases, such as names.1.0.1, still pass."
+    },
+    {
+      "id": "C5",
+      "criterion": "T405/6#R3: when the reply to an answer arrives and another doubt is already open, that doubt gets the teams of the reply, except those the person already chose there. Answering it doesn't send an old team back.",
+      "verification": "By hand, as the task allows, and recorded in docs/evidence/T124.md with the script: the <script> of the real ui.html runs in Node with a small fake document and a fetch whose answer is held. P1 set to blue in doubt 1, 1, right arrow, reply, 1: the second POST must have P1 blue. Again with P2's team chosen in doubt 2 before the reply: it has P1 blue and P2 as chosen. On the page of the initial commit both send 'uncertain' for P1 (tried). The reviewer can repeat it."
+    },
+    {
+      "id": "C6",
+      "criterion": "T119/4#R2: the test of the prompt fails if the prompt no longer forbids writing in /tmp or no longer sends every temporary file to tmp.",
+      "verification": "test_the_prompt_states_the_format_for_this_clip expects both whole instructions. With 'Never write in /tmp or any other place' changed to 'Write in /tmp or any other place' in a scratch copy, it fails. The evidence says so."
+    },
+    {
+      "id": "C7",
+      "criterion": "T120/4#R1: a test fails if video_delay returns the start of the video without taking away the start of the file.",
+      "verification": "test_the_delay_of_a_video_counts_from_the_start_of_its_file also has a file without sound made with -itsoffset 0.1: video_start gives about 0.1 and video_delay gives 0. With video_delay returning float(starts[0]) in a scratch copy, it fails. The evidence says so."
+    },
+    {
+      "id": "C8",
+      "criterion": "T217/7#R1: a test fails if breaking a chain for a cut also breaks the joins before the first part or after the second.",
+      "verification": "New case in test_the_two_parts_of_a_cut_are_never_one_player with tracklets 5, 1, 3, 2, 4 in a row and the cut (1, 2): players {5: 5, 1: 5, 3: 3, 2: 2, 4: 2}, doubts (1, 3, cut) and (3, 2, cut). In a scratch copy it fails with _rejoined_cuts breaking all the joins, those before, or those after. The evidence says so."
+    },
+    {
+      "id": "C9",
+      "criterion": "FINDINGS.md is up to date as far as a session may: the evidence and docs/status.md say which rows the user has to change, and to what. No session changes an existing row, because Flexus lets only a person do it and stops the run otherwise.",
+      "verification": "docs/evidence/T124.md lists the eight IDs with what fixed each and the new state, `virou T124`, and docs/status.md has the step for the user. `git diff 4b040e9 HEAD -- docs/FINDINGS.md` shows no changed or removed row. It fails if an ID is missing or a row was edited."
+    }
+  ],
+  "steps": [
+    "Tester: write the failing tests of C1 to C4, reusing _split, _workspace, _saved and root (test_split.py), clip, three, fake_claude, scout and system_tmp (test_draft.py), and default_signals (test_draft_stop.py). Declare one of them as the RED. The tests of C6 to C8 pass on today's code: add them now or leave them to the developer.",
+    "C1: in pipeline/split.py, _gone keeps every saved file whose fingerprint isn't among those found, whatever its path. A file only renamed is still not gone. split_games tells the two cases apart by path: 'files missing, place kept: ...' as today, and a new line such as 'files replaced, the earlier ones stay in the list: ...'. _in_order already puts the new file before the old one of the same name.",
+    "C1: in pipeline/moments.py, _missing_files must not call a replaced file missing: leave out a registry file whose path is also that of a file the workspace has. In the message about playing order, name each file once. Add a small test to tests/test_moments.py.",
+    "C2: in pipeline/draft.py, add a context manager that holds SIGINT, SIGTERM and SIGHUP back: in the main thread only, it replaces each handler that is callable with one that notes the signal, restores them at the end, and then calls signal.raise_signal with the first one noted. Ignored signals stay ignored. In _run, keep tempfile.TemporaryDirectory as an object and call its cleanup() in a finally, under that context manager and inside exit_on_signals.",
+    "C3: a small function next to it calls cleanup() until it works or a few seconds pass (a constant such as STOP_SECONDS in labels/drafting.py), with a short sleep in between, catching OSError only. cleanup() can be called again after a failure. If it fails, `say` names the folder and that it holds copies of the footage, before any held signal ends the run. _run gets `say` from draft_clips.",
+    "C4: in evaluation/players.py, _problem gives the 'whole number' message for any error under names whose key doesn't match the pattern of _Number, not only for '[key]'. Say each problem once: one bad key gives several errors.",
+    "C5: in review/doubt_review/ui.html, remember which people's team was clicked since the doubt was opened (empty it in open()). In the else branch of answer(), when teams isn't null, take each person's team from the new doubts[at] unless it was clicked, and then draw(). Check it in Node as C5 says, before and after, and put the script and both outputs in the evidence.",
+    "C6 to C8: add the assertions and the case if the tester didn't, and try each wrong version in a scratch copy under $TMPDIR, never in the repo.",
+    "Docs: docs/evidence/T124.md (one row per finding, what checks it, limits, the rows for the user to mark), its link in the T124 row, docs/status.md, and the lines named in `files`. Correct the limits of docs/evidence/T119.md: a signal during the removal no longer leaves part of it, and a removal that fails no longer stops the batch."
+  ],
+  "files": [
+    {
+      "path": "tests/test_split.py",
+      "symbols": [
+        "_split",
+        "_workspace",
+        "_saved"
+      ],
+      "reason": "RED of C1"
+    },
+    {
+      "path": "tests/test_moments.py",
+      "symbols": [
+        "test_a_game_without_one_of_its_files_goes_on_and_names_it"
+      ],
+      "reason": "A replaced file isn't called missing"
+    },
+    {
+      "path": "tests/test_draft_stop.py",
+      "symbols": [
+        "default_signals"
+      ],
+      "reason": "RED of C2, here or in tests/test_draft.py"
+    },
+    {
+      "path": "tests/test_draft.py",
+      "symbols": [
+        "fake_claude",
+        "system_tmp",
+        "test_the_prompt_states_the_format_for_this_clip"
+      ],
+      "reason": "RED of C3, and C6"
+    },
+    {
+      "path": "tests/test_player_score.py",
+      "symbols": [
+        "test_a_bad_list_is_refused_without_showing_names"
+      ],
+      "reason": "RED of C4: new cases"
+    },
+    {
+      "path": "tests/test_clip.py",
+      "symbols": [
+        "test_the_delay_of_a_video_counts_from_the_start_of_its_file"
+      ],
+      "reason": "C7"
+    },
+    {
+      "path": "tests/test_linking.py",
+      "symbols": [
+        "test_the_two_parts_of_a_cut_are_never_one_player"
+      ],
+      "reason": "C8: new case"
+    },
+    {
+      "path": "src/scout_amador/pipeline/split.py",
+      "symbols": [
+        "split_games",
+        "_gone"
+      ],
+      "reason": "Keep the fingerprint of a replaced file, and say so"
+    },
+    {
+      "path": "src/scout_amador/pipeline/moments.py",
+      "symbols": [
+        "_missing_files"
+      ],
+      "reason": "The registry can now have two files with one path"
+    },
+    {
+      "path": "src/scout_amador/pipeline/draft.py",
+      "symbols": [
+        "_run",
+        "draft_clips",
+        "exit_on_signals"
+      ],
+      "reason": "Removal that signals can't cut short, that tries again, and that never stops the import"
+    },
+    {
+      "path": "src/scout_amador/evaluation/players.py",
+      "symbols": [
+        "_problem",
+        "_Number"
+      ],
+      "reason": "Never show a key that isn't a number"
+    },
+    {
+      "path": "src/scout_amador/review/doubt_review/ui.html",
+      "symbols": [
+        "open",
+        "answer",
+        "draw"
+      ],
+      "reason": "New teams also when another doubt is already open"
+    },
+    {
+      "path": "docs/evidence/T124.md",
+      "symbols": [],
+      "reason": "What checks each finding, the check of the page by hand, and the rows for the user",
+      "new": true
+    },
+    {
+      "path": "docs/evidence/T119.md",
+      "symbols": [],
+      "reason": "Two limits are no longer true"
+    },
+    {
+      "path": "docs/data-model.md",
+      "symbols": [],
+      "reason": "`files` of the registry also keeps files replaced under the same name"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "The split, 'Running it again'; drafting, 'Temporary files' and 'Interrupted'"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "State, the step for the user in FINDINGS.md, and T124 no longer next"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "State and evidence link of T124"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/pipeline/draft.py: exit_on_signals changes handlers only in the main thread, leaves ignored signals alone and puts everything back",
+    "src/scout_amador/labels/drafting.py: STOP_SECONDS, a time limit as a module constant that a test patches",
+    "tests/test_draft.py: test_an_interrupted_run_leaves_no_draft_and_no_copies checks system_tmp for leftovers",
+    "docs/evidence/T405.md: a page is checked by hand, and the script to repeat it is in the evidence",
+    "docs/evidence/T119.md: one table row per criterion with the tests that check it"
+  ],
+  "constraints": [
+    "Never write in data/ or the lab. Tests and trials use temporary folders",
+    "docs/FINDINGS.md: developer and tester don't touch it. The reviewer only adds rows of its own findings",
+    "Don't hold signals back with signal.pthread_sigmask: it covers one thread, and a signal to the process can reach the threads of other libraries, after which Python still runs the handler in the main thread",
+    "New test imports of code that doesn't exist yet go inside the test function",
+    "Node isn't part of the project's stack: no test may need it",
+    "exit_on_signals keeps its behaviour: the tests of tests/test_draft_stop.py stay as they are"
+  ],
+  "dependencies": [
+    "T107, T119, T214 and T405 are DONE. T120 and T217, whose tests are added, too",
+    "No new package"
+  ],
+  "decisions": [
+    "A replaced file is kept, not refused: the user may still get a good copy of GO010915.MP4 of 2026-09-02, which would have the same name",
+    "A replaced file has its own message, because 'files missing' would send the user to look for a file that is there",
+    "A signal held back during the removal ends the run right after it, also after a good draft. That draft isn't imported, but its CSV stays in labels/drafts and can be given to scout import-draft",
+    "A folder that can't be removed is only said, with exit code 0: the drafts are good, and failing the command would suggest otherwise",
+    "The page has no automatic test: that would bring Node or a browser into the stack for one low finding, and the task accepts a check by hand",
+    "The page takes the new teams person by person, so a choice for one person doesn't keep the old team of the other",
+    "No ADR: nothing here changes how the parts work together"
+  ],
+  "test_strategy": [
+    "Signals and failed removals are made with a wrapper around shutil.rmtree, which tempfile calls: the moment is exact, so nothing depends on speed. signal.raise_signal in the main thread runs the handler at once",
+    "In-process signal tests set the handlers first, as default_signals does: whatever runs pytest may ignore some",
+    "For the run with a real writer in the evidence: start it in its own session with its output closed, or run_claude waits for it, and make it end by itself",
+    "C6 to C8 pass on today's code, so each is proved by the wrong version it catches",
+    "The affected modules: test_split, test_moments, test_draft, test_draft_stop, test_player_score, test_clip, test_linking, test_doubt_review"
+  ],
+  "edge_cases": [
+    "A file replaced twice: all its fingerprints stay",
+    "The old file comes back: it is found again, and the other one stays as replaced",
+    "Two files of a game swap names: both fingerprints are found, so nothing is replaced",
+    "A file renamed with the same content: still not gone",
+    "A game with a single file with any name, replaced",
+    "Several signals during the removal: the first one decides how the run ends",
+    "A hangup ignored by nohup stays ignored during the removal",
+    "The removal fails after an interrupted run or one that didn't finish: the folder is named, and the run still ends for its own reason",
+    "A doubt that isn't about an event is open when the reply arrives: teams stays null",
+    "A name as a key with a text or an object as its value"
+  ],
+  "invariants": [
+    "A saved place never changes, and a split of unchanged files writes the same registry",
+    "What was refused as holdout or tune stays refused",
+    "The registry's format doesn't change",
+    "Claude is stopped before the folder is removed, and a second Ctrl+C still cuts the wait for it short",
+    "No signal handler of scout stays after a draft",
+    "The three tests of missing coverage change no product code"
+  ],
+  "out_of_scope": [
+    "The other open rows of docs/FINDINGS.md",
+    "The temporary folders of scout label, scout review and the clip cutter",
+    "kill -9 and a power cut, which still leave the folder",
+    "Running scout games split on data/",
+    "An automatic test of any web page"
+  ],
+  "risks": [
+    "'FINDINGS.md is up to date' can't be fully done inside a run: Flexus's rules let only a person change the state of a row. After the run the user marks the eight rows as `virou T124`. T108/4#R1 and T403/4#R1 are still `aberto` too, though T120 and T408 fixed them",
+    "While the folder is removed Ctrl+C has no effect. If something goes on writing, that lasts up to the time limit, so keep it to a few seconds"
+  ]
+}
