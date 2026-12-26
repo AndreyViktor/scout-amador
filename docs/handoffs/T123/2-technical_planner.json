@@ -1,0 +1,232 @@
+{
+  "version": "0.4.0",
+  "task": "T123",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "For each clip that `scout clip` or `scout moments` cut, the server gives one video: a few seconds of its game, the clip, and a few seconds of its game after it. The page's data says at which second of that video the clip starts, and frame n of the clip is exactly at that second plus n / fps. Near the start or the end of the game there is only as much around it as the game has.",
+      "verification": "tests/test_label_page.py: with a game whose pictures show their number (`numbered` in tests/test_clip.py) at 30000/1001 fps, the video read back has the game's frames before the clip, then exactly the clip's own frames from round(clip_at_s * fps) on, then the ones after. Cases: in the middle, at frame 0 (clip_at_s is 0), and near the end. A 15 s clip in the middle too: there, a video cut from the game in one go would be a frame off near the end of the clip."
+    },
+    {
+      "id": "C2",
+      "criterion": "A clip whose game isn't on the disk plays without the seconds around it, and so does a clip that wasn't cut from a game, such as clip01. The labels work as before in both. A clip whose own video is missing, but whose frames are there, still opens, without a video.",
+      "verification": "tests/test_label_page.py: the same clip after its game's video file is removed, after the game's whole folder is removed, and a clip added with `register`. The video then has exactly the clip's frames and clip_at_s is 0. With the clip's own video removed, clip_at_s is None, video() is None and the labels are there. For the first two, `say` names the clip and says that its game isn't here."
+    },
+    {
+      "id": "C3",
+      "criterion": "One key confirms every frame not reviewed yet as the draft says: visible where the draft put the ball, hidden where it says hidden, out where it says out. Reviewed frames stay exactly as they were. A frame about which there is neither a position nor a word from the draft stays unreviewed. It is saved and logged like any other edit.",
+      "verification": "tests/test_label_page.py: a session from a draft with a visible, an interpolated, a hidden and an out frame, plus one frame already corrected and one already marked hidden by the person. After confirm_rest(): the visibilities are the draft's own, the two reviewed rows are equal to before, corrections.jsonl has one ball_label line for each changed frame only, and a second call changes nothing and writes nothing. The same with labels saved earlier and opened again, where the unreviewed rows say `unknown`. Without any draft nothing is confirmed. Suggested RED."
+    },
+    {
+      "id": "C4",
+      "criterion": "`scout label` takes several clips. The first page lists them in the order given, each with how many of its frames are reviewed, and opens any of them. What is saved in one clip never reaches another. An unknown clip anywhere in the list is refused before any frame is extracted.",
+      "verification": "tests/test_label_page.py: the command with two clips, with `make_server` and `_serve` replaced as in test_the_command_removes_the_clips_when_it_stops, gives two sessions in order, one if a clip is repeated, and an error with no frames folder made if the second id is unknown. The folder of the videos is gone afterwards. With a real server: /api/clips has the counts, a POST to one clip changes only its own ball.parquet, an unknown clip is 404, and another website gets 403 on each new route."
+    },
+    {
+      "id": "C5",
+      "criterion": "The page plays the video with the label's mark on top while the clip is playing, plays it all or the clip alone in a loop, has slow motion, and goes between video and frames with one key. Marking frame by frame works as before.",
+      "verification": "The server test in tests/test_labels.py checks that the page is served under the clip's address with the video's element and the buttons for each of these. How they behave can only be checked in a browser: the reviewer reads ui.html against `steps`, and docs/evidence/T123.md says plainly that no test covers it."
+    },
+    {
+      "id": "C6",
+      "criterion": "The evidence says what to try by hand.",
+      "verification": "docs/evidence/T123.md has a section `To try by hand`, as docs/evidence/T405.md has, with the command, each key and what should be seen, including the mark staying on the ball in slow motion, a clip without its game, and undoing a confirmation. The gate task-evidence checks the link in the T123 row."
+    }
+  ],
+  "steps": [
+    "configs/default.yaml and core/config.py: a section `label_page` with before_s 3.0 and after_s 2.0, the prototype's values, as LabelPageConfig next to ReviewPageConfig, both 0 or more and finite. Only `scout label` reads it, from this file only, as `moments`.",
+    "review/made_clips.py: move what DoubtSession.clip and close do (make once under a lock, write to a hidden .part file, turn BrokenPipeError into a ScoutError, make none after closing) into class MadeClips(folder), with get(name, make) -> Path and close(). DoubtSession keeps its constructor and its behaviour, and uses it. The label page is the second user of the same code.",
+    "pipeline/label.py, the video of a clip: cut_steady the frames of the game before the clip and after it into a temporary folder, then `cut` on [before, *ws.videos(), after] as one timeline, from 0 to its whole length. A side with no frames is left out. No new ffmpeg code: `cut` already joins files and gives H.264 that browsers play. The planner tried this on synthetic video and on real clips, and every frame of the clip was in its place.",
+    "The numbers: first = frame_at(cut_from.start_s, game fps). n_before = the smaller of round(before_s * 30) and the whole number of 1/30 s in `first` game frames, and it starts at first - frame_at(n_before / 30, game fps). After: it starts at first + frame_at(clip frames / 30, game fps), with the same limit from what is left of the game. clip_at_s = n_before / 30. A tiny margin before rounding down keeps a whole number from losing a frame.",
+    "pipeline/label.py, open_labels(clips, start_from, config, made, say) -> list[LabelSession]: calls open_session for each workspace and gives it its video. Whether the game is here is decided once, when opening, with Workspace.open(...).videos(). The video itself is made at the first request.",
+    "review/label_server/server.py: LabelSession gets `video`, a function that returns the path, or None, and confirm_rest(). The part of update() that logs, saves and replaces the labels becomes one helper that both call, inside the lock. payload() has two new keys: clip_at_s, and said, the draft's visibility for each frame or None.",
+    "make_server(sessions, port), a sequence of LabelSession: `/` is the list (new index.html), `/api/clips`, and for each clip `/c/<id>/`, `/c/<id>/api/data`, `/c/<id>/api/labels`, `/c/<id>/api/confirm`, `/c/<id>/video.mp4` (through send_clip) and `/c/<id>/frames/<n>.jpg`. Look the id up in a dict of the sessions: never build a path from it. A video that can't be made is a 500 with the reason, as in doubt_review/server.py.",
+    "label_server/ui.html: relative addresses, a link to the list and to the next clip, and from the prototype's build.py: the video with the ring, V between video and frames, 1 all and 2 the clip alone, L slow motion, click to enlarge, C to confirm the rest. Keep the page in English, and `Use ref. 2` and `Use detector`, which the prototype had removed. With a single clip, the list goes straight to it.",
+    "In the page, C first waits for a pending save, then posts to api/confirm and takes the labels from the reply. It says how many were confirmed and how many are left, and one U undoes all of it. Until the video is there, or if it can't be made, the frames are shown with a short note. Once it plays, ask for the next clip's video so that it is being made meanwhile.",
+    "cli/main.py, label: a list of clips, opened all before anything else, and a temporary folder for the videos with try/finally close(), as `review` does. Then the docs in `files` and docs/evidence/T123.md, with the time a video takes for a burst and for a 15 s clip."
+  ],
+  "files": [
+    {
+      "path": "tests/test_label_page.py",
+      "symbols": [],
+      "reason": "RED and coverage of C1 to C4",
+      "new": true
+    },
+    {
+      "path": "tests/test_labels.py",
+      "symbols": [
+        "test_the_server_serves_the_tool_and_refuses_other_sites",
+        "session"
+      ],
+      "reason": "The server takes a list of sessions and serves each under /c/<id>/, and the fixture's static data needs `clip`. The refusals it checks stay"
+    },
+    {
+      "path": "src/scout_amador/pipeline/label.py",
+      "symbols": [
+        "open_session",
+        "label_meta"
+      ],
+      "reason": "Makes the video, finds the game, and opens several clips"
+    },
+    {
+      "path": "src/scout_amador/review/label_server/server.py",
+      "symbols": [
+        "LabelSession",
+        "make_server"
+      ],
+      "reason": "Confirming the rest, the video and the routes of several clips"
+    },
+    {
+      "path": "src/scout_amador/review/label_server/ui.html",
+      "symbols": [
+        "act",
+        "changed",
+        "go",
+        "draw"
+      ],
+      "reason": "The video view, its keys and the confirmation"
+    },
+    {
+      "path": "src/scout_amador/review/label_server/index.html",
+      "symbols": [],
+      "reason": "The list of clips",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/review/made_clips.py",
+      "symbols": [
+        "MadeClips"
+      ],
+      "reason": "Makes a clip once in a folder that goes away, for the doubt page and the label page",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/review/doubt_review/server.py",
+      "symbols": [
+        "DoubtSession.clip",
+        "DoubtSession.close"
+      ],
+      "reason": "Uses MadeClips instead of its own copy"
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "label"
+      ],
+      "reason": "Several clips, and the folder of the videos"
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "EngineConfig",
+        "ReviewPageConfig"
+      ],
+      "reason": "LabelPageConfig"
+    },
+    {
+      "path": "configs/default.yaml",
+      "symbols": [],
+      "reason": "The only home of default values"
+    },
+    {
+      "path": "docs/evidence/T123.md",
+      "symbols": [],
+      "reason": "What proves each criterion, how long a video takes, the limits, and what to try by hand",
+      "new": true
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "The section `Label tool`: several clips, the video, its settings, what C confirms and what it leaves"
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "Modules table, if the rows of review and pipeline no longer say it all"
+    },
+    {
+      "path": "README.md",
+      "symbols": [],
+      "reason": "The row of `scout label` in the commands table"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "What is done, T123 out of Next step and out of the known gaps, and what the user should try"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T123 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "data/experiments/2026-12-25-video-review/: the prototype. build.py has the page's changes as text replacements, and page.js the resulting script. Read only, and not code to copy whole: its page is in Portuguese and it cuts the video at the game's own rate",
+    "src/scout_amador/cli/main.py, review: a temporary folder for footage, close() in a finally, and `_serve`",
+    "src/scout_amador/pipeline/draft.py, draft_clips: several clips in one command, each done once",
+    "src/scout_amador/video/encode.py: cut_steady for the sides, cut for the join, frame_at, STEADY_FPS",
+    "tests/test_clip.py: `numbered` and `numbers`. tests/test_several_files.py: the fixture `libx264`, without which `cut` can't run in the sandbox",
+    "tests/test_doubt_review.py: test_two_requests_for_a_part_make_it_once and test_a_clip_that_fails_leaves_nothing_and_none_is_made_after_closing already guard what moves to MadeClips",
+    "docs/evidence/T405.md: how `To try by hand` is written"
+  ],
+  "constraints": [
+    "Read data/ and the external drive only. Try real clips with SCOUT_DATA at a temporary copy, since opening a clip writes labels/meta.json and frames/, and remove any footage made in a temporary folder",
+    "The videos are footage: they stay in the temporary folder, go when the page closes, and are served to this computer only, through LocalHandler.local()",
+    "review/ imports core only. The video is made by a function that pipeline/ passes in",
+    "Keep open_session(ws, start_from, say) working with three arguments: tests in five files call it so",
+    "Tests that open a port can't pass in the sandbox, so test as much as possible on open_labels and LabelSession, without a server",
+    "Import code that doesn't exist yet inside the test function, as AGENTS.md asks"
+  ],
+  "dependencies": [],
+  "decisions": [
+    "The video is built around the clip's own file, not cut from the game in one go. The game has 29.97 fps and the clip 30, so one cut would drift by a frame near the end of a 15 s clip, and the mark would be on the wrong picture",
+    "The video is made at the first request, not for all the clips before the page opens: it takes seconds each, and there can be dozens. The page works frame by frame meanwhile",
+    "The confirmation is done by the server, not by the page as in the prototype, because the acceptance asks for tests of it and only the server has tests",
+    "What C does with an unreviewed frame, in this order: a position that came from a draft (its source has `<draft>:`) is visible. Otherwise the draft's hidden or out wins, also over a position from `Fill gaps`: hidden keeps it, as the key H does, and out clears it and sets source manual, as the key O does. Otherwise a filled position is visible. Otherwise the frame stays unreviewed, because nobody said anything about it",
+    "blank_labels goes on giving `unknown` to every frame. With the draft's visibility there, the page would count hidden and out frames as reviewed, and labels saved before would still say `unknown`. The draft's word goes in `said` instead",
+    "No dialog before confirming, unlike the prototype: the task says one key, and one U undoes it all",
+    "No ADR: ADR-011 already decides on our own label tool, and nothing here changes a table or a format"
+  ],
+  "test_strategy": [
+    "Names the tests can count on: scout_amador.pipeline.label.open_labels(clips, start_from, config.label_page, MadeClips(folder), say), scout_amador.review.made_clips.MadeClips, LabelSession.video() -> Path or None, LabelSession.confirm_rest() -> the number of frames changed, make_server(sessions, port), payload()['clip_at_s'] and payload()['said']",
+    "Suggested RED: C3 through open_session(ws, None, say) and confirm_rest(), with a workspace whose frames are already in frames_dir, as in tests/test_draft.py. It needs neither ffmpeg nor a port, and fails today because LabelSession has no confirm_rest",
+    "Make the draft with read_draft and LabelStore.save_draft, so that its hidden and out rows look like real ones: no position and an empty source",
+    "Compare pictures by the number they show, never by bytes: the join encodes again",
+    "Give tests of C1 a small before_s and after_s through load_config({'label_page': ...}), except one with the defaults"
+  ],
+  "edge_cases": [
+    "before_s or after_s is 0, or the clip starts on frame 0 or ends on the game's last frame: that side is left out, not an empty file",
+    "A game in several files, with the clip or the seconds around it across the join: cut_steady handles it, given all of ws.videos()",
+    "The drive goes away after the page opened, or a file of the game is shorter than recorded: 500 with the reason, and the frames still work",
+    "Labels saved with some frames reviewed, then opened with another --draft: the positions on screen are what is confirmed, and `said` is that of the draft the page shows",
+    "A clip without the draft named with --draft: the error says which clip, now that there can be several",
+    "A confirmation while an edit is still waiting to be saved must not lose the edit",
+    "`cut` takes its rate from the first file, so a clip with no game plays at its own fps, and clip_at_s is 0"
+  ],
+  "invariants": [
+    "A frame a person reviewed is never changed by the confirmation",
+    "What C confirms is what the page shows",
+    "corrections.jsonl only grows, with one line for each changed frame, before and after",
+    "No stage reads the new settings, so nothing in data/ runs again",
+    "`scout review` behaves as before, and its tests aren't touched",
+    "The clip's source.mp4 and the game's files are only read"
+  ],
+  "out_of_scope": [
+    "Choosing the clips by game, split or draft: the command takes their ids",
+    "Keeping the videos between two uses, or cutting them all beforehand",
+    "Sound, a page in Portuguese, naming the zones, and reviewing the tune clips (T201)",
+    "Automatic tests of the page in a browser",
+    "Any change to drafts, to blank_labels or to the export"
+  ],
+  "risks": [
+    "Making one video took the planner from several seconds to half a minute in the sandbox, with libx264, and once over a minute when the external drive had been idle. The Mac's encoder should be faster, but wasn't tried. Asking for the next clip's video ahead hides most of it. If it is still slow outside the sandbox, write it in the evidence",
+    "Before this task, 4 tests fail and 14 have errors in the sandbox because of local ports and the video encoder. Compare with that",
+    "The prompt cites docs/ENGINEERING-STANDARDS.md of the project, which doesn't exist here. CLAUDE.md and AGENTS.md hold the local rules"
+  ]
+}
