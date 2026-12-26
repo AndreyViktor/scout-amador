@@ -1,0 +1,93 @@
+{
+  "version": "0.4.0",
+  "task": "T301",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved: R1 is solved, and R2 and R3 go to the findings. In a scratch copy I put the old training line back in the notebook: the test of the training failed with the ValueError of R1. With the line as delivered it passes, so the test now holds the fix. tests/test_training.py, test_speed.py, test_export.py and test_architecture.py pass here: 96, 1 skipped for lack of a GPU. The correction touches only the notebook, its test, the evidence, PROGRESS.md and the handoff. The code in src is the one of the first review, whose checks of the crops and the split I read against the code and didn't repeat. Note that doesn't block: nothing here ran on Colab itself, which the evidence says, so the install, the GPU and workers: 2 are first tried in T303.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "test_training_set_puts_each_train_game_on_one_side_and_no_other_clip_in_it passes. train_game in pipeline/split.py gives None for tune, holdout and clips outside the split. This code hasn't changed since the first review, which broke it in three ways and saw the test fail."
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "The tests of the crops in tests/test_training.py pass. labels/crops.py hasn't changed since the first review, which checked it with random balls at three frame sizes."
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "The four tests of weights in tests/test_training.py and the adapter tests of tests/test_speed.py pass. Without a weights file, detection/rfdetr.py still builds the model as before, with ids 1 and 37. The position grid is in docs/evidence/T301.md: 36 for a training at 576."
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "test_the_notebooks_training_gives_weights_that_bench_loads ran here with the real rfdetr and passed: the bench exits 0, and its hash is the one in training.json. The run on real bursts is in docs/evidence/T301.md, and I didn't repeat it."
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "The same test runs the notebook's whole training line in a new process with the kernel's MPLBACKEND, whose package isn't installed here. It passes, and fails with the old line. test_the_notebook_has_no_outputs_installs_from_the_lockfile_and_stays_in_the_session covers the install line, the outputs and the ways out. The plan leaves the run on Colab to T303."
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "test_a_refused_training_set_writes_nothing, test_a_refused_training_writes_nothing (four cases) and test_a_frame_that_cannot_be_read_leaves_the_earlier_set pass. They compare the files before and after, and the messages."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R2",
+      "severity": "medium",
+      "category": "implementation_defect",
+      "origin": "implementation",
+      "criterion": "C5",
+      "file": "notebooks/train_rfdetr.ipynb",
+      "problem": "Training a second time in one session is easy to get wrong. `scout train` makes its output folder before the training starts, so after any crash, such as the GPU running out of memory, running the cell again is refused with `already exists`. The text says to use another name, but not that the download cell has the first name written in it. After two trainings, someone who changes only the training cell downloads the weights of the first one, with no warning.",
+      "correction": "Keep the output folder's name in one place that both cells read, or say in the text to change it in both. The note on memory should also say that a new name is needed after a crash.",
+      "cause": {
+        "description": "Read in the code: the path /content/rfdetr-small-ball is written in the training cell and in the download cell, and pipeline/training.py makes the folder before it calls the training. The first review saw the refusal after a crash. The correction of R1 didn't touch this.",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R3",
+      "severity": "low",
+      "category": "unnecessary_code",
+      "origin": "testing",
+      "criterion": "C3",
+      "file": "src/scout_amador/detection/rfdetr.py",
+      "problem": "_open_weights reads the size with getattr(model, \"size\", size), so a model without a size passes the check of size in silence. Every real rfdetr model has one. The default is there only because the fake model in test_weights_with_only_a_ball_class_find_the_ball_and_no_person has none.",
+      "correction": "Use model.size, and give the fake model size = \"rfdetr-small\".",
+      "cause": {
+        "description": "I took the default out in a scratch copy: of the tests of weights, only the one with that fake fails. The classes in rfdetr/variants.py that have weights all set size.",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "previous_findings": [
+    {
+      "finding": "R1",
+      "status": "resolved",
+      "reason": "The training line starts the command with MPLBACKEND=agg, and the text above it says why. With the kernel's value set, the line trains to the end here. Without the fix the test fails with the ValueError of the finding."
+    },
+    {
+      "finding": "R2",
+      "status": "persists",
+      "reason": "The folder's name is still written in two cells, and the text doesn't say to change both, nor that a crash needs a new name. The developer left it because it isn't high."
+    },
+    {
+      "finding": "R3",
+      "status": "persists",
+      "reason": "_open_weights still reads the size with a default. The developer left it because it isn't high."
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_training.py",
+      "approved": true,
+      "reason": "In 33f4410..8af5500 no line was removed: the developer only added imports, helpers and tests. In 94ecffd..4e9c762 the test of the training runs the notebook's whole line in a new process with the kernel's MPLBACKEND, instead of only its arguments in the test's own process. That is stricter, and its checks of the weights, the record and the bench are the same."
+    }
+  ]
+}
