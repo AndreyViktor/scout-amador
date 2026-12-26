@@ -1,0 +1,30 @@
+{
+  "version": "0.4.0",
+  "task": "T305",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_wasb_training_set_trains_weights_that_bench_loads",
+    "cause": "AssertionError: Usage: root training-set [OPTIONS]"
+  },
+  "tests": [
+    {
+      "path": "tests/test_wasb_training.py",
+      "symbols": ["test_wasb_training_set_trains_weights_that_bench_loads"],
+      "criteria": ["C3"]
+    }
+  ],
+  "fixtures": [
+    {
+      "path": "tests/test_training.py",
+      "symbols": ["CLIPS", "TRAIN_A", "_clip", "_registry", "_invoke"]
+    }
+  ],
+  "limitations": [
+    "Only C3 has a test. C1, C2, C4, C5 and C6 have none yet: the developer writes them in tests/test_wasb_training.py, as the plan describes.",
+    "The RED stops at the first command: `training-set` has no `--format`, the error line is 'No such option: --format'. So `train` and `bench` are not run yet, and their checks are unproven until the GREEN.",
+    "The test is not run on the real bursts, and it does not prove that the weights learn anything: one epoch on made-up dots only checks that the files and the bench work.",
+    "C7 and C8 have no test here: C7 is the existing suites with their assertions untouched, and C8 is the evidence on the real bursts.",
+    "Full suite on this Mac: 6 failed and 14 errors, all sandbox-caused (videotoolbox encoder in test_attacks.py, PermissionError on local ports in test_clip_review.py, test_doubt_review.py, test_label_page.py and test_labels.py), as AGENTS.md describes. The one failure of this task is the RED above."
+  ]
+}
