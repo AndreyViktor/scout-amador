@@ -19,6 +19,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, task-evidence, progress, lint, format, test.
 
-**State:** planned. Next are the failing tests.
+**State:** the RED test for C3 is written in `tests/test_label_page.py` and fails with `AttributeError: 'LabelSession' object has no attribute 'confirm_rest'`. Next is the developer.
 
 **Blockers:** none.

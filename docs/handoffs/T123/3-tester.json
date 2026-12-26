@@ -1,0 +1,30 @@
+{
+  "version": "0.4.0",
+  "task": "T123",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_confirm_rest_gives_each_unreviewed_frame_the_drafts_word",
+    "cause": "AttributeError: 'LabelSession' object has no attribute 'confirm_rest'"
+  },
+  "tests": [
+    {
+      "path": "tests/test_label_page.py",
+      "symbols": ["test_confirm_rest_gives_each_unreviewed_frame_the_drafts_word"],
+      "criteria": ["C3"]
+    }
+  ],
+  "fixtures": [
+    {
+      "path": "tests/test_label_page.py",
+      "symbols": ["clip_with_draft"]
+    }
+  ],
+  "limitations": [
+    "Covers the main case of C3 only: a draft with a visible, an interpolated, a hidden and an out frame, plus one frame corrected by a person and one marked hidden by a person. It checks the visibilities, that the two reviewed rows are unchanged, the log's frames [1, 3], and that a second call changes nothing.",
+    "Not covered yet: a frame with neither a position nor a word from the draft stays unreviewed; no draft at all confirms nothing; labels saved earlier and opened again, whose unreviewed rows say unknown.",
+    "Not covered yet: C1 (the video and clip_at_s), C2 (a clip whose game is missing), C4 (several clips and the server routes), C5 (the page) and C6 (the evidence). The planner's suggested tests for them are not written.",
+    "The RED is a missing method, so it proves the test reaches the behaviour, not that the behaviour is right. The developer's GREEN decides that.",
+    "Full suite in the sandbox before this change: 4 failures and 14 errors from the video encoder and local ports (tests/test_attacks.py, tests/test_labels.py server test, tests/test_clip_review.py, tests/test_doubt_review.py). Same as before this task; the new RED is the fifth failure."
+  ]
+}
