@@ -52,6 +52,8 @@ The lab is `../futStAtIstic/`: prototypes and raw results. **Read only.**
 3. Write the code and its tests. Run `make check`.
 4. Update the docs the change touches, the task's state in `docs/TASKS.md`, and `docs/status.md`.
 
+When you run `cat`, send the output to a file and show only the lines that matter.
+
 Flexus, the user's task runner, does the coding tasks. In a session it started, [AGENTS.md](AGENTS.md) changes some of this. In any other session, don't edit anything here while it is running: [how to check](docs/flexus.md#run-tasks).
 
 Agents in `.claude/agents/`: `architect` (plans), `reviewer` (before a commit), `tester` (tests), `debugger` (root causes), `security` (footage, people's data, anything listening on a port).
