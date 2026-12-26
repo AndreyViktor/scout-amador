@@ -52,6 +52,9 @@ The last two steps of [the plan](plans/attack-clips.md#steps).
 | T119 | DONE | T112 | `scout draft` leaves nothing behind: `claude` works, temporary files included, in a folder that is always removed, also when it fails or is stopped. One draft left 2.1 GB in `/tmp`: [what happened](evidence/T112.md) | Tests with the fake `claude` show that its temporary files are gone after a good draft, a refused one and an interrupted one. [Evidências](evidence/T119.md) |
 | T120 | DONE | T108 | A clip starts on the frame its id says also in a file whose video starts later than its sound: finding T108/4#R1 in [FINDINGS.md](FINDINGS.md) | A test with a video track that starts 0.1 s late fails before and passes after. [Evidências](evidence/T120.md) |
 | T121 | DEFERRED | T113, T304 | Draft and review the other 94 training bursts, only if T304 or T307 shows that [more labels could help](decisions/026-first-training-set.md) | Every burst is reviewed |
+| T122 | TODO | T107, T115 | `scout export` refuses clips of tune games too, not only holdout: training labels come [only from train](evaluation.md#splits). Clips whose game isn't in the split, such as clip01, still export | Tests show that a tune clip and a holdout clip are refused in both formats, with nothing written, and that a train clip and clip01 export |
+| T123 | TODO | T111 | `scout label` shows the ball moving: it plays the clip with a few seconds of its game before and after, the draft's mark on top, the clip alone in a loop, and slow motion. One key confirms every frame not reviewed yet as the draft says, hidden and out included. A clip without its game on the disk plays without the seconds around it. Several clips can be opened from one list. A prototype the user has reviewed with is in `data/experiments/2026-12-25-video-review/` | Tests cover the server: the video and where the clip starts in it, a clip whose game is missing, and one key that keeps each frame's own visibility and leaves reviewed frames alone. The evidence says what to try by hand |
+| T124 | TODO | T107, T119, T214, T405 | Fix the defects still open in [FINDINGS.md](FINDINGS.md) that can lose or show something they shouldn't: T107/7#R1, T119/4#R1, T119/4#R3, T214/4#R2 and T405/6#R3. Add the missing tests of T119/4#R2, T120/4#R1 and T217/7#R1 | Each defect has a test that fails before and passes after, or the evidence says how it was checked by hand. FINDINGS.md is up to date |
 
 ## M2 Tracking without training
 
@@ -83,7 +86,7 @@ E3 to E6 are in [the table of experiments](roadmap.md#ball-experiments).
 
 | ID | State | Depends on | Delivery | Done when |
 |---|---|---|---|---|
-| T301 | TODO | T115 | A Colab notebook that installs this package and trains RF-DETR Small on crops of the pitch | A run of a few steps gives weights that `scout bench` loads |
+| T301 | TODO | T115, T122 | A Colab notebook that installs this package and trains RF-DETR Small on crops of the pitch, on [the first 50 bursts](decisions/026-first-training-set.md). The images that check the training come from train games too, and from other games than the ones it learns from. The training packages are the `train` group in `pyproject.toml` | A run of a few steps gives weights that `scout bench` loads |
 | T302 | DONE | – | Overlapping tiles as a detector, next to the single full-width pass. [Evidências](evidence/T302.md) | `scout bench` runs both on clip01 |
 | T303 | BLOCKED | T113, T215, T301 | [AGUARDA_HUMANO] E3: run the training on Colab, and bring the weights back | The weights are in `models/`, with the settings and clips behind them |
 | T304 | TODO | T302, T303 | Measure E3 on the tune clips, after tracking: one pass against tiles | Evidence has it, by game and zone |

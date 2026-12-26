@@ -48,7 +48,7 @@ The same day, with the code from after T119. Costs are at list price.
 - **In all 50 reviewed bursts,** 49 of 1,500 frames changed (3.3%), none of the 1,131 drafted positions moved, and 1,150 frames show the ball.
 - **Nothing was left in `/tmp`** by these thirty drafts, which used the prompt of [T119](T119.md).
 - **A long clip costs less per frame** than a burst, and less than clip01 did.
-- **Twelve frames of each tune draft were looked at, enlarged.** Most marks are on the ball. In `2026-09-16-081294`, at frames 0 and 190, no ball could be seen under the mark.
+- **Twelve frames of each tune draft were looked at, enlarged.** Most marks are on the ball. In one clip, at frames 0 and 190, no ball could be seen under the mark.
 
 ## What the rest would use
 

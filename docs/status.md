@@ -76,7 +76,7 @@
 - **The user, when possible:** the original of `GO010915.MP4`, of 2026-09-02, which [can't be read](evidence/T109.md#two-recordings-to-copy-again). OneDrive has the same size, so copying it again won't help. 2026-09-23 has two frame rates. Both games are train, and are left out of the cutting for now.
 - **The user, now:** T201. All 10 tune clips are drafted and wait for a review.
 - **Nothing to do for the training bursts:** 50 are [reviewed](evidence/2026-12-first-bursts.md#the-second-batch-and-the-tune-clips), and the first training [uses those](decisions/026-first-training-set.md). The other 94 (T121) wait for its result.
-- **Claude, with [Flexus](flexus.md):** T104 and T301 can start. T104 matters less now that every game is on the drive. T301 needs the training packages, which are installed on this Mac: `uv sync --group train`. A plain `uv sync`, as in `make setup`, removes them. T207 can wait: WASB's published weights [almost never find the ball here](evidence/2026-12-wasb-first-look.md), so it needs training (T305). T206, which decides on motion, waits for the tune clips (T201).
+- **Claude, with [Flexus](flexus.md):** T122, T301, T123, T207, T305 and T124, in this order. T301 needs the training packages, which are installed on this Mac: `uv sync --group train`. A plain `uv sync`, as in `make setup`, removes them. T207 is there because T305 needs it: WASB's published weights [almost never find the ball here](evidence/2026-12-wasb-first-look.md). They, and the script that ran them, are in `data/experiments/2026-12-25-wasb-clip01/`. T104 needs the internet, so it isn't for Flexus, and matters less now that every game is on the drive. T206, which decides on motion, waits for the tune clips (T201).
 - **The user, for M1:** T118, renting an L4 for [the speed test](evidence/T117.md#for-t118).
 - **The user, for M2:** five doubts left in [who is who](evidence/T213.md#limits): the four listed there, and a new one on tabela, where #28 and #47 are one person from 24.5 to 25.3 s, in shirts of different colours. They decide whether [most of the wrong joins left](evidence/T217.md#why-a-cut-makes-other-wrong-joins) are really wrong.
 
@@ -100,9 +100,10 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 | A wrong cut leaves one person as two players, and nothing asks about it or can undo it: [what it costs](evidence/T217.md) | None yet |
 | A tracklet can still change person midway where the shirt doesn't show it, such as between players of one team: [what is left](evidence/T216.md) | None yet |
 | The score commands refuse holdout games, so there is no way yet to give the final score on them | T313 |
-| `scout export` accepts tune games, though training labels should come only from train | None yet |
+| `scout export` accepts tune games, though training labels should come only from train | T122 |
 | No training notebook yet | T301, T305 |
 | Answers about tracks and stretches without the ball are saved, but no stage applies them, so those doubts stay in the queue: [why](decisions/025-answers-to-doubts.md) | None yet |
+| The label page with video is a prototype outside the repo | T123 |
 | Only the servers behind the web pages have tests. The pages themselves are checked by hand | None yet |
 
 ## Known problems
