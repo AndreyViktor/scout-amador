@@ -1,0 +1,135 @@
+{
+  "version": "0.4.0",
+  "task": "T124",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved: all five defects are gone and the three missing tests catch what they should. I ran the seven affected test modules (286 pass), 19 wrong versions of the code in a scratch copy, the evidence's two scripts on the old and new code, 527 wrong lists of who is who, and a swap of two games' videos. The three wrong versions that no test noticed only repeat a text in a message. Two findings don't block: correcting same-named videos in the wrong folders is now refused with a misleading message (R1), and one result in the evidence depends on luck (R2). The page still hasn't been tried in a browser. The user has to mark the eight rows of FINDINGS.md.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_split.py: with the old _gone put back in a scratch copy, both new tests fail. Naming a replaced video as missing, or putting it before the new one, fails one of them. In moments.py, calling it missing by fingerprint fails test_a_replaced_file_is_not_called_missing. refuse_unless_train uses the same _origin, so tune is covered by the same list"
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_draft.py and tests/test_draft_stop.py: without hold_signals 4 tests fail, and 4 fail if the held signal is dropped. I ran the evidence's real.py on both versions: over 19,000 files left before, none now, with exit codes 130, 143 and 129"
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "tests/test_draft.py: without the second try, or without the message, one test fails. With real.py and a real process that goes on writing for 1 s and 6 s, both drafts were saved with exit code 0 and no traceback. Before, a traceback and no draft"
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "tests/test_player_score.py: with the old condition the two new cases fail. I also gave read_who 527 wrong lists with a name as key, value or both, at every level: the name was shown in 287 before and in none now"
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "docs/evidence/T124.md: I ran its page.js in Node on both pages. Before, doubt 2 sends uncertain for P1 in both cases. Now it sends blue, and red for P2 when it was chosen there. In the code, picked is emptied by open(), so a choice belongs only to the doubt that is open"
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "tests/test_draft.py: test_the_prompt_states_the_format_for_this_clip fails with 'Write in /tmp or any other place' and with 'Some files go in tmp', each tried in a scratch copy"
+    },
+    {
+      "criterion": "C7",
+      "status": "proven",
+      "evidence": "tests/test_clip.py: test_the_delay_of_a_video_counts_from_the_start_of_its_file fails with video_delay returning float(starts[0]), tried in a scratch copy"
+    },
+    {
+      "criterion": "C8",
+      "status": "proven",
+      "evidence": "tests/test_linking.py: with _rejoined_cuts breaking every join, those before too, or those after too, only the case 'the joins before and after stay' fails, each time"
+    },
+    {
+      "criterion": "C9",
+      "status": "proven",
+      "evidence": "docs/evidence/T124.md lists the eight IDs with what fixed each and the state virou T124, and docs/status.md has the step for the user. git diff 4b040e9 40c5d98 -- docs/FINDINGS.md is empty. T108/4#R1 and T403/4#R1 are aberto, and T120 and T408 name them as fixed, as the evidence says"
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "medium",
+      "category": "regression",
+      "origin": "planning",
+      "criterion": "C1",
+      "file": "src/scout_amador/pipeline/split.py",
+      "problem": "Correcting videos that were put in the wrong game's folder is now refused if their names are the same. I reproduced it: two saved games each have a GOPR0001.MP4, and the user swaps the two files to correct them. Before T124 the second scout games split accepted it. Now it stops with 'incoming/2026-01-02/GOPR0001.MP4 is the same video as incoming/2026-01-01/GOPR0001.MP4', which isn't true of the files on the disk, and doesn't say that the clash is with an earlier file kept in the registry. Until registry.json is edited by hand, no split works, not even to add new games. Nothing is written or lost, and the evidence names the limit, but docs/stage-contracts.md and the message don't.",
+      "correction": "When the clash is with a file that is no longer there, say so in the message: which game's registry entry holds the earlier video, and that it has to be removed from registry.json by hand if the video was in the wrong folder. Say it in docs/stage-contracts.md too, and test it with two games whose videos of the same name are swapped.",
+      "cause": {
+        "description": "_gone now keeps files replaced under the same name, and _refuse_shared_videos compares them as if they were still on the disk",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R2",
+      "severity": "low",
+      "category": "incorrect_documentation",
+      "origin": "documentation",
+      "criterion": "C3",
+      "file": "docs/evidence/T124.md",
+      "problem": "The table of real processes says that with a process that writes for 6 s both folders are named in the output. That depends on luck. In 3 of my 4 runs of real.py only one of the two folders stayed and was named, because the removal of the other won the race and the writer stopped. Someone who repeats the check would think that it failed. Both drafts were saved every time, and every folder that stayed was named.",
+      "correction": "Say that every folder that stays is named, one or both of them, and that how many stay changes from run to run.",
+      "cause": {
+        "description": "The fake writer stops at its first OSError, so it ends early when the removal gets ahead of it",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R3",
+      "severity": "note",
+      "category": "missing_coverage",
+      "origin": "implementation",
+      "criterion": null,
+      "file": "tests/test_moments.py",
+      "problem": "No test notices if _missing_files or its message about playing order names a replaced file twice. I took away each dict.fromkeys and all the tests passed. It would only repeat a name in a message.",
+      "correction": "None needed.",
+      "cause": {
+        "description": "The new test only has a replaced file that the workspace has",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_clip.py",
+      "approved": true,
+      "reason": "Only adds a file whose clock starts at 0.1 s, and first checks that it does. It catches the wrong video_delay"
+    },
+    {
+      "path": "tests/test_draft.py",
+      "approved": true,
+      "reason": "The tester only added tests, with exact moments for the signals and the failed removals. The developer replaced two loose checks of the prompt with the whole instructions, which is stricter, and removed the import of re, no longer used"
+    },
+    {
+      "path": "tests/test_draft_stop.py",
+      "approved": true,
+      "reason": "Only adds a test of hold_signals. It is the one that notices if the last signal, not the first, decides"
+    },
+    {
+      "path": "tests/test_linking.py",
+      "approved": true,
+      "reason": "Only adds a case, and it is the only one that fails with each of the three wrong versions"
+    },
+    {
+      "path": "tests/test_moments.py",
+      "approved": true,
+      "reason": "Only adds a test, which fails if a replaced file is called missing"
+    },
+    {
+      "path": "tests/test_player_score.py",
+      "approved": true,
+      "reason": "Only adds two cases of a name as the key with a wrong value. Both fail on the old code"
+    },
+    {
+      "path": "tests/test_split.py",
+      "approved": true,
+      "reason": "The tester added the RED and the developer a test of a video replaced twice. Both fail on the old code, and no existing test changed"
+    }
+  ]
+}
