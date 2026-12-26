@@ -90,7 +90,7 @@ E3 to E6 are in [the table of experiments](roadmap.md#ball-experiments).
 | T302 | DONE | – | Overlapping tiles as a detector, next to the single full-width pass. [Evidências](evidence/T302.md) | `scout bench` runs both on clip01 |
 | T303 | BLOCKED | T113, T215, T301 | [AGUARDA_HUMANO] E3: run the training on Colab, and bring the weights back | The weights are in `models/`, with the settings and clips behind them |
 | T304 | TODO | T302, T303 | Measure E3 on the tune clips, after tracking: one pass against tiles | Evidence has it, by game and zone |
-| T305 | IN_PROGRESS | T116, T207 | E4: a Colab notebook that trains WASB on the same clips | A run of a few steps gives weights that `scout bench` loads |
+| T305 | IN_PROGRESS | T116, T207 | E4: a Colab notebook that trains WASB on the same clips | A run of a few steps gives weights that `scout bench` loads. [Evidências](evidence/T305.md) |
 | T306 | BLOCKED | T113, T305 | [AGUARDA_HUMANO] E4: run the training on Colab, and bring the weights back | The same as for E3 |
 | T307 | TODO | T304, T306 | Measure E4 on the tune clips, against E3 | Evidence has it, by game and zone |
 | T308 | DEFERRED | T307 | E5: train D-FINE-S | Evidence has it, by game and zone |

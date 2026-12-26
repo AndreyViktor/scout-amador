@@ -384,16 +384,22 @@ def export(
 
 
 @app.command("training-set")
-def training_set(config: ConfigFile = None) -> None:
-    """Write crops of every train game's reviewed ball labels, to train a detector with `scout train`."""
+def training_set(
+    format: Annotated[
+        ExportFormat, typer.Option(help="coco to train RF-DETR, wasb to train WASB on the same clips.")
+    ] = ExportFormat.COCO,
+    config: ConfigFile = None,
+) -> None:
+    """Write crops of every train game's reviewed ball labels, to train a model with `scout train`."""
     from scout_amador.pipeline.training import build_training_set
 
-    folder = data_root() / "training" / "ball"
-    for side, s in build_training_set(data_root(), folder, load_config(config), typer.echo)["sides"].items():
-        typer.echo(
-            f"{side}: {s['images']} crops, {s['balls']} with a ball, "
-            f"from {len(s['clips'])} clips of {len(s['games'])} games"
-        )
+    wasb = format is ExportFormat.WASB
+    folder = data_root() / "training" / ("ball-wasb" if wasb else "ball")
+    record = build_training_set(data_root(), folder, load_config(config), typer.echo, format.value)
+    for side, s in record["sides"].items():
+        what = f"{s['samples']} samples of 3 images" if wasb else f"{s['images']} crops"
+        balls = f"{s['balls']} images with a ball" if wasb else f"{s['balls']} with a ball"
+        typer.echo(f"{side}: {what}, {balls}, from {len(s['clips'])} clips of {len(s['games'])} games")
     typer.echo(f"wrote {folder}. It holds footage: send it only to a GPU we rent")
 
 
@@ -405,11 +411,14 @@ def train(
     out: Annotated[Path, typer.Argument(help="A new folder for the weights and what is behind them.")],
     config: ConfigFile = None,
 ) -> None:
-    """Train RF-DETR Small to find the ball. It needs the training packages, and an NVIDIA GPU to be quick."""
+    """Train RF-DETR Small or WASB, whichever the set is for, to find the ball. Slow without an NVIDIA GPU.
+
+    RF-DETR also needs the training packages.
+    """
     from scout_amador.pipeline.training import train as run
 
-    weights = run(training_set, out, load_config(config))
-    typer.echo(f"wrote {weights}. To score it: scout bench <clip> --model rfdetr-small@1280:{weights}")
+    weights, model = run(training_set, out, load_config(config), typer.echo)
+    typer.echo(f"wrote {weights}. To score it: scout bench <clip> --model {model}")
 
 
 @app.command()

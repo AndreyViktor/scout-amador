@@ -249,7 +249,7 @@ The folder holds footage, so [the privacy rules](risks-and-hypotheses.md#privacy
 
 ### Training
 
-How the ball detector is trained, outside the pipeline. [Why it works this way](decisions/027-first-ball-training.md).
+How a ball model is trained, outside the pipeline: RF-DETR, or [WASB](#training-wasb). [Why it works this way](decisions/027-first-ball-training.md).
 
 **`scout training-set`** writes `data/training/ball/`, with `train/` to learn from and `valid/` to check the training, each in the COCO layout above.
 
@@ -264,6 +264,24 @@ How the ball detector is trained, outside the pipeline. [Why it works this way](
 **Settings:** `training`, and `export.ball_box_px`, from `configs/default.yaml` or `--config`. A game's own `config.yaml` doesn't count. No stage reads them. The device is `detect.device`.
 
 **Using the weights:** `rfdetr-small@1280:<folder>/weights.pth` as the model of `scout bench` or `detect.model`. The size must be the one they were trained as, and they must have a class `ball`. **They find no people,** so `scout run` with them has no players. Give each training its own folder: the cache of `detect` knows weights by their path, not by what is in the file.
+
+### Training WASB
+
+The same two commands train WASB on the same clips. **It starts from random weights,** not from the published ones. [Why it works this way](decisions/029-wasb-training.md).
+
+**`scout training-set --format wasb`** writes `data/training/ball-wasb/`, and leaves RF-DETR's set alone. Clips, check games and what counts as reviewed are the same as above.
+
+- **A sample** is 3 reviewed frames in a row, from each frame whose number divides by `every`. No sample crosses a gap. `crops` windows are cut from it, each at one place in the 3 frames.
+- **A window** is `window_px` wide at 1080p, scaled to the frame height, and 16:9. The first holds the ball that is nearest to the middle frame, if any is visible. The others are anywhere.
+- **Each image has its own position,** in pixels of the window, or none when the ball is hidden, out, or has its centre outside the window.
+- **A clip without 3 such frames in a row** is left out and named. That changes no game's side.
+- **Refused, and the earlier set stays:** what is refused above, and a side without any sample.
+
+**`scout train <set> <out>`** sees from `set.json` that the set is for WASB, and writes the same three files. It needs no training packages. Each epoch prints its loss, and the weights with the lowest loss on `valid/` are kept. If that loss is never a number, there is an error and no weights. It is meant for Colab, through [`notebooks/train_wasb.ipynb`](../notebooks/train_wasb.ipynb). **Refused, and nothing is written:** a set that lacks an image, a table or a sample, and an output folder that exists.
+
+**Settings:** `wasb_training`, and `every`, `crops`, `check_games`, `workers` and `seed` of `training`.
+
+**Using the weights:** `wasb@<window_px>:<folder>/weights.pth` as a model of [`scout bench`](evaluation.md#wasb), the only command that runs WASB.
 
 ### Overlay
 

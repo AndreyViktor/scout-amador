@@ -4,6 +4,7 @@ import csv
 import io
 import math
 from collections import Counter
+from collections.abc import Iterable
 from typing import NamedTuple
 
 import polars as pl
@@ -24,6 +25,18 @@ class Coco(NamedTuple):
     images: dict[str, int]
     #: How many labels were not exported, by reason.
     left_out: dict[str, int]
+
+
+#: Where a visible ball is, in pixels. None: there is no ball to find.
+Position = tuple[float, float] | None
+
+
+class Stretch(NamedTuple):
+    """Consecutive frames that a person settled."""
+
+    first: int
+    #: The ball in each frame, from the first on.
+    balls: list[Position]
 
 
 class Wasb(NamedTuple):
@@ -89,32 +102,60 @@ def to_coco(clip: str, labels: pl.DataFrame, meta: LabelMeta, ball_box_px: float
     return Coco(content, frames, left_out)
 
 
+def stretches(labels: pl.DataFrame) -> tuple[list[Stretch], dict[str, int]]:
+    """The frames to export, split where one is missing, and how many labels were left out, by reason."""
+    rows, left_out = _settled(labels)
+    found: list[Stretch] = []
+    for row in rows:
+        if not found or row["frame"] != found[-1].first + len(found[-1].balls):
+            found.append(Stretch(row["frame"], []))
+        visible = row["visibility"] == Visibility.VISIBLE
+        found[-1].balls.append((row["x"], row["y"]) if visible else None)
+    return found, left_out
+
+
+def wasb_image(i: int) -> str:
+    """The name of a folder's image number `i`. WASB's reader sorts names as text, hence the zeros."""
+    return f"{i:06d}.jpg"
+
+
+def wasb_table(balls: Iterable[Position]) -> str:
+    """The text of a Label.csv for images numbered from 0."""
+    text = io.StringIO()
+    table = csv.writer(text, lineterminator="\n")
+    table.writerow(WASB_COLUMNS)
+    for i, ball in enumerate(balls):
+        table.writerow((wasb_image(i), 1, *ball) if ball else (wasb_image(i), 0, "", ""))
+    return text.getvalue()
+
+
+def read_wasb_table(text: str) -> list[Position]:
+    """The balls that `wasb_table` wrote. ValueError if it didn't write this text."""
+    header, *rows = csv.reader(io.StringIO(text)) if text else [()]
+    if tuple(header) != WASB_COLUMNS:
+        raise ValueError(f"the columns of a {WASB_FILE} must be {', '.join(WASB_COLUMNS)}")
+    balls: list[Position] = []
+    for i, (name, visibility, x, y) in enumerate(rows):
+        if name != wasb_image(i) or visibility not in ("0", "1"):
+            raise ValueError(f"row {i + 1} of a {WASB_FILE} is wrong: {name}, {visibility}")
+        ball = (float(x), float(y)) if visibility == "1" else None
+        if ball and not all(map(math.isfinite, ball)):
+            raise ValueError(f"row {i + 1} of a {WASB_FILE} has no real position")
+        balls.append(ball)
+    return balls
+
+
 def to_wasb(clip: str, labels: pl.DataFrame) -> Wasb:
     """The layout of WASB's tennis reader: `<clip>/<first frame>/`, with numbered images and a Label.csv.
 
     The reader needs frames without gaps, so each stretch of consecutive frames has its own folder,
-    numbered from 0. It sorts names as text, hence the zeros in front.
+    numbered from 0.
     """
-    rows, left_out = _settled(labels)
-    stretches: list[list[dict]] = []
-    for row in rows:
-        if not stretches or row["frame"] != stretches[-1][-1]["frame"] + 1:
-            stretches.append([])
-        stretches[-1].append(row)
-
+    found, left_out = stretches(labels)
     tables, images, balls = {}, {}, 0
-    for stretch in stretches:
-        folder = f"{clip}/{stretch[0]['frame']:06d}"
-        text = io.StringIO()
-        table = csv.writer(text, lineterminator="\n")
-        table.writerow(WASB_COLUMNS)
-        for i, row in enumerate(stretch):
-            name = f"{i:06d}.jpg"
-            images[f"{folder}/{name}"] = row["frame"]
-            if row["visibility"] == Visibility.VISIBLE:
-                balls += 1
-                table.writerow((name, 1, row["x"], row["y"]))
-            else:
-                table.writerow((name, 0, "", ""))
-        tables[f"{folder}/{WASB_FILE}"] = text.getvalue()
+    for stretch in found:
+        folder = f"{clip}/{stretch.first:06d}"
+        images.update({f"{folder}/{wasb_image(i)}": stretch.first + i for i in range(len(stretch.balls))})
+        balls += sum(ball is not None for ball in stretch.balls)
+        tables[f"{folder}/{WASB_FILE}"] = wasb_table(stretch.balls)
     return Wasb(tables, images, balls, left_out)

@@ -73,13 +73,13 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 |---|---|---|
 | `core/` | Vocabulary, settings, table schemas, polygon tests | |
 | `video/` | Probe, frame reader, H.264 writer, constant-rate conversion, cutters for attack clips and for label clips | |
-| `detection/` | The detector interface, RF-DETR, model specs, roof crop, overlapping tiles, WASB for the benchmark only, trained weights and the training itself, and batches, half precision and TensorRT for the speed test | |
+| `detection/` | The detector interface, RF-DETR, model specs, roof crop, overlapping tiles, WASB for the benchmark only, trained weights, the training of RF-DETR and of WASB, and batches, half precision and TensorRT for the speed test | |
 | `motion/` | Ball candidates from frame differences | |
 | `tracking/` | Player tracklets, cutting them by shirt colour, ball candidate filters, offline ball search and the linking rule | |
 | `teams/` | Torso histogram, colour vote, mean colour of a tracklet | |
 | `events/` | Possession, candidate events, attacks | |
 | `review/` | Review queue, corrections log and its format, label tool, goal marking, clip review, doubt review, and the videos made while a page is open | |
-| `labels/` | Label store, draft importer, drafting with Claude, export to COCO and to WASB, choosing training crops | |
+| `labels/` | Label store, draft importer, drafting with Claude, export to COCO and to WASB, choosing training crops and WASB's windows | |
 | `evaluation/` | Ball scoring by zone, attack clips against a list, possession by team and by player, tracking and linking against a list of who is who | Event metrics |
 | `render/` | Drawing on frames | |
 | `storage/` | Game workspaces, the game registry and the rule of the split | Storage interface and OneDrive adapter (M1) |
@@ -135,6 +135,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | [026](decisions/026-first-training-set.md) | The first training uses 50 bursts | Accepted |
 | [027](decisions/027-first-ball-training.md) | The ball detector trains on crops from train games, with one command | Accepted |
 | [028](decisions/028-wasb-weights.md) | WASB's published weights are for measuring only | Accepted |
+| [029](decisions/029-wasb-training.md) | WASB trains from nothing, in our own loop, on the clips that RF-DETR trains on | Accepted |
 
 ## Where later features plug in
 

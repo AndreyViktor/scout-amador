@@ -72,13 +72,16 @@ data/registry.json     every game and its place in the split, written by scout g
 data/training/ball/    written by scout training-set, replaced whole each time. It holds footage
   train/, valid/       crops, <clip>-<frame>-<number>.jpg, and _annotations.coco.json
   set.json             settings; sides: for train and valid, the games, clips, images and balls (crops with a ball)
+data/training/ball-wasb/   the same for WASB, from scout training-set --format wasb
+  train/, valid/       <clip>/<first frame>-<window>/, with 000000.jpg to 000002.jpg and Label.csv, as in export/wasb/
+  set.json             the same, with format: wasb. It counts samples (of 3 images) and balls (images with a ball)
 models/<name>/         one training, brought back from Colab by hand. Never committed
   weights.pth          the best weights
-  metrics.csv          rfdetr's figures for each epoch, on valid/
+  metrics.csv          figures for each epoch: rfdetr's, or for WASB the learning rate and the loss on each side
   training.json        model; weights_sha256; settings; setup: device and versions; set: a copy of set.json
 ```
 
-`scout train` also leaves rfdetr's own files in `rfdetr/`, inside its output folder. They aren't needed.
+For RF-DETR, `scout train` also leaves rfdetr's own files in `rfdetr/`, inside its output folder. They aren't needed.
 
 ## Tables from the pipeline
 

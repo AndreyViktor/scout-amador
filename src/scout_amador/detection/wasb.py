@@ -62,6 +62,19 @@ def _load(path: Path) -> WasbNet:
     return net.eval()
 
 
+def network_input(images: list[np.ndarray], x: int, y: int, window: int) -> np.ndarray:
+    """One window of 3 RGB images, `window` pixels wide, as the network takes it: (9, height, width).
+
+    Black where it goes past the frame. The training uses it too, so both see images the same way.
+    """
+    k = INPUT_WIDTH / window
+    move = np.array([[k, 0, -x * k], [0, k, -y * k]], np.float32)
+    size = (INPUT_WIDTH, INPUT_HEIGHT)
+    small = [cv2.warpAffine(rgb, move, size, flags=cv2.INTER_LINEAR) for rgb in images]
+    colours = [(s.astype(np.float32) / 255 - MEAN) / STD for s in small]
+    return np.concatenate(colours, axis=2).transpose(2, 0, 1)
+
+
 class Wasb:
     """Called with 3 consecutive RGB images, gives an (n, 3) array of x, y, score for each, strongest first.
 
@@ -85,17 +98,10 @@ class Wasb:
 
     def _heat(self, images: list[np.ndarray], corners: list[tuple[int, int]]) -> np.ndarray:
         """(windows, images, height, width) of the network's input, from 0 to 1."""
-        x = np.stack([np.concatenate([self._cut(rgb, *at) for rgb in images], axis=2) for at in corners])
+        x = np.stack([network_input(images, *at, self._window) for at in corners])
         with torch.inference_mode():
-            heat = self._net(torch.from_numpy(x.transpose(0, 3, 1, 2)).contiguous().to(self._device))
+            heat = self._net(torch.from_numpy(x).to(self._device))
             return heat.sigmoid().float().cpu().numpy()
-
-    def _cut(self, rgb: np.ndarray, x: int, y: int) -> np.ndarray:
-        """One window at the network's size. Black where it goes past the frame."""
-        k = INPUT_WIDTH / self._window
-        move = np.array([[k, 0, -x * k], [0, k, -y * k]], np.float32)
-        small = cv2.warpAffine(rgb, move, (INPUT_WIDTH, INPUT_HEIGHT), flags=cv2.INTER_LINEAR)
-        return (small.astype(np.float32) / 255 - MEAN) / STD
 
     def _candidates(self, heat: np.ndarray, x: int, y: int) -> list[tuple[float, float, float]]:
         """Each group of touching pixels with heat, at its centre weighted by the heat."""

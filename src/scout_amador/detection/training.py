@@ -42,7 +42,6 @@ def train_rfdetr(dataset: Path, out: Path, c: TrainingConfig, device: str) -> tu
     return weights, metrics
 
 
-def training_setup(device: str) -> dict[str, str]:
-    """What the training ran on, for its record."""
-    packages = ("scout-amador", "rfdetr", "torch", "pytorch-lightning")
+def training_setup(device: str, packages: tuple[str, ...]) -> dict[str, str]:
+    """What the training ran on, for its record: the device, and the versions of these packages."""
     return {"device": device_name(device), **{name: version(name) for name in packages}}

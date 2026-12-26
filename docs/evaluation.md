@@ -129,6 +129,7 @@ uv run scout bench clip01 --model rfdetr-small@1280 --model wasb@900:<weights fi
 ```
 
 - **The name** is `wasb[@<window width>]:<weights file>`. The network takes 512x288 pixels, so it looks at overlapping windows of the frame. Without a width they are 512 px wide, at the frame's own scale. Wider windows are shrunk: fewer of them, so faster, but the ball gets smaller.
+- **Weights of our own** were trained on windows of one width, `window_px` in their `training.json`. Use that width: [training WASB](stage-contracts.md#training-wasb).
 - **Windows** cover all that `detect.crop_top` leaves, and neighbours share at least a fifth. A ball that two of them see counts once, with the stronger heat.
 - **Each frame gets its heat once,** in groups of 3 in order. A clip needs at least 3 frames.
 - **A candidate** is a group of touching pixels with heat above 0.1, and its score is its highest heat. WASB's authors start at 0.5 and rank by the sum of the heat, so our ranking differs from theirs.

@@ -1,0 +1,113 @@
+{
+  "version": "0.4.0",
+  "task": "T305",
+  "role": "developer",
+  "summary": "scout training-set --format wasb writes samples of 3 frames from the same clips and sides as RF-DETR's set, scout train trains WASB on them from random weights, and a notebook runs that on Colab. A 40-step run on real bursts gave weights that scout bench loads. The notebook has not run on Colab: that is T306.",
+  "evidence": [
+    "docs/evidence/T305.md"
+  ],
+  "decisions": [
+    "_labelled_clips chooses RF-DETR's crops for both formats, so a clip counts for the sides exactly when it does for that set. A side left without samples is refused before anything is written",
+    "The name printed for scout bench takes window_px from set.json, not from the settings at the training, because the set decides the width the weights saw",
+    "training.json has epochs, batch_size, learning_rate, workers and seed. window_px is in its copy of set.json",
+    "scout train prints a line per epoch, so that a long run on Colab shows that it is alive",
+    "The learning rate drops after the epochs that complete a third and two thirds, rounded up, so a training of 1 epoch never drops it",
+    "The notebook keeps the output folder's name in OUT, in its training cell, and the download cell reads it",
+    "A label at the image's full width or height is no ball in any window, and doesn't stop the set"
+  ],
+  "deviations": [],
+  "components": [
+    {
+      "path": "src/scout_amador/labels/windows.py",
+      "symbols": [
+        "choose_windows",
+        "Window"
+      ]
+    },
+    {
+      "path": "src/scout_amador/labels/export.py",
+      "symbols": [
+        "stretches",
+        "wasb_table",
+        "read_wasb_table",
+        "to_wasb"
+      ]
+    },
+    {
+      "path": "src/scout_amador/detection/wasb_training.py",
+      "symbols": [
+        "train_wasb",
+        "wanted_heat",
+        "heat_loss",
+        "Sample"
+      ]
+    },
+    {
+      "path": "src/scout_amador/detection/wasb.py",
+      "symbols": [
+        "network_input"
+      ]
+    },
+    {
+      "path": "src/scout_amador/detection/training.py",
+      "symbols": [
+        "training_setup"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/training.py",
+      "symbols": [
+        "build_training_set",
+        "train"
+      ]
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "WasbTrainingConfig"
+      ]
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "training_set",
+        "train"
+      ]
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_wasb_training.py",
+      "symbols": [
+        "test_both_sets_have_the_same_clips_on_each_side_and_wasbs_reader_opens_them",
+        "test_each_image_has_its_own_ball_where_the_dot_is",
+        "test_the_same_labels_and_settings_give_the_same_set",
+        "test_no_sample_crosses_a_gap",
+        "test_the_first_window_holds_the_ball_nearest_to_the_middle_frame",
+        "test_a_ball_that_leaves_the_window_is_no_ball_there",
+        "test_windows_follow_the_height_of_the_frame_and_fit_in_it",
+        "test_a_label_on_the_very_edge_of_the_image_does_not_stop_the_set",
+        "test_a_table_is_read_back_as_written_and_a_wrong_one_is_refused",
+        "test_a_clip_without_three_frames_in_a_row_is_left_out_by_name",
+        "test_a_refused_set_leaves_the_earlier_one",
+        "test_a_refused_training_writes_nothing",
+        "test_the_wanted_heat_read_as_the_benchmark_reads_it_gives_the_label",
+        "test_the_wanted_heat_has_the_authors_shape_and_is_empty_without_a_ball",
+        "test_a_mirrored_sample_has_its_ball_mirrored_too",
+        "test_the_loss_is_the_one_worked_out_by_hand",
+        "test_a_short_training_learns_where_the_ball_is",
+        "test_the_weights_kept_are_those_of_the_lowest_loss",
+        "test_a_loss_that_is_never_a_number_gives_no_weights",
+        "test_a_training_needs_no_training_packages_and_records_its_settings",
+        "test_the_notebook_installs_from_the_lockfile_and_stays_in_the_session",
+        "test_the_notebooks_own_line_trains"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_wasb_training.py",
+      "reason": "Adds the tests of C1, C2 and C4 to C6, which the tester left to the developer, with their imports, and updates the module's docstring. The tester's test is unchanged"
+    }
+  ]
+}

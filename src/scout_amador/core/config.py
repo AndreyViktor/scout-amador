@@ -185,6 +185,13 @@ class TrainingConfig(Section):
     seed: int = Field(ge=0)
 
 
+class WasbTrainingConfig(Section):
+    window_px: int = Field(ge=128, le=1080)
+    epochs: int = Field(ge=1)
+    batch_size: int = Field(ge=1)
+    learning_rate: float = Field(gt=0, allow_inf_nan=False)
+
+
 class SpeedConfig(Section):
     seconds: float = Field(gt=0, allow_inf_nan=False)
     batches: list[Annotated[int, Field(ge=1)]] = Field(min_length=1)
@@ -222,6 +229,7 @@ class EngineConfig(Section):
     draft: DraftConfig
     export: ExportConfig
     training: TrainingConfig
+    wasb_training: WasbTrainingConfig
     speed: SpeedConfig
     split: SplitConfig
     moments: MomentsConfig
