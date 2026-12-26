@@ -308,6 +308,21 @@ def test_commands_that_tune_or_train_refuse_a_holdout_clip(root, monkeypatch, co
     assert sorted(root.rglob("*")) == before
 
 
+@pytest.mark.parametrize("command", [c for c in COMMANDS if c[0] != "export"], ids=lambda c: " ".join(c))
+def test_commands_that_tune_still_accept_a_tune_clip(root, monkeypatch, command):
+    from scout_amador.cli.main import app
+
+    _split(root)
+    _workspace(root, "a-clip", cut_from="2027-01-05")  # a tune game in PLACES
+    monkeypatch.setenv("SCOUT_DATA", str(root))
+
+    error = CliRunner().invoke(app, command).exception
+
+    # The clip is bare, so it stops at what it lacks: the split doesn't refuse it.
+    assert isinstance(error, ScoutError)
+    assert "tune game" not in str(error)
+
+
 def test_every_way_to_recognise_a_holdout_game(root: Path):
     from scout_amador.pipeline.split import refuse_holdout
 

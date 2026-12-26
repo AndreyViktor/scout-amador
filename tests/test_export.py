@@ -15,18 +15,24 @@ from typer.testing import CliRunner
 
 from scout_amador.core.errors import ScoutError
 from scout_amador.labels.store import LabelMeta, LabelStore
-from scout_amador.storage.workspace import GameInfo, SourceFile, Workspace
+from scout_amador.storage.games import RegisteredGame, Registry
+from scout_amador.storage.workspace import CutFrom, GameInfo, SourceFile, Workspace
 
 FRAMES = 12
 WIDTH, HEIGHT = 320, 240
 # Frame n has its ball at POS[n]: a bright dot in the JPEG, and a reviewed visible label at the same place.
 POS = {n: (20.0 + 10 * n, 30.0 + 5 * n) for n in range(FRAMES)}
+# Made-up games, one of each place. Their dates say nothing about the real split.
+TRAIN, TUNE, HOLDOUT = "2027-01-04", "2027-01-05", "2027-01-11"
 
 
-def _clip(root: Path) -> Workspace:
+def _clip(root: Path, cut_from: str | None = None) -> Workspace:
     ws = Workspace(root, "clip1")
     source = SourceFile(path="missing.mp4", frames=FRAMES, fingerprint="abc")
-    ws.create(GameInfo(id="clip1", kind="clip", fps=10.0, width=WIDTH, height=HEIGHT, files=[source]))
+    cut = CutFrom(game=cut_from, start_s=0.0) if cut_from else None
+    ws.create(
+        GameInfo(id="clip1", kind="clip", fps=10.0, width=WIDTH, height=HEIGHT, files=[source], cut_from=cut)
+    )
     ws.frames_dir.mkdir()
     for n, (x, y) in POS.items():
         image = np.zeros((HEIGHT, WIDTH, 3), np.uint8)
@@ -370,6 +376,40 @@ def test_a_refused_first_export_writes_nothing(tmp_path: Path, monkeypatch, prob
         _relabel(ws, {n: {"status": "draft"} for n in POS})
     assert isinstance(_export(tmp_path, monkeypatch, "--format", format).exception, ScoutError)
     assert not ws.export_dir.exists()
+
+
+def _registry(root: Path) -> None:
+    places = [(TRAIN, "train"), (TUNE, "tune"), (HOLDOUT, "holdout")]
+    Registry(games=[RegisteredGame(id=game, place=place, files=[]) for game, place in places]).save(root)
+
+
+@both_formats
+@pytest.mark.parametrize(("cut_from", "kind"), [(TUNE, "tune"), (HOLDOUT, "holdout")])
+def test_a_clip_of_a_tune_or_holdout_game_is_refused_and_nothing_is_written(
+    tmp_path: Path, monkeypatch, cut_from: str, kind: str, format: str
+):
+    ws = _clip(tmp_path, cut_from=cut_from)
+    _registry(tmp_path)
+    before = _files(tmp_path)
+
+    result = _export(tmp_path, monkeypatch, "--format", format)
+    assert isinstance(result.exception, ScoutError)
+    assert f"'clip1' is from {cut_from}, a {kind} game" in str(result.exception)
+    assert _files(tmp_path) == before
+    assert not ws.export_dir.exists()
+
+
+@both_formats
+@pytest.mark.parametrize("cut_from", [None, TRAIN])
+def test_a_train_clip_and_a_clip_outside_the_split_still_export(
+    tmp_path: Path, monkeypatch, cut_from: str | None, format: str
+):
+    _clip(tmp_path, cut_from=cut_from)
+    _registry(tmp_path)
+
+    result = _export(tmp_path, monkeypatch, "--format", format)
+    assert result.exit_code == 0
+    assert f"wrote {FRAMES} images" in result.output
 
 
 def test_exporting_again_replaces_the_earlier_export(tmp_path: Path, monkeypatch):
