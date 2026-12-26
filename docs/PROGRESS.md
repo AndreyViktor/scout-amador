@@ -15,6 +15,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, task-evidence, progress, lint, format, test.
 
-**State:** planned. Next are the failing tests.
+**State:** tests written. The RED fails as planned: the two tune cases of export. Next is the developer's rule.
 
 **Blockers:** none.

@@ -1,0 +1,56 @@
+{
+  "version": "0.4.0",
+  "task": "T122",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_a_clip_of_a_tune_or_holdout_game_is_refused_and_nothing_is_written[2027-01-05-tune-coco]",
+    "cause": "AssertionError: export did not refuse a clip of a tune game"
+  },
+  "tests": [
+    {
+      "path": "tests/test_export.py",
+      "symbols": ["test_a_clip_of_a_tune_or_holdout_game_is_refused_and_nothing_is_written"],
+      "criteria": ["C1", "C2"]
+    },
+    {
+      "path": "tests/test_export.py",
+      "symbols": ["test_a_train_clip_and_a_clip_outside_the_split_still_export"],
+      "criteria": ["C3"]
+    },
+    {
+      "path": "tests/test_split.py",
+      "symbols": ["test_commands_that_tune_still_accept_a_tune_clip"],
+      "criteria": ["C4"]
+    }
+  ],
+  "fixtures": [
+    {
+      "path": "tests/test_export.py",
+      "symbols": ["_clip", "_registry", "_export", "_files", "both_formats"]
+    },
+    {
+      "path": "tests/test_split.py",
+      "symbols": ["root", "_workspace", "_split", "COMMANDS"]
+    }
+  ],
+  "limitations": [
+    "RED: the two tune cases, for coco and wasb. Export exits 0 and writes the folder, so the exception is None. The message names the missing refusal. The two holdout cases already pass, as the plan says (C2).",
+    "C1 and C2 use a made-up clip, cut from a made-up tune or holdout game, and a made-up registry. They check the refusal message and that every file under the workspace is the same before and after. They don't cover bench or the score commands: C4 does.",
+    "C3 checks that a train clip and a clip with no cut_from exit 0 and print 'wrote 12 images' in both formats. It doesn't compare the files written; the existing export tests do that for clips without a registry.",
+    "C4 checks that the five commands other than export raise a ScoutError that doesn't say 'tune game', on a bare clip cut from a tune game. It doesn't check which error each command gives: the bare clip may stop at its labels, its run or its clips.",
+    "Not covered: a tune clip under another id, or a copy of a tune game's file under another id. The developer's direct tests of refuse_unless_train, planned in the plan, cover the file, the id and cut_from.",
+    "Full run in the sandbox: 6 failed, 889 passed, 1 skipped, 14 errors. The 2 RED tests are among the failures. The other 4 failures are PermissionError on a local port or the video encoder, the sandbox causes in AGENTS.md. The 14 errors are PermissionError in tests/test_clip_review.py and tests/test_doubt_review.py. Not run outside the sandbox.",
+    "ruff check and ruff format --check pass on tests/test_export.py and tests/test_split.py."
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_export.py",
+      "reason": "Adds the optional cut_from to the helper _clip, which the existing tests call unchanged, and the tests of C1 to C3 with their helper _registry. No existing test body changed."
+    },
+    {
+      "path": "tests/test_split.py",
+      "reason": "Adds the test of C4 for the commands that tune. No existing test changed."
+    }
+  ]
+}

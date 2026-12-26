@@ -393,7 +393,7 @@ def test_a_clip_of_a_tune_or_holdout_game_is_refused_and_nothing_is_written(
     before = _files(tmp_path)
 
     result = _export(tmp_path, monkeypatch, "--format", format)
-    assert isinstance(result.exception, ScoutError)
+    assert isinstance(result.exception, ScoutError), f"export did not refuse a clip of a {kind} game"
     assert f"'clip1' is from {cut_from}, a {kind} game" in str(result.exception)
     assert _files(tmp_path) == before
     assert not ws.export_dir.exists()
