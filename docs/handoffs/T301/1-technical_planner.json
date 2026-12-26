@@ -1,0 +1,258 @@
+{
+  "version": "0.4.0",
+  "task": "T301",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "`scout training-set` writes data/training/ball/ with train/ and valid/, each in the COCO layout RF-DETR reads, from every clip of a train game with reviewed labels. The games in valid/ are train games too, and none of them is in train/. Clips of tune and holdout games, and clips outside the split such as clip01, are never in it.",
+      "verification": "RED in tests/test_training.py: a made-up registry with several train games (one with two clips), a tune, a holdout and a clip outside the split, all with reviewed labels and frames. The test runs the command and reads both folders with supervision's DetectionDataset.from_coco, and set.json for the clips and games of each side. It checks the games are disjoint, both clips of one game are on the same side, and the other three clips are nowhere."
+    },
+    {
+      "id": "C2",
+      "criterion": "The images are square crops at the frame's own scale. The box of a ball is centred where the ball is in the crop. A ball is wholly in a crop or not in it at all, except where the image itself ends, and there are crops without a ball. The same labels and settings always give the same crops.",
+      "verification": "Test in tests/test_training.py: frames with a bright dot at each label, as `_clip` in tests/test_export.py makes them. In each crop with a box the dot is at the box centre, and in each crop without one there is no bright pixel. A ball at the image's edge is covered. Two runs give the same files. It fails if the crop offset is wrong, or if a ball is cut or left unlabelled."
+    },
+    {
+      "id": "C3",
+      "criterion": "With weights whose only class is `ball`, the detector reports that class as the ball and nothing as a person, and keeps the position grid they were trained with. The stock weights behave as before. Weights of another model size, or without a ball class, are refused with a ScoutError.",
+      "verification": "RED in tests/test_training.py with a fake `rfdetr.RFDETR.from_checkpoint`, whose model has class_names ['ball'] and answers class_id 0 and 1: only 0 is a ball. Today `_detections` looks for id 37, so trained weights load without an error and never find a ball. Tests with a wrong size and without `ball` expect the ScoutError. The adapter tests in tests/test_speed.py pass unchanged."
+    },
+    {
+      "id": "C4",
+      "criterion": "A run of a few steps of `scout train` on a folder from `scout training-set` gives weights.pth, which `scout bench` loads, and training.json with the settings, the clips and games of each side, the versions and the weights' SHA-256.",
+      "verification": "Test in tests/test_training.py with the real rfdetr, on the CPU: a tiny set, one epoch at a small resolution, workers 0, then `scout bench` with `rfdetr-small@<side>:<weights.pth>`. It exits 0, and the hash in results.json is the one in training.json. It is skipped without pytorch_lightning or the stock weights, both of which are on this Mac. The developer also does it by hand with real bursts copied to a temporary folder, and writes the figures in the evidence."
+    },
+    {
+      "id": "C5",
+      "criterion": "notebooks/train_rfdetr.ipynb installs this package on Colab from the lockfile with the `train` group, trains with `scout train` on the uploaded set, and gives back the weights and their record. It has no saved outputs, and sends nothing anywhere but the Colab session.",
+      "verification": "Test in tests/test_training.py: the notebook is read as JSON, every code cell has no outputs and no execution_count, the install line has `--frozen` and `--group train`, and no cell mounts Drive. The C4 test takes the `scout train` line from the notebook, puts its own paths and a small --config in, and runs that, so that the notebook and the command can't drift apart. The lint and format gates cover .ipynb too: ruff reads them."
+    },
+    {
+      "id": "C6",
+      "criterion": "Refused with a ScoutError, and nothing is written: `training-set` without a registry, or with too few train games with labels to leave one to learn from; `train` on a folder that `training-set` didn't make, into a folder that already exists, or without the training packages.",
+      "verification": "Tests in tests/test_training.py, one case each, which compare the files before and after, and check the message."
+    }
+  ],
+  "steps": [
+    "Tester: a new tests/test_training.py with the RED of C1 and C3, and of C4 and C5 if it stays small. Import code that doesn't exist yet inside the test functions. Leave existing tests alone.",
+    "Developer: a `training` section in configs/default.yaml and a TrainingConfig in core/config.py: every 3, crop_px 640 (at 1080p, at most 1080), crops 2, check_games 7, resolution 576 (a multiple of 32), epochs 50, batch_size 4, grad_accum_steps 4, workers 2, seed 0. The box stays export.ball_box_px. They are first values, not tuned: say so in the comments.",
+    "Developer: in pipeline/split.py add a function that gives the id of the train game a clip is from, or None, on top of `_origin`. `refuse_unless_train` isn't enough here, because it lets clip01 through.",
+    "Developer: labels/crops.py, pure: from the Coco that `to_coco` gives for a clip, take the frames whose number divides by `every`, and choose `crops` places in each. In a frame with a ball the first crop holds it, at a random place inside the crop. The others are anywhere in the frame. Draw again while a crop would cut the ball's box. Seed random.Random with a string of clip, frame, crop number and `seed`.",
+    "Developer: pipeline/training.py, `build_training_set`: the clips with reviewed labels of train games, `to_coco` and the crops of each, one COCO file per side with new ids, and set.json with the settings, clips, games and counts of each side. The check games are the first `check_games` by the SHA-256 of the game's id, as in ADR-023. Missing frames are extracted as in export. The folder is filled as `<name>.new` and swapped at the end with export's `_replace`, made public.",
+    "Developer: detection/training.py, a thin wrapper of `rfdetr.RFDETRSmall(...).train(...)`: device from detect.device through `pick_device`, tensorboard=False, rfdetr's own defaults for all else. In pipeline/training.py, a function that checks the folder and the output, calls it with rfdetr's files in <out>/rfdetr/, then writes <out>/weights.pth (from checkpoint_best_total.pth), metrics.csv and, last, training.json.",
+    "Developer: detection/rfdetr.py: with a weights file, open it with `rfdetr.RFDETR.from_checkpoint`, refuse another size, and take the person and ball ids from the model's class names. `_detections` gets the two ids. Without a weights file nothing changes.",
+    "Developer: `scout training-set` and `scout train <set> <out>` in cli/main.py, both with --config. `train` ends by printing the `scout bench` command for the weights.",
+    "Developer: notebooks/train_rfdetr.ipynb. Text: make the set, zip it, make the code's zip with `git archive`, choose a GPU, upload both to the session. Cells: paths, `pip install uv`, unzip, `uv sync --frozen --no-dev --group train`, `.venv/bin/scout train`, download of weights.pth, training.json and metrics.csv. The last text says to put them in models/<name>/ and run `scout bench`.",
+    "Developer: the run by hand of C4 with real bursts of a few train games, the docs in `files`, and ADR-027."
+  ],
+  "files": [
+    {
+      "path": "tests/test_training.py",
+      "symbols": [],
+      "reason": "RED of C1 and C3, and the tests of the other criteria",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/detection/rfdetr.py",
+      "symbols": [
+        "RfdetrDetector.__init__",
+        "_detections",
+        "COCO_PERSON",
+        "COCO_BALL"
+      ],
+      "reason": "Trained weights: the class ids, the position grid and the size"
+    },
+    {
+      "path": "src/scout_amador/detection/training.py",
+      "symbols": [
+        "train_rfdetr"
+      ],
+      "reason": "The call of rfdetr's training. detection/ is the only module that knows rfdetr",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/labels/crops.py",
+      "symbols": [],
+      "reason": "Where the crops are, and the boxes in them",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/pipeline/training.py",
+      "symbols": [
+        "build_training_set",
+        "train"
+      ],
+      "reason": "Joins the split, labels, frames and training, writes set.json and training.json",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/pipeline/split.py",
+      "symbols": [
+        "_origin",
+        "refuse_unless_train"
+      ],
+      "reason": "A function that names the train game a clip is from"
+    },
+    {
+      "path": "src/scout_amador/pipeline/export.py",
+      "symbols": [
+        "_replace"
+      ],
+      "reason": "Reused to swap the folder, so it becomes public"
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "EngineConfig",
+        "TrainingConfig"
+      ],
+      "reason": "The `training` section"
+    },
+    {
+      "path": "configs/default.yaml",
+      "symbols": [],
+      "reason": "Its defaults, the only home of default values"
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "export",
+        "bench"
+      ],
+      "reason": "The commands `training-set` and `train`"
+    },
+    {
+      "path": "notebooks/train_rfdetr.ipynb",
+      "symbols": [],
+      "reason": "The deliverable",
+      "new": true
+    },
+    {
+      "path": "docs/decisions/027-first-ball-training.md",
+      "symbols": [],
+      "reason": "ADR: the crops, the check games, the lockfile on Colab, and footage only in the session",
+      "new": true
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "The rows of detection/, labels/ and pipeline/, and the ADR in the list"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "A `Training` section outside the pipeline, after Export"
+    },
+    {
+      "path": "docs/data-model.md",
+      "symbols": [],
+      "reason": "data/training/ball/ with set.json, and models/<name>/ with training.json"
+    },
+    {
+      "path": "docs/evaluation.md",
+      "symbols": [],
+      "reason": "`Splits`: the check games are train games, and their mAP doesn't decide anything"
+    },
+    {
+      "path": "CLAUDE.md",
+      "symbols": [],
+      "reason": "notebooks/ in the map of the repository"
+    },
+    {
+      "path": "docs/evidence/T301.md",
+      "symbols": [],
+      "reason": "What checks each criterion, the run by hand and the limits",
+      "new": true
+    },
+    {
+      "path": "docs/evidence/README.md",
+      "symbols": [],
+      "reason": "The new evidence, if the index lists files of tasks"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "Done, the next step for Flexus and the user, and the row on the training notebook in Known gaps"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "Evidence link in the T301 row"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task while it is in progress"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/labels/export.py: to_coco and `_settled` already decide which frames count and what the box is. Cut its result, don't write that rule again",
+    "src/scout_amador/pipeline/export.py: `_write` and `_replace` fill a .new folder and swap it at the end",
+    "src/scout_amador/storage/games.py: choose_places orders games by the SHA-256 of their id",
+    "tests/test_export.py: `_clip`, `_files`, the made-up dates of 2027 and the reading with supervision",
+    "tests/test_speed.py: FakeModel and `adapter` replace the rfdetr class, and the last test skips without the stock weights in STOCK_CACHE",
+    "src/scout_amador/pipeline/label.py: extract_missing_frames",
+    "docs/decisions/000-template.md for the ADR"
+  ],
+  "constraints": [
+    "Modules import core only: labels/crops.py and detection/training.py can't import each other or storage. tests/test_architecture.py checks it",
+    "Never write in data/. Tests and the run by hand point SCOUT_DATA at a temporary folder. The real training set is made by the user or a normal session, for T303",
+    "Footage goes to Colab only, not to Google Drive or any other service (docs/risks-and-hypotheses.md#privacy). The notebook uploads to the session's own disk",
+    "No footage, crop, set.json, weights or notebook output in git. The repo doesn't say which real games are tune or holdout, and the evidence names no check game either",
+    "No new package. nbformat and jupyter aren't installed: write and read the notebook as JSON. Its cells need an id, and ruff checks unused imports in them too",
+    "On Colab, plain pip would ignore the uv override in pyproject.toml, and bring roboflow and a second OpenCV that overwrites ours. So `uv sync` with the lockfile, and then .venv/bin/scout",
+    "Don't raise the detect stage's version: with stock weights nothing changes, and raising it would redo hours of detection. No saved detect run names a weights file"
+  ],
+  "dependencies": [
+    "T115: to_coco and the box of ADR-018",
+    "T122: the split's rule for training",
+    "The `train` group and the stock weights, both already on this Mac"
+  ],
+  "decisions": [
+    "The set is built on the Mac, not on Colab: only the Mac has the registry, and without a registry nothing is refused. `scout train` accepts only a folder with set.json, so what it trains on has been through that rule",
+    "`scout train` is a command and the notebook only calls it: the same code can be tried on the Mac, and it runs in the environment of the lockfile, not in Colab's own Python",
+    "Crops of 640 px at 1080p, trained at 576 px. rfdetr's own multi_scale then shows them at 0.65 to 1.15 of the native scale, and scale_jitter goes up to about 1.8. That covers both uses of E3: the full-width pass at 1280 is at 0.67, and 5 tiles at 1280 are at 1.19. At 640 px the lowest scale would be 0.75, too high for the full-width pass",
+    "No pitch polygon: train games have none. In all 50 bursts the ball is between y 257 and 1077, so every 640 px crop of a 1080p frame has pitch in it, and some also have the lights at the top, which the detector must learn to ignore",
+    "One frame in three, because frames of a burst look alike (ADR-011). About 500 frames and 1,000 crops from the 50 bursts, of 36 games. 7 of those games check the training",
+    "Weights are opened with from_checkpoint, not with RFDETRSmall(pretrain_weights=...): the second one shrinks the position grid to that of 512 px before it is enlarged again",
+    "A zip from `git archive` brings the code to Colab: no token for GitHub is needed, and nothing has to be pushed",
+    "An output folder that exists is refused, so weights are never overwritten. The cache key of detect has the path of the weights and not their content"
+  ],
+  "test_strategy": [
+    "The planner tried rfdetr 1.13.2 in a temporary folder, since removed: 8 made-up images of 640 px, on the CPU in the sandbox. One epoch at 128 px took 33 s, two epochs in pytest 52 s. checkpoint_best_total.pth has 126 MB",
+    "Those weights load in today's RfdetrDetector with class_names ['ball'] and without an error. The model gives the ball class_id 0, and 1 is `__background__`",
+    "After so few steps the scores are low: 0.009 after one epoch, 0.04 after five. The bench keeps candidates from 0.05 up. So the C4 test checks that the weights load and that the hashes match, not that a ball is found. C3 checks the class ids",
+    "Use workers 0 in the tests: with 2 workers, training inside pytest hung for 10 minutes in the sandbox. Whether it hangs outside isn't known",
+    "Set detect.device to cpu in the C4 test, so that it does the same in the sandbox and in the gate",
+    "Only one test trains for real. Everything else uses fakes or no model"
+  ],
+  "edge_cases": [
+    "A ball at the image's edge, whose box has corners outside the image",
+    "A clip with only some frames reviewed, or with none: only reviewed frames count, and a clip without them isn't used",
+    "A frame smaller than the crop, as in the tests: the side is scaled by the frame's height and never exceeds the image",
+    "A game with a single clip, a game with two, and a clip cut from another clip",
+    "A copy of the stock weights given as a file: its classes are COCO's, so ids 1 and 37 still hold",
+    "A checkpoint that can't be read, or that isn't from rfdetr: a ScoutError, not a stack trace"
+  ],
+  "invariants": [
+    "`rfdetr-small@1280` without a weights file gives the same boxes, describe() and cache keys as before",
+    "scout export, its folders and its refusals don't change",
+    "refuse_holdout and refuse_unless_train keep what they recognise and their messages",
+    "Labels are only read",
+    "Tune and holdout games never reach a training set, not even to check it"
+  ],
+  "out_of_scope": [
+    "The real training on Colab and the weights in models/: T303",
+    "Which of one pass or tiles is better, and any figure of quality: T304, on the tune clips",
+    "Making trained weights the default, and running people and ball with separate weights: T310. Ball-only weights find no people, so `scout run` with them has no players. Say so in the docs",
+    "WASB's notebook: T305",
+    "Resuming a training after Colab disconnects, saving to Drive, tuning the settings, and other model sizes"
+  ],
+  "risks": [
+    "Nobody can try the notebook on Colab in this task: the sandbox has no network, and Colab is the user's. Linux with CUDA is untested too (T118). The evidence must say so, and T303 is the first real run",
+    "rfdetr keeps the weights with the best mAP on the check games, against boxes that are all of one size (ADR-018). It only chooses the epoch. When epochs tie, the earliest wins, even with lower scores, as happened in the try",
+    "If Colab disconnects, the run is lost, because nothing is saved to Drive. For the user to decide in T303 if it happens",
+    "The gate's test run gets about a minute longer"
+  ]
+}
