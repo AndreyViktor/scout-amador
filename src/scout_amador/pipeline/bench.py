@@ -5,6 +5,7 @@ import time
 from collections import deque
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import cv2
 import numpy as np
@@ -16,7 +17,7 @@ from scout_amador.core.errors import ScoutError
 from scout_amador.core.schemas import conform, table
 from scout_amador.core.types import Source
 from scout_amador.detection.base import Detector
-from scout_amador.detection.registry import make_detector
+from scout_amador.detection.registry import make_detector, parse_wasb
 from scout_amador.evaluation.ball import reachable, reachable_by_zone, score_top, score_tracker
 from scout_amador.labels.store import LabelMeta, LabelStore
 from scout_amador.motion.candidates import motion_candidates, to_gray
@@ -25,6 +26,9 @@ from scout_amador.tracking.ball import filter_candidates, track_ball
 
 from .split import refuse_holdout
 
+if TYPE_CHECKING:
+    from scout_amador.detection.wasb import Wasb
+
 #: Candidates below this score are ignored, as in the lab benchmark.
 MIN_SCORE = 0.05
 PERSON_SCORE = 0.3
@@ -32,14 +36,15 @@ PERSON_SCORE = 0.3
 NO_CAP = 10**6
 
 
-def _detect_all(frames: list[Path], fps: float, detector: Detector) -> tuple[list[dict], float, float]:
-    def load(p: Path) -> np.ndarray:
-        return np.array(Image.open(p).convert("RGB"))
+def _load(p: Path) -> np.ndarray:
+    return np.array(Image.open(p).convert("RGB"))
 
-    detector(load(frames[0]))  # warm-up, not timed
+
+def _detect_all(frames: list[Path], fps: float, detector: Detector) -> tuple[list[dict], float, float]:
+    detector(_load(frames[0]))  # warm-up, not timed
     rows, people, times = [], [], []
     for p in frames:
-        image, n = load(p), int(p.stem)
+        image, n = _load(p), int(p.stem)
         t0 = time.perf_counter()
         d = detector(image)
         times.append(time.perf_counter() - t0)
@@ -50,6 +55,31 @@ def _detect_all(frames: list[Path], fps: float, detector: Detector) -> tuple[lis
             at["size"] = max(x2 - x1, y2 - y1)
             rows.append({**at, "score": float(s), "source": Source.DETECTOR.value})
     return rows, 1000 * float(np.median(times)), float(np.mean(people))
+
+
+def _detect_in_threes(frames: list[Path], fps: float, wasb: "Wasb") -> tuple[list[dict], float]:
+    """The same rows from WASB, without a size, and the time per frame.
+
+    Each frame gets its heat once. When the number of frames isn't a multiple of 3, the last group starts
+    earlier, and only its new frames count.
+    """
+    if len(frames) < 3:
+        raise ScoutError(f"WASB takes 3 frames at a time, and the clip has {len(frames)}")
+    wasb([_load(p) for p in frames[:3]])  # warm-up, not timed
+    rows, times = [], []
+    for start in range(0, len(frames), 3):
+        first = min(start, len(frames) - 3)
+        group = frames[first : first + 3]
+        images = [_load(p) for p in group]
+        t0 = time.perf_counter()
+        found = wasb(images)
+        times.append((time.perf_counter() - t0) / 3)
+        for p, candidates in list(zip(group, found, strict=True))[start - first :]:
+            n = int(p.stem)
+            for x, y, score in candidates.tolist():
+                at = {"frame": n, "time_s": n / fps, "x": x, "y": y}
+                rows.append({**at, "score": score, "source": Source.DETECTOR.value})
+    return rows, 1000 * float(np.median(times))
 
 
 def motion_in_frames(frames: list[Path], fps: float, c: MotionConfig) -> pl.DataFrame:
@@ -132,8 +162,14 @@ def run_benchmark(
         raise ScoutError(f"expected {meta.frames} extracted frames in {ws.frames_dir}, found {len(frames)}")
 
     say(f"{spec}: {len(frames)} frames")
-    detector = make_detector(spec, config.detect.device, config.detect.crop_top)
-    rows, ms, people = _detect_all(frames, meta.fps, detector)
+    if wasb := parse_wasb(spec):
+        from scout_amador.detection.wasb import Wasb  # loads torch
+
+        detector = Wasb(*wasb, config.detect.device, config.detect.crop_top)
+        (rows, ms), people = _detect_in_threes(frames, meta.fps, detector), None
+    else:
+        detector = make_detector(spec, config.detect.device, config.detect.crop_top)
+        rows, ms, people = _detect_all(frames, meta.fps, detector)
     candidates = table("ball_candidates", rows)
     result = score_top(candidates, labels, meta.hit_px, meta.fps, meta.zones)
     ball = config.ball.model_copy(update={"min_score": MIN_SCORE, "sources": [Source.DETECTOR]})

@@ -417,7 +417,10 @@ def bench(
     game: GameId,
     model: Annotated[
         list[str],
-        typer.Option(help="Such as rfdetr-small@1280, or rfdetr-small@1280+5tiles for tiles. Repeatable."),
+        typer.Option(
+            help="Such as rfdetr-small@1280, rfdetr-small@1280+5tiles for tiles, or wasb@900:<weights> for "
+            "WASB on windows 900 pixels wide. Repeatable."
+        ),
     ],
     config: ConfigFile = None,
 ) -> None:
@@ -427,13 +430,14 @@ def bench(
     ws, settings = _open(game, config)
     for spec in model:
         r = run_benchmark(ws, spec, settings, typer.echo)
-        b = r["best"]
+        b, people = r["best"], r["persons_per_frame"]
         typer.echo(
             f"  best score {b['score']}: recall {b['recall']:.1%}, precision {b['precision']:.1%} "
             f"({b['tp']} right, {b['fp']} wrong)\n"
             f"  reachable {r['reachable']:.1%}, after filters {r['reachable_after_filters']:.1%}, "
             f"after the cap {r['reachable_after_cap']:.1%}\n"
-            f"  {r['ms_per_frame']:.0f} ms per frame, {r['persons_per_frame']:.1f} people per frame"
+            f"  {r['ms_per_frame']:.0f} ms per frame"
+            + (f", {people:.1f} people per frame" if people is not None else "")
         )
         for z in r["zones"]:
             typer.echo(f"    {z['zone']:<20} {z['recall']:.0%} of {z['frames']}")

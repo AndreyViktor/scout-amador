@@ -1,0 +1,97 @@
+{
+  "version": "0.4.0",
+  "task": "T207",
+  "role": "developer",
+  "summary": "scout bench runs WASB, named wasb[@<window width>]:<weights>, next to the detector and keeps both results. The network is written anew, loads the published weights and gives the first look's figures. Both models ran on a temporary copy of clip01, on the CPU. Every other command refuses WASB. The licences are in the evidence and ADR-028.",
+  "evidence": [
+    "docs/evidence/T207.md"
+  ],
+  "decisions": [
+    "All of the plan's decisions were followed",
+    "Windows narrower than 128 px are refused: the plan asks to refuse 10 but gives no limit",
+    "Two candidates of one window are never copies of each other, however close: only another window's can be",
+    "Windows are resized with warpAffine and linear sampling, as the first look did, and black fills what goes past the frame",
+    "The network gets at most 8 windows at once, so that 512 px windows fit in memory",
+    "The time per frame is the median time of a group of 3, divided by 3",
+    "Whether T305 may train from the published weights stays the user's decision: status.md asks"
+  ],
+  "deviations": [],
+  "components": [
+    {
+      "path": "src/scout_amador/detection/wasb_net.py",
+      "symbols": [
+        "WasbNet"
+      ]
+    },
+    {
+      "path": "src/scout_amador/detection/wasb.py",
+      "symbols": [
+        "Wasb",
+        "windows",
+        "_load",
+        "_without_copies"
+      ]
+    },
+    {
+      "path": "src/scout_amador/detection/registry.py",
+      "symbols": [
+        "parse_wasb",
+        "parse_spec",
+        "make_detector"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/bench.py",
+      "symbols": [
+        "_detect_in_threes",
+        "_detect_all",
+        "_load",
+        "run_benchmark"
+      ]
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "bench"
+      ]
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_bench.py",
+      "symbols": [
+        "test_wasb_gives_each_frame_its_own_candidates_once",
+        "test_wasb_refuses_a_clip_of_two_frames"
+      ]
+    },
+    {
+      "path": "tests/test_wasb.py",
+      "symbols": [
+        "test_the_network_gives_one_map_per_frame_at_the_size_it_got",
+        "test_the_published_weights_load_with_every_name_matched",
+        "test_weights_saved_from_several_gpus_load_too",
+        "test_windows_cover_the_frame_and_overlap_by_a_fifth",
+        "test_a_window_as_wide_as_a_1080p_frame_is_the_only_one",
+        "test_a_ball_comes_back_once_where_it_is",
+        "test_the_chosen_spot_is_in_four_windows",
+        "test_of_two_copies_the_stronger_heat_stays",
+        "test_the_distance_between_copies_follows_the_height_of_the_frame",
+        "test_two_balls_in_one_window_both_stay_strongest_first",
+        "test_a_black_frame_gives_an_empty_array",
+        "test_each_frame_gets_its_own_heat",
+        "test_nothing_is_found_above_the_crop",
+        "test_nothing_is_found_outside_the_frame",
+        "test_the_name_gives_the_window_and_the_weights",
+        "test_a_bad_name_is_refused",
+        "test_only_the_benchmark_runs_wasb",
+        "test_a_file_that_is_not_wasbs_weights_is_refused"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_bench.py",
+      "reason": "adds two tests for C3 and their helper, and imports ScoutError. In the tester's test only the order of two imports changed, because ruff refuses it now that wasb_net exists. No assertion changed"
+    }
+  ]
+}

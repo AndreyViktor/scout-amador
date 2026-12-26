@@ -10,6 +10,7 @@ import pytest
 from typer.testing import CliRunner
 
 from scout_amador.cli.main import app
+from scout_amador.core.errors import ScoutError
 from scout_amador.detection.base import Detections
 from scout_amador.labels.store import LabelMeta, LabelStore, Zone
 from scout_amador.pipeline import bench
@@ -285,9 +286,9 @@ def test_bench_keeps_the_full_width_pass_and_the_tiles_side_by_side(tmp_path: Pa
 def test_bench_scores_rfdetr_and_wasb_side_by_side(tmp_path: Path, monkeypatch):
     # The import is inside the test: WasbNet doesn't exist yet, and the test must still name itself.
     import torch
-    from scout_amador.detection.wasb_net import WasbNet
 
     from scout_amador.detection import rfdetr
+    from scout_amador.detection.wasb_net import WasbNet
 
     class DotFinder:
         """Finds the bright dot in each image it gets."""
@@ -334,3 +335,49 @@ def test_bench_scores_rfdetr_and_wasb_side_by_side(tmp_path: Path, monkeypatch):
     for name in saved:
         assert saved[name]["best"]["tp"] == FRAMES - 1
     assert len(list(ws.benchmark_dir.glob("candidates_*.parquet"))) == 2
+
+
+def _bench_wasb(root: Path, monkeypatch, frames: int):
+    """Run WASB with a stand-in network on the first `frames` frames of a clip with a dot in every one."""
+    import torch
+
+    from scout_amador.detection.wasb_net import WasbNet
+
+    monkeypatch.setattr(WasbNet, "forward", lambda self, x: 10 * (x[:, ::3] * 0.229 + 0.485 - 0.6))
+    weights = root / "w.pth"
+    torch.save({"model_state_dict": WasbNet().state_dict()}, weights)
+    monkeypatch.setenv("SCOUT_DATA", str(root))
+    ws = _clip(root, [(n, *TRUTH[n], 255) for n in range(FRAMES)])
+    if frames < FRAMES:
+        for n in range(frames, FRAMES):
+            (ws.frames_dir / f"{n}.jpg").unlink()
+        store = LabelStore(ws.labels_dir)
+        store.save_meta(store.meta().model_copy(update={"frames": frames}))
+    return ws, CliRunner().invoke(app, ["bench", "clip1", "--model", f"wasb@640:{weights}"])
+
+
+@pytest.mark.parametrize("frames", [9, 10, 8, 3])
+def test_wasb_gives_each_frame_its_own_candidates_once(tmp_path: Path, monkeypatch, frames: int):
+    ws, result = _bench_wasb(tmp_path, monkeypatch, frames)
+    output = " ".join(result.output.split())
+    assert result.exit_code == 0, output
+    [path] = ws.benchmark_dir.glob("candidates_*.parquet")
+    found = pl.read_parquet(path)
+    # 10 frames are the groups 0-2, 3-5, 6-8 and 7-9, and only frame 9 counts in the last.
+    assert found["frame"].to_list() == list(range(frames))
+    for row in found.iter_rows(named=True):
+        assert (row["x"], row["y"]) == pytest.approx(TRUTH[row["frame"]], abs=2)
+        assert row["time_s"] == pytest.approx(row["frame"] / 10)
+    assert found["size"].null_count() == frames
+    [saved] = json.loads((ws.benchmark_dir / "results.json").read_text()).values()
+    assert saved["persons_per_frame"] is None
+    assert saved["detector"]["window"] == "640"
+    assert "ms per frame" in output and "people" not in output
+
+
+def test_wasb_refuses_a_clip_of_two_frames(tmp_path: Path, monkeypatch):
+    ws, result = _bench_wasb(tmp_path, monkeypatch, 2)
+    assert result.exit_code == 1
+    assert isinstance(result.exception, ScoutError)
+    assert "3 frames at a time, and the clip has 2" in str(result.exception)
+    assert not (ws.benchmark_dir / "results.json").exists()

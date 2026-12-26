@@ -120,6 +120,20 @@ To compare one full-width pass with [overlapping tiles](stage-contracts.md#detec
 uv run scout bench clip01 --model rfdetr-small@1280 --model rfdetr-small@1280+5tiles
 ```
 
+### WASB
+
+WASB is a ball model that looks at 3 frames at a time. It runs in the benchmark only, and its published weights are [for measuring only](decisions/028-wasb-weights.md). To compare it with the detector, name both:
+
+```bash
+uv run scout bench clip01 --model rfdetr-small@1280 --model wasb@900:<weights file>
+```
+
+- **The name** is `wasb[@<window width>]:<weights file>`. The network takes 512x288 pixels, so it looks at overlapping windows of the frame. Without a width they are 512 px wide, at the frame's own scale. Wider windows are shrunk: fewer of them, so faster, but the ball gets smaller.
+- **Windows** cover all that `detect.crop_top` leaves, and neighbours share at least a fifth. A ball that two of them see counts once, with the stronger heat.
+- **Each frame gets its heat once,** in groups of 3 in order. A clip needs at least 3 frames.
+- **A candidate** is a group of touching pixels with heat above 0.1, and its score is its highest heat. WASB's authors start at 0.5 and rank by the sum of the heat, so our ranking differs from theirs.
+- **In the results** WASB takes the detector's place: its candidates have the source `detector`, with no size, and there is no figure for people. Its scores don't mean the same as the detector's, so compare what is reachable, and the tracker.
+
 **A model or tracker goes in only if** it beats the current one on the tune clips, by more than the spread between games, without losing a zone. On one clip, differences of a few points are noise.
 
 **Parity check.** After changing `rfdetr`, `torch` or the detection code, `rfdetr-small@1280` on clip01 must match the lab result within one frame: [figures](evidence/2026-12-detector-benchmark.md). Run it on the Mac's GPU: [on the CPU it doesn't match](evidence/T202.md#the-run-on-the-cpu).

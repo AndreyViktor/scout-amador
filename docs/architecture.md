@@ -73,7 +73,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 |---|---|---|
 | `core/` | Vocabulary, settings, table schemas, polygon tests | |
 | `video/` | Probe, frame reader, H.264 writer, constant-rate conversion, cutters for attack clips and for label clips | |
-| `detection/` | The detector interface, RF-DETR, model specs, roof crop, overlapping tiles, trained weights and the training itself, and batches, half precision and TensorRT for the speed test | |
+| `detection/` | The detector interface, RF-DETR, model specs, roof crop, overlapping tiles, WASB for the benchmark only, trained weights and the training itself, and batches, half precision and TensorRT for the speed test | |
 | `motion/` | Ball candidates from frame differences | |
 | `tracking/` | Player tracklets, cutting them by shirt colour, ball candidate filters, offline ball search and the linking rule | |
 | `teams/` | Torso histogram, colour vote, mean colour of a tracklet | |
@@ -134,6 +134,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | [025](decisions/025-answers-to-doubts.md) | Every doubt takes yes, no or "I don't know" | Accepted |
 | [026](decisions/026-first-training-set.md) | The first training uses 50 bursts | Accepted |
 | [027](decisions/027-first-ball-training.md) | The ball detector trains on crops from train games, with one command | Accepted |
+| [028](decisions/028-wasb-weights.md) | WASB's published weights are for measuring only | Accepted |
 
 ## Where later features plug in
 

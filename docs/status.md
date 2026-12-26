@@ -49,6 +49,10 @@
 - The `cuts` stage cuts a tracklet where the shirt changes colour for good, and every later stage uses the parts. **On both clips most changes of person inside a tracklet are gone:** [numbers](evidence/T216.md), [why a stage](decisions/022-cut-by-colour.md). The next `scout run` of each game redoes `teams` and what follows it once, but not detection or tracking.
 - Linking never puts the two parts of a cut in one player again. **There are fewer wrong joins on both clips, but a wrong cut now stays,** and most of the wrong joins left are where the list of who is who contradicts itself: [numbers and reasons](evidence/T217.md). The next `scout run` of each game redoes `linking` and what follows it once.
 
+## Done for WASB (M2)
+
+- `scout bench` runs WASB next to the detector, with a name such as `wasb@900:<weights>`. No other command does. With its published weights on clip01, on the CPU, it finds fewer balls than the detector, but some in the air that the detector misses: [check](evidence/T207.md). T208 measures it on the tune clips. Those weights are [for measuring only](decisions/028-wasb-weights.md).
+
 ## Done for corrections (M4)
 
 - What a person says about an event or a player's team goes in `corrections.jsonl`, and every `scout run` applies it. A corrected event is `reviewed`, and stays so with other settings and other player numbers: [check](evidence/T404.md), [why it works this way](decisions/020-applying-corrections.md). The next `scout run` of each game redoes `events` and what follows it once, but not detection.
@@ -78,7 +82,9 @@
 - **The user, when possible:** the original of `GO010915.MP4`, of 2026-09-02, which [can't be read](evidence/T109.md#two-recordings-to-copy-again). OneDrive has the same size, so copying it again won't help. 2026-09-23 has two frame rates. Both games are train, and are left out of the cutting for now.
 - **The user, now:** T201. All 10 tune clips are drafted and wait for a review. `scout label` with their ids opens them from one list: [what to look at first](evidence/T123.md#to-try-by-hand).
 - **Nothing to do for the training bursts:** 50 are [reviewed](evidence/2026-12-first-bursts.md#the-second-batch-and-the-tune-clips), and the first training [uses those](decisions/026-first-training-set.md). The other 94 (T121) wait for its result.
-- **Claude, with [Flexus](flexus.md):** T207, T305 and T124, in this order. One test of T301 needs the training packages, which are installed on this Mac: `uv sync --group train`. A plain `uv sync`, as in `make setup`, removes them, and the test is skipped. T207 is there because T305 needs it: WASB's published weights [almost never find the ball here](evidence/2026-12-wasb-first-look.md). They, and the script that ran them, are in `data/experiments/2026-12-25-wasb-clip01/`. T104 needs the internet, so it isn't for Flexus, and matters less now that every game is on the drive. T206, which decides on motion, waits for the tune clips (T201).
+- **Claude, with [Flexus](flexus.md):** T305 and T124, in this order. T305 waits for the user's answer about the weights, below. One test of T301 needs the training packages, which are installed on this Mac: `uv sync --group train`. A plain `uv sync`, as in `make setup`, removes them, and the test is skipped. WASB's published weights, and the first look's script, are in `data/experiments/2026-12-25-wasb-clip01/`. T104 needs the internet, so it isn't for Flexus, and matters less now that every game is on the drive. T206, which decides on motion, waits for the tune clips (T201).
+- **The user, before T305:** may WASB's training start from its published weights? They have no licence, and the dataset behind them is for non-commercial research only: [what was read](evidence/T207.md#licences). Without them, the training starts from nothing.
+- **The user, when possible:** run WASB on clip01 on the Mac's GPU, which also puts the result in `data/`: [the command](evidence/T207.md#limits).
 - **The user, for M1:** T118, renting an L4 for [the speed test](evidence/T117.md#for-t118).
 - **The user, for M2:** five doubts left in [who is who](evidence/T213.md#limits): the four listed there, and a new one on tabela, where #28 and #47 are one person from 24.5 to 25.3 s, in shirts of different colours. They decide whether [most of the wrong joins left](evidence/T217.md#why-a-cut-makes-other-wrong-joins) are really wrong.
 
@@ -96,7 +102,7 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 | The copy of the labels on the Mac, in `../scout-amador-backup`, is made by hand | None yet |
 | Nothing has run on Linux or CUDA. The lockfile covers it, untested | T118 |
 | At a few looks per second the path search fills no gaps, and mostly picks the strongest candidate: [why](evidence/T204.md#what-the-divided-price-does) | None yet |
-| Motion candidates are saved but not used by default. With them the search [doesn't pick the ball in the air](evidence/T205.md), though it is often there | T206, T207 |
+| Motion candidates are saved but not used by default. With them the search [doesn't pick the ball in the air](evidence/T205.md), though it is often there | T206, T208 |
 | A wrong join hides a real pass, and nothing warns about it: [how many there are, and why](evidence/T217.md) | None yet |
 | `scout clean --remove` removes the run a list of who is who was made on, once the last run has other tracking settings. `scout score-players` then can't use the list: [limits](evidence/T214.md#limits) | None yet |
 | A wrong cut leaves one person as two players, and nothing asks about it or can undo it: [what it costs](evidence/T217.md) | None yet |

@@ -17,6 +17,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, task-evidence, progress, lint, format, test. No session writes in `data/`.
 
-**State:** planned. Next is the failing test.
+**State:** built, with [the evidence](evidence/T207.md). The network gives the first look's figures, and `scout bench` ran both models on a temporary copy of clip01, on the CPU. Next is the review.
 
 **Blockers:** none for this task. Before T305, the user decides whether its training may start from the published weights.
