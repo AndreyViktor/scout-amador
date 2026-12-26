@@ -1,0 +1,35 @@
+{
+  "version": "0.4.0",
+  "task": "T301",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_training_set_puts_each_train_game_on_one_side_and_no_other_clip_in_it",
+    "cause": "AssertionError: Usage: root [OPTIONS] COMMAND [ARGS]..."
+  },
+  "tests": [
+    {
+      "path": "tests/test_training.py",
+      "symbols": ["test_training_set_puts_each_train_game_on_one_side_and_no_other_clip_in_it"],
+      "criteria": ["C1"]
+    },
+    {
+      "path": "tests/test_training.py",
+      "symbols": ["test_weights_with_only_a_ball_class_find_the_ball_and_no_person"],
+      "criteria": ["C3"]
+    }
+  ],
+  "fixtures": [
+    {
+      "path": "tests/test_training.py",
+      "symbols": ["_clip", "_registry", "_clips_in"]
+    }
+  ],
+  "limitations": [
+    "RED of C3 also fails today: the detector finds [False, False] where [True, False] is expected. The declared RED is the C1 test, which fails first on the missing `training-set` command.",
+    "C1 reads each clip's images by the start of their file names (clip id and a dash), as `scout export` names them. It does not check the crops' contents, which C2 covers.",
+    "C1 uses a made-up registry of three train games (one with two clips), a tune and a holdout game, and clip01, with check_games 1. It does not test the real split or the default of check_games.",
+    "C3 uses a fake rfdetr model and a fake from_checkpoint. The size refusal and the refusal of weights without a ball class (ScoutError) are not tested here.",
+    "No test is written for C2, C4, C5 or C6 in this session. The developer writes them with the implementation, and C4 needs the real rfdetr on the CPU."
+  ]
+}
