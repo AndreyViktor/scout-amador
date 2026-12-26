@@ -17,6 +17,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, task-evidence, progress, lint, format, test.
 
-**State:** the two commands, the notebook, their tests and the docs are done: [evidence](evidence/T301.md). [The review](handoffs/T301/4-reviewer.json) asks for one correction: the notebook's training cell crashes on Colab. Next is the developer.
+**State:** the two commands, the notebook, their tests and the docs are done: [evidence](evidence/T301.md). [The review](handoffs/T301/4-reviewer.json) asked for one correction, now made: the notebook's training cell would crash on Colab, because of the plotting backend its kernel sets. Next is the review.
 
 **Blockers:** none. The notebook can't be tried on Colab in this task.

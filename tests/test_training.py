@@ -6,7 +6,10 @@ their image names, which is the clip's id and a dash, as `scout export` names th
 
 import hashlib
 import json
+import os
 import shlex
+import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -394,6 +397,27 @@ def test_the_notebook_has_no_outputs_installs_from_the_lockfile_and_stays_in_the
         assert way_out not in code.lower()
 
 
+def _run_as_colab(line: str, root: Path, dataset: Path, out: Path) -> subprocess.CompletedProcess[str]:
+    """Run a whole `!` line of the notebook in a new process, with the matplotlib backend its kernel sets.
+
+    That backend's package isn't in the project's environment, on Colab or here.
+    """
+    bin_dir = root / "scout" / ".venv" / "bin"
+    bin_dir.mkdir(parents=True)
+    (bin_dir / "scout").symlink_to(Path(sys.executable).parent / "scout")
+    paths = {
+        "/content/scout": root / "scout",
+        "/content/ball": dataset,
+        "/content/rfdetr-small-ball": out,
+    }
+    for colab, here in paths.items():
+        assert line.count(colab) == 1, line
+        line = line.replace(colab, shlex.quote(str(here)))
+    command = f"{line.removeprefix('!')} --config {shlex.quote(str(root / 'training.yaml'))}"
+    env = {**os.environ, "SCOUT_DATA": str(root), "MPLBACKEND": "module://matplotlib_inline.backend_inline"}
+    return subprocess.run(["bash", "-c", command], env=env, capture_output=True, text=True)
+
+
 def test_the_notebooks_training_gives_weights_that_bench_loads(tmp_path: Path, monkeypatch):
     """The real rfdetr, for one epoch. So short a training finds no ball: only the files are checked."""
     from scout_amador.detection.rfdetr import STOCK_CACHE
@@ -404,13 +428,8 @@ def test_the_notebooks_training_gives_weights_that_bench_loads(tmp_path: Path, m
     small = {"resolution": 128, "epochs": 1, "batch_size": 2, "grad_accum_steps": 1, "workers": 0}
     dataset, out = _small_set(tmp_path, monkeypatch, **small), tmp_path / "models" / "try"
 
-    words = shlex.split(_notebook_line("scout train"))
-    args = words[words.index(".venv/bin/scout") + 1 :]
-    paths = [i for i, word in enumerate(args) if word.startswith("/content/")]
-    assert len(paths) == 2
-    args[paths[0]], args[paths[1]] = str(dataset), str(out)
-    result = _invoke(tmp_path, monkeypatch, *args, "--config", str(tmp_path / "training.yaml"))
-    assert result.exit_code == 0, f"{result.output} {result.exception!r}"
+    result = _run_as_colab(_notebook_line("scout train"), tmp_path, dataset, out)
+    assert result.returncode == 0, result.stdout + result.stderr
 
     weights = out / "weights.pth"
     record = json.loads((out / "training.json").read_text())

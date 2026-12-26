@@ -1,0 +1,34 @@
+{
+  "version": "0.4.0",
+  "task": "T301",
+  "role": "developer",
+  "summary": "Corrects R1: the notebook's training line now sets MPLBACKEND=agg, so the backend that Colab's kernel sets no longer stops the training. The notebook's test runs that whole line in a new process with the kernel's value: it failed with the old line and passes with the new one. Not tried on Colab itself.",
+  "evidence": [
+    "docs/evidence/T301.md"
+  ],
+  "decisions": [
+    "The fix is in the notebook's line and not in scout train, because the variable comes from the notebook's kernel",
+    "The existing test of the training changed instead of adding a second one, so that the suite trains only once",
+    "R2 and R3 are left as they are: they are not high"
+  ],
+  "deviations": [],
+  "components": [
+    {
+      "path": "notebooks/train_rfdetr.ipynb",
+      "symbols": []
+    }
+  ],
+  "tests_added": [],
+  "test_changes": [
+    {
+      "path": "tests/test_training.py",
+      "reason": "R1: test_the_notebooks_training_gives_weights_that_bench_loads runs the notebook's whole line in a new process with the MPLBACKEND of Colab's kernel, through the new helper _run_as_colab. Before, it dropped what comes before the command and ran in the test's own process. Its checks of the weights, the record and the bench are unchanged."
+    }
+  ],
+  "resolutions": [
+    {
+      "finding": "R1",
+      "action": "The training line starts the command with MPLBACKEND=agg, and the text above it says why it has to stay. The test that runs the line fails without it, with the ValueError of the finding. The evidence names it."
+    }
+  ]
+}
