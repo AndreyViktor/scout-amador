@@ -1,0 +1,37 @@
+{
+  "version": "0.4.0",
+  "task": "T207",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_bench_scores_rfdetr_and_wasb_side_by_side",
+    "cause": "ModuleNotFoundError: No module named 'scout_amador.detection.wasb_net'"
+  },
+  "tests": [
+    {
+      "path": "tests/test_bench.py",
+      "symbols": ["test_bench_scores_rfdetr_and_wasb_side_by_side"],
+      "criteria": ["C1"]
+    }
+  ],
+  "fixtures": [
+    {
+      "path": "tests/test_bench.py",
+      "symbols": ["_clip"]
+    }
+  ],
+  "limitations": [
+    "RED fails on the missing module scout_amador.detection.wasb_net, not on the ScoutError 'unknown model' that the plan expected. The test imports WasbNet inside the function, as AGENTS.md asks, so the RED names the test.",
+    "The test replaces RfdetrDetector with DotFinder, which finds pixels of red >= 150, and replaces WasbNet.forward with a stand-in that gives each frame's heat only where its own red channel is brightest. Real WasbNet weights are saved with strict keys, so loading is tested; the heat is not the network's.",
+    "The stand-in's heat is nonzero only at the brightest pixel(s) of each frame; the test asserts only the 'best' true positives per entry (FRAMES - 1 = 9 frames with a dot), not the candidate positions, the score or the heat map shape.",
+    "C1 also asks for two candidates files with every candidate in full-frame pixels; the test checks only that two candidates_*.parquet files exist.",
+    "Not covered by any test yet: C2 (published weights, strict load of the real file and the first-look numbers), C3 (10-frame grouping with a non-multiple, refusal of fewer than 3 frames), C4 (window coverage, overlap, dedup), C5 (refusal of bad names and files outside scout bench), C6 (licences in docs), C7 (clip01 run, CPU) and C8 (RF-DETR unchanged).",
+    "The gate 'test' has 6 failures and 14 errors in the sandbox, all already documented in AGENTS.md: test_attacks.py (video encoder), and PermissionError on local ports in test_label_page.py, test_labels.py, test_clip_review.py and test_doubt_review.py. The only failure caused by this change is the RED test above."
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_bench.py",
+      "reason": "adds one test at the end of the file for criterion C1; no existing test changed or removed"
+    }
+  ]
+}

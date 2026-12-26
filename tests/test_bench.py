@@ -280,3 +280,57 @@ def test_bench_keeps_the_full_width_pass_and_the_tiles_side_by_side(tmp_path: Pa
     # Three narrower tiles for each image the single pass got, the warm-up included.
     assert len(tiled.shapes) == 3 * len(single.shapes)
     assert all(shape[1] < WIDTH for shape in tiled.shapes)
+
+
+def test_bench_scores_rfdetr_and_wasb_side_by_side(tmp_path: Path, monkeypatch):
+    # The import is inside the test: WasbNet doesn't exist yet, and the test must still name itself.
+    import torch
+    from scout_amador.detection.wasb_net import WasbNet
+
+    from scout_amador.detection import rfdetr
+
+    class DotFinder:
+        """Finds the bright dot in each image it gets."""
+
+        def __call__(self, rgb):
+            ys, xs = np.nonzero(rgb[..., 0] >= 150)
+            if not len(xs):
+                return Detections(np.zeros((0, 4)), np.zeros(0), np.zeros(0, bool), np.zeros(0, bool))
+            x, y = xs.mean(), ys.mean()
+            box = np.array([[x - 2, y - 2, x + 2, y + 2]], float)
+            return Detections(box, np.array([0.9]), np.zeros(1, bool), np.ones(1, bool))
+
+        def describe(self):
+            return {"model": "dot"}
+
+    def heat_at_each_frames_brightest_pixel(self, x):
+        """Stands in for the network: frame k's heat is high only where its red channel is brightest."""
+        heats = []
+        for k in range(3):
+            red = x[:, 3 * k]
+            top = red.flatten(1).amax(1)[:, None, None]
+            heats.append(50 * (red - top + 0.01))
+        return torch.stack(heats, 1)
+
+    # The real make_detector runs. Only the RF-DETR class and the network's forward are replaced.
+    monkeypatch.setattr(rfdetr, "RfdetrDetector", lambda *args: DotFinder())
+    monkeypatch.setattr(WasbNet, "forward", heat_at_each_frames_brightest_pixel)
+    weights = tmp_path / "wasb.pth.tar"
+    torch.save({"model_state_dict": WasbNet().state_dict()}, weights)
+    monkeypatch.setenv("SCOUT_DATA", str(tmp_path))
+    ws = _clip(tmp_path, [(n, *TRUTH[n], 200) for n in range(FRAMES - 1)])  # every frame but the hidden one
+
+    result = CliRunner().invoke(
+        app, ["bench", "clip1", "--model", "rfdetr-small@1280", "--model", f"wasb@900:{weights}"]
+    )
+    output = " ".join(result.output.split())
+    assert result.exit_code == 0, output
+
+    saved = json.loads((ws.benchmark_dir / "results.json").read_text())
+    rfdetr_name, wasb_name = saved
+    assert rfdetr_name == "rfdetr-small@1280"
+    assert wasb_name.startswith("wasb@900")
+    # Each model finds the dot in each frame that has one: frame k's heat comes from frame k.
+    for name in saved:
+        assert saved[name]["best"]["tp"] == FRAMES - 1
+    assert len(list(ws.benchmark_dir.glob("candidates_*.parquet"))) == 2
