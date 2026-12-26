@@ -66,6 +66,20 @@ data/registry.json     every game and its place in the split, written by scout g
 | `place` | `train`, `tune` or `holdout`: [the split](evaluation.md#splits) |
 | `files` | In playing order, each with its `path` inside `data/` and its `fingerprint`, the same one as in `game.json`. Files that are gone stay in the list |
 
+### Training
+
+```
+data/training/ball/    written by scout training-set, replaced whole each time. It holds footage
+  train/, valid/       crops, <clip>-<frame>-<number>.jpg, and _annotations.coco.json
+  set.json             settings; sides: for train and valid, the games, clips, images and balls (crops with a ball)
+models/<name>/         one training, brought back from Colab by hand. Never committed
+  weights.pth          the best weights
+  metrics.csv          rfdetr's figures for each epoch, on valid/
+  training.json        model; weights_sha256; settings; setup: device and versions; set: a copy of set.json
+```
+
+`scout train` also leaves rfdetr's own files in `rfdetr/`, inside its output folder. They aren't needed.
+
 ## Tables from the pipeline
 
 **`frames`** (detect, in parts): `frame`, `time_s`. One row per analysed frame.

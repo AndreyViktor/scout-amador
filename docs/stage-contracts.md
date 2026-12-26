@@ -197,7 +197,7 @@ Anything else is rejected, with the reasons. Nothing is repaired silently.
 
 **Holdout games are refused** by `scout export`, `scout bench`, `scout score-attacks`, `scout score-possession` and `scout score-players`, before any work. A game or clip counts as holdout if one of its files is in a holdout game, if it was cut from one, also through another clip, or if its id is the date or starts with it and `-`. Everything else, such as cutting, labelling and `scout run`, still works on them. Without a registry nothing is refused.
 
-**`scout export` also refuses tune games,** recognised the same way, because training labels come [only from train](evaluation.md#splits). The other four commands accept them. A clip whose game isn't in the split, such as clip01, can be exported.
+**`scout export` also refuses tune games,** recognised the same way, because training labels come [only from train](evaluation.md#splits). The other four commands accept them. A clip whose game isn't in the split, such as clip01, can be exported. [`scout training-set`](#training) is stricter: it takes clips of train games only, and needs a registry.
 
 ### Cutting a clip for labelling
 
@@ -241,6 +241,24 @@ The folder holds footage, so [the privacy rules](risks-and-hypotheses.md#privacy
 - **`Label.csv`** has one row per image: `file name`, `visibility`, `x-coordinate`, `y-coordinate`. Visibility is 1 for a visible ball and 0 for hidden or out, which have no position. Positions are in pixels, as labelled.
 - **Short stretches** are written too. WASB takes 3 frames at a time, so it gets nothing to train on from a stretch of 1 or 2.
 - **In WASB's settings:** `root_dir` is `export/wasb`, a match is the clip's id, `ext` is `.jpg`, `csv_filename` is `Label.csv`, and `visible_flags` is `[1, 2]`.
+
+### Training
+
+How the ball detector is trained, outside the pipeline. [Why it works this way](decisions/027-first-ball-training.md).
+
+**`scout training-set`** writes `data/training/ball/`, with `train/` to learn from and `valid/` to check the training, each in the COCO layout above.
+
+- **Taken:** every clip of a train game with reviewed ball labels. Which frames count and what the box is are the same as in [Export](#export). Clips of tune and holdout games, and those outside the split, are skipped.
+- **Crops:** of one frame in `every`, `crops` squares of `crop_px` at 1080p, scaled to the frame height and not resized. The first holds the ball if it is visible, and the others are anywhere. A crop holds the ball with some room around its box, or none of it. At the image's edge the box isn't cut.
+- **Sides:** `check_games` whole games go to `valid/`, by the hash of their id.
+- **The same labels and settings** give the same files. `set.json` says the settings, and the games, clips and amounts of each side.
+- **Refused, and the earlier set stays:** no registry, too few games to leave one in `train/`, a frame that can't be read or isn't the size of its labels.
+
+**`scout train <set> <out>`** trains RF-DETR Small from the stock weights, and writes [`weights.pth`, `metrics.csv` and `training.json`](data-model.md#training) to a new folder. It needs the packages of `uv sync --group train`. What isn't in the settings is rfdetr's default. It is meant for Colab, through [`notebooks/train_rfdetr.ipynb`](../notebooks/train_rfdetr.ipynb), which has the steps. **Refused, and nothing is written:** a folder that `scout training-set` didn't write or that lacks images, an output folder that exists, and missing packages.
+
+**Settings:** `training`, and `export.ball_box_px`, from `configs/default.yaml` or `--config`. A game's own `config.yaml` doesn't count. No stage reads them. The device is `detect.device`.
+
+**Using the weights:** `rfdetr-small@1280:<folder>/weights.pth` as the model of `scout bench` or `detect.model`. The size must be the one they were trained as, and they must have a class `ball`. **They find no people,** so `scout run` with them has no players. Give each training its own folder: the cache of `detect` knows weights by their path, not by what is in the file.
 
 ### Overlay
 

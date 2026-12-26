@@ -80,6 +80,8 @@ A full game takes over an hour on an M1: [first results](docs/evidence/2026-12-a
 | `scout draft <clip>...` | Let Opus draft ball labels, skipping clips already drafted. It sends the frames to Claude and uses your subscription |
 | `scout import-draft <clip> <csv> --name <model>` | Check and add a model's ball draft |
 | `scout export <clip>` | Write the reviewed ball labels and their frames as COCO, to train a box detector. `--format wasb` writes them for WASB |
+| `scout training-set` | Write crops of every train game's reviewed labels to `data/training/ball/`, to train the ball detector: [how](docs/stage-contracts.md#training) |
+| `scout train <set> <new folder>` | Train RF-DETR Small on that set. Meant for Colab, through [the notebook](notebooks/train_rfdetr.ipynb), which says what to do |
 | `scout bench <clip> --model rfdetr-small@1280` | Score a ball detector, and the tracker on what it finds, on a labelled clip. Repeat `--model` to compare, such as with `rfdetr-small@1280+5tiles`, which looks at [5 overlapping tiles](docs/stage-contracts.md#detect) |
 | `scout speed <game>` | Time the detector on this machine: batches, half precision, TensorRT, and the wait for frames. [What it measures](docs/stage-contracts.md#speed-test) |
 

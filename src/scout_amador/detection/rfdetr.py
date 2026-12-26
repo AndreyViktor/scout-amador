@@ -12,9 +12,13 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from scout_amador.core.errors import ScoutError
+
 from .base import Detections, Unsupported
 
 COCO_PERSON, COCO_BALL = 1, 37
+#: No box has this class id.
+NO_CLASS = -1
 #: Below any score we save, so the caller decides what to keep.
 FLOOR = 0.01
 #: What rfdetr needs to build a half-precision TensorRT engine and run it.
@@ -47,8 +51,29 @@ def _memory_checked() -> Iterator[None]:
         raise
 
 
-def _detections(d) -> Detections:
-    return Detections(d.xyxy, d.confidence, d.class_id == COCO_PERSON, d.class_id == COCO_BALL)
+def _open_weights(path: Path, size: str, device: str):
+    """The model in a weights file, with the settings it was trained with, such as its position grid."""
+    import rfdetr
+
+    try:
+        model = rfdetr.RFDETR.from_checkpoint(path, device=device)
+    except Exception as e:  # torch, pickle and rfdetr each raise their own for a file that isn't theirs
+        raise ScoutError(f"can't open the weights {path}: {e}") from e
+    found = getattr(model, "size", size)
+    if found != size:
+        raise ScoutError(f"the weights {path} are of {found}, not of {size}")
+    return model
+
+
+def _class_ids(names: list[str], path: Path) -> tuple[int, int]:
+    """The ids of person and ball in a model with these class names. NO_CLASS if it has no person."""
+    from rfdetr.assets.coco_classes import COCO_CLASS_NAMES
+
+    if names == COCO_CLASS_NAMES:  # the stock classes: their ids have gaps, so they aren't positions
+        return COCO_PERSON, COCO_BALL
+    if "ball" not in names:
+        raise ScoutError(f"the weights {path} have no class 'ball', only: {', '.join(names)}")
+    return names.index("person") if "person" in names else NO_CLASS, names.index("ball")
 
 
 def input_shape(width: int, height: int, long_side: int) -> tuple[int, int]:
@@ -63,13 +88,22 @@ class RfdetrDetector:
         import rfdetr  # slow import, only needed when detecting
 
         self._name, self._long_side, self._device = f"rfdetr-{size}", long_side, pick_device(device)
-        kwargs = {"pretrain_weights": str(weights)} if weights else {}
-        self._model = getattr(rfdetr, f"RFDETR{size.capitalize()}")(device=self._device, **kwargs)
-        self._weights = weights or STOCK_CACHE / Path(str(self._model.model_config.pretrain_weights)).name
+        self._person, self._ball = COCO_PERSON, COCO_BALL
+        if weights:
+            self._model, self._weights = _open_weights(weights, self._name, self._device), weights
+            self._person, self._ball = _class_ids(list(self._model.class_names), weights)
+        else:
+            self._model = getattr(rfdetr, f"RFDETR{size.capitalize()}")(device=self._device)
+            self._weights = STOCK_CACHE / Path(str(self._model.model_config.pretrain_weights)).name
 
     def __call__(self, rgb: np.ndarray) -> Detections:
         shape = self._shape(*rgb.shape[:2])
-        return _detections(self._model.predict(rgb, threshold=FLOOR, include_source_image=False, **shape))
+        return self._detections(
+            self._model.predict(rgb, threshold=FLOOR, include_source_image=False, **shape)
+        )
+
+    def _detections(self, d) -> Detections:
+        return Detections(d.xyxy, d.confidence, d.class_id == self._person, d.class_id == self._ball)
 
     def _shape(self, height: int, width: int) -> dict[str, tuple[int, int]]:
         return {"shape": input_shape(width, height, self._long_side)} if self._long_side else {}
@@ -81,7 +115,7 @@ class RfdetrDetector:
         shape = self._shape(*images[0].shape[:2])
         with _memory_checked(), torch.autocast(self._device, dtype=torch.float16, enabled=half):
             found = self._model.predict(images, threshold=FLOOR, include_source_image=False, **shape)
-        return [_detections(d) for d in found]
+        return [self._detections(d) for d in found]
 
     def tensorrt(self, batch: int, height: int, width: int) -> Callable[[list[np.ndarray]], list[Detections]]:
         if self._device != "cuda":
@@ -106,7 +140,7 @@ class RfdetrDetector:
         def run(images: list[np.ndarray]) -> list[Detections]:
             with _memory_checked():
                 found = engine.predict(images, threshold=FLOOR, include_source_image=False)
-            return [_detections(d) for d in found]
+            return [self._detections(d) for d in found]
 
         return run
 

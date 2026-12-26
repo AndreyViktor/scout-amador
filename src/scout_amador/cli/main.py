@@ -375,6 +375,35 @@ def export(
         typer.echo(f"left out {sum(done.left_out.values())} frames: {why}")
 
 
+@app.command("training-set")
+def training_set(config: ConfigFile = None) -> None:
+    """Write crops of every train game's reviewed ball labels, to train a detector with `scout train`."""
+    from scout_amador.pipeline.training import build_training_set
+
+    folder = data_root() / "training" / "ball"
+    for side, s in build_training_set(data_root(), folder, load_config(config), typer.echo)["sides"].items():
+        typer.echo(
+            f"{side}: {s['images']} crops, {s['balls']} with a ball, "
+            f"from {len(s['clips'])} clips of {len(s['games'])} games"
+        )
+    typer.echo(f"wrote {folder}. It holds footage: send it only to a GPU we rent")
+
+
+@app.command()
+def train(
+    training_set: Annotated[
+        Path, typer.Argument(metavar="SET", help="The folder that `scout training-set` wrote.")
+    ],
+    out: Annotated[Path, typer.Argument(help="A new folder for the weights and what is behind them.")],
+    config: ConfigFile = None,
+) -> None:
+    """Train RF-DETR Small to find the ball. It needs the training packages, and an NVIDIA GPU to be quick."""
+    from scout_amador.pipeline.training import train as run
+
+    weights = run(training_set, out, load_config(config))
+    typer.echo(f"wrote {weights}. To score it: scout bench <clip> --model rfdetr-small@1280:{weights}")
+
+
 @app.command()
 def bench(
     game: GameId,

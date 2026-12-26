@@ -90,6 +90,14 @@ def refuse_unless_train(ws: Workspace) -> None:
         )
 
 
+def train_game(ws: Workspace) -> str | None:
+    """The train game that the game or clip is from. None if it is from any other game."""
+    if _origin(ws, "holdout") or _origin(ws, "tune"):
+        return None
+    game = _origin(ws, "train")
+    return game.id if game else None
+
+
 def _origin(ws: Workspace, place: Place) -> RegisteredGame | None:
     """The game with this place in the split that the game or clip is from, also through other clips."""
     registry = Registry.load(ws.root)

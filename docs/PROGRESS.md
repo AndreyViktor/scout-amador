@@ -17,6 +17,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, task-evidence, progress, lint, format, test.
 
-**State:** the failing tests of steps 1 are written in `tests/test_training.py`: the sides of the training set, and the ball-only weights. Both fail for the missing behaviour. Next is the developer's implementation.
+**State:** the two commands, the notebook, their tests and the docs are done: [evidence](evidence/T301.md). Next is the review.
 
 **Blockers:** none. The notebook can't be tried on Colab in this task.

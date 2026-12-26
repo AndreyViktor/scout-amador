@@ -186,6 +186,28 @@ export:
   # Labels hold no size, so every ball gets the same one (ADR-018).
   ball_box_px: 16
 
+# Only `scout training-set` and `scout train` read this, from this file or --config. No stage does. The size of the
+# box is `export.ball_box_px`. These are first values, not tuned (ADR-027).
+training:
+  # For `scout training-set`. One reviewed frame in this many is used: frames of a burst look alike.
+  every: 3
+  # Side of the square crops, in pixels at 1080p; scaled to the real frame height, and never enlarged.
+  crop_px: 640
+  # Crops of each frame. The first has the ball, if it is visible.
+  crops: 2
+  # Whole train games kept apart to check the training. The others are what it learns from.
+  check_games: 7
+  # For `scout train`. The side that the crops are resized to, in pixels: a multiple of 32.
+  resolution: 576
+  epochs: 50
+  batch_size: 4
+  # Batches added up before each step.
+  grad_accum_steps: 4
+  # Processes that load images. 0: the training loads them itself.
+  workers: 2
+  # For both commands: where the crops are, and the training's random choices.
+  seed: 0
+
 # Only `scout speed` reads this. No stage does. The model, device and crop come from `detect`.
 speed:
   # Each measurement stops soon after this long. There are three, plus two for each batch size.

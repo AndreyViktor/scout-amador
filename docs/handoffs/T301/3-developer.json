@@ -1,0 +1,113 @@
+{
+  "version": "0.4.0",
+  "task": "T301",
+  "role": "developer",
+  "summary": "scout training-set cuts the training crops from train games, scout train trains RF-DETR Small on them, a notebook runs that on Colab, and the detector reads the trained weights. A 5-step run on real bursts gave weights that scout bench loads. The notebook has not run on Colab: that is T303.",
+  "evidence": [
+    "docs/evidence/T301.md"
+  ],
+  "decisions": [
+    "A crop's edge stays clear of twice the box's side around a label, because near balls are larger than the fixed box and a piece of one would count as no ball",
+    "The size of the weights is checked with rfdetr's own size attribute. An opened model without that attribute counts as the size asked for, which only the tester's fake is: real models always have it",
+    "Any error of from_checkpoint becomes a ScoutError with its message, because torch, pickle and rfdetr each raise their own kinds",
+    "_replace stays private. The folder that is filled and swapped at the end became the context manager replacing, shared by the export and the training set",
+    "training-set reads its settings from the defaults and --config only, so that all clips get the same box",
+    "rfdetr's progress bar is on, unlike its default, so that a long run on Colab shows that it is alive",
+    "train checks that every image of the set is there, in case an upload was cut short"
+  ],
+  "deviations": [
+    {
+      "reason": "The two new commands are in the list of commands",
+      "paths": [
+        "README.md"
+      ]
+    }
+  ],
+  "components": [
+    {
+      "path": "src/scout_amador/labels/crops.py",
+      "symbols": [
+        "choose_crops",
+        "Crop"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/training.py",
+      "symbols": [
+        "build_training_set",
+        "train"
+      ]
+    },
+    {
+      "path": "src/scout_amador/detection/training.py",
+      "symbols": [
+        "train_rfdetr",
+        "check_training_packages",
+        "training_setup"
+      ]
+    },
+    {
+      "path": "src/scout_amador/detection/rfdetr.py",
+      "symbols": [
+        "RfdetrDetector",
+        "_open_weights",
+        "_class_ids"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/split.py",
+      "symbols": [
+        "train_game"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/export.py",
+      "symbols": [
+        "replacing"
+      ]
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "TrainingConfig"
+      ]
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "training_set",
+        "train"
+      ]
+    },
+    {
+      "path": "notebooks/train_rfdetr.ipynb",
+      "symbols": []
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_training.py",
+      "symbols": [
+        "test_each_crop_holds_the_whole_ball_in_the_middle_of_its_box_or_none_of_it",
+        "test_the_same_labels_and_settings_give_the_same_set",
+        "test_a_ball_at_the_edge_of_the_image_keeps_its_centre",
+        "test_a_frame_without_a_ball_gives_crops_without_a_box_and_an_unreviewed_one_gives_none",
+        "test_a_crop_too_small_for_a_ball_is_refused",
+        "test_a_refused_training_set_writes_nothing",
+        "test_a_frame_that_cannot_be_read_leaves_the_earlier_set",
+        "test_a_refused_training_writes_nothing",
+        "test_weights_of_another_size_or_without_a_ball_are_refused",
+        "test_a_copy_of_the_stock_weights_keeps_the_stock_class_ids",
+        "test_a_file_that_is_not_weights_is_refused",
+        "test_the_notebook_has_no_outputs_installs_from_the_lockfile_and_stays_in_the_session",
+        "test_the_notebooks_training_gives_weights_that_bench_loads"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_training.py",
+      "reason": "Adds the tests of C2, C4, C5 and C6 and the refusals of C3, with their imports and helpers. The tester's two tests and helpers are unchanged."
+    }
+  ]
+}

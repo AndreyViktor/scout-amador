@@ -2,7 +2,8 @@
 
 import json
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import polars as pl
@@ -64,16 +65,23 @@ def _write(
             f"{len(missing)} reviewed frames have no image in {ws.frames_dir}, such as {missing[0]}.jpg"
         )
 
-    new = target.with_name(f"{target.name}.new")
-    shutil.rmtree(new, ignore_errors=True)  # left by a run that was interrupted
-    new.mkdir(parents=True)
-    try:
+    with replacing(target) as new:
         for folder in {(new / path).parent for path in [*images, *texts]}:
             folder.mkdir(parents=True, exist_ok=True)
         for path, n in images.items():
             shutil.copyfile(ws.frames_dir / f"{n}.jpg", new / path)
         for path, text in texts.items():
             (new / path).write_text(text, encoding="utf-8")
+
+
+@contextmanager
+def replacing(target: Path) -> Iterator[Path]:
+    """An empty folder to fill, which takes the place of `target` at the end. On an error `target` stays."""
+    new = target.with_name(f"{target.name}.new")
+    shutil.rmtree(new, ignore_errors=True)  # left by a run that was interrupted
+    new.mkdir(parents=True)
+    try:
+        yield new
         _replace(target, new)
     finally:
         shutil.rmtree(new, ignore_errors=True)

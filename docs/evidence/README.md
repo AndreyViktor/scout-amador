@@ -25,6 +25,7 @@ Don't edit an old result. Add a new file, or a dated section, when something is 
 | [T210.md](T210.md) | The linking rule on tabela and longer_video, against unreviewed drafts |
 | [T211.md](T211.md) | The linking stage on tabela and longer_video, at every frame |
 | [T212.md](T212.md) | Possession and events of tabela and longer_video by tracklet and by linked player |
+| [T301.md](T301.md) | The first training set: crops and games on each side. A training of 5 steps, only to check that it works |
 | [T302.md](T302.md) | One full-width pass and 5 overlapping tiles on clip01, by zone, on the CPU |
 | [T403.md](T403.md) | The order of the review queue on tabela and longer_video |
 | [T404.md](T404.md) | Corrections to events and teams: what checks them, and the limits. No measurement |

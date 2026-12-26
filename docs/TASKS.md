@@ -86,7 +86,7 @@ E3 to E6 are in [the table of experiments](roadmap.md#ball-experiments).
 
 | ID | State | Depends on | Delivery | Done when |
 |---|---|---|---|---|
-| T301 | IN_PROGRESS | T115, T122 | A Colab notebook that installs this package and trains RF-DETR Small on crops of the pitch, on [the first 50 bursts](decisions/026-first-training-set.md). The images that check the training come from train games too, and from other games than the ones it learns from. The training packages are the `train` group in `pyproject.toml` | A run of a few steps gives weights that `scout bench` loads |
+| T301 | IN_PROGRESS | T115, T122 | A Colab notebook that installs this package and trains RF-DETR Small on crops of the pitch, on [the first 50 bursts](decisions/026-first-training-set.md). The images that check the training come from train games too, and from other games than the ones it learns from. The training packages are the `train` group in `pyproject.toml` | A run of a few steps gives weights that `scout bench` loads. [Evidências](evidence/T301.md) |
 | T302 | DONE | – | Overlapping tiles as a detector, next to the single full-width pass. [Evidências](evidence/T302.md) | `scout bench` runs both on clip01 |
 | T303 | BLOCKED | T113, T215, T301 | [AGUARDA_HUMANO] E3: run the training on Colab, and bring the weights back | The weights are in `models/`, with the settings and clips behind them |
 | T304 | TODO | T302, T303 | Measure E3 on the tune clips, after tracking: one pass against tiles | Evidence has it, by game and zone |

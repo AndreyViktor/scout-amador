@@ -37,6 +37,7 @@ If a rule in the PRD conflicts with your judgment, the PRD wins. Flag the confli
 configs/default.yaml   every setting and its default
 src/scout_amador/      the engine; modules are listed in docs/architecture.md
 tests/                 no footage needed
+notebooks/             training on Colab; they only call the scout command
 scripts/import_lab.py  one-off copy of clips and labels from the lab
 flexus.yaml            set-up for Flexus, with quality-gates/ and AGENTS.md
 data/  models/         footage and weights, never committed. data links to ../scout-amador-data
