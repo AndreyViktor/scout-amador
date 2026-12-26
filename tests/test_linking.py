@@ -345,6 +345,17 @@ HOLE = track(1, range(0, 10), 100.0) + track(3, range(13, 17), 100.0) + track(2,
         pytest.param(
             HOLE, [(1, 2)], {1: 1, 2: 2, 3: 3}, [(1, 3, "cut"), (3, 2, "cut")], id="a third one between them"
         ),
+        pytest.param(
+            track(5, range(0, 10), 100.0)
+            + track(1, range(10, 20), 100.0)
+            + track(3, range(23, 27), 100.0)
+            + track(2, range(30, 40), 100.0)
+            + track(4, range(40, 50), 100.0),
+            [(1, 2)],
+            {5: 5, 1: 5, 3: 3, 2: 2, 4: 2},
+            [(1, 3, "cut"), (3, 2, "cut")],
+            id="the joins before and after stay",
+        ),
     ],
 )
 def test_the_two_parts_of_a_cut_are_never_one_player(rows, cuts, players, expected):

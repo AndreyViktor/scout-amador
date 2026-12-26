@@ -58,15 +58,19 @@ def cut_moments(
 
 
 def _missing_files(ws: Workspace, game: RegisteredGame) -> list[str]:
-    """The registry's files that the workspace lacks. Refuses files of another game, or in another order."""
+    """The registry's files that the workspace lacks. Refuses files of another game, or in another order.
+
+    A replaced file and the one that replaced it share a path. With either of them, none is missing.
+    """
     order = [f.fingerprint for f in game.files]
     here = [f.fingerprint for f in ws.info.files]
     if foreign := [f.path for f in ws.info.files if f.fingerprint not in order]:
         raise ScoutError(f"not a video of {game.id} in the registry: {', '.join(foreign)}")
     if here != [p for p in order if p in here]:
-        names = ", ".join(Path(f.path).name for f in game.files)
+        names = ", ".join(dict.fromkeys(Path(f.path).name for f in game.files))
         raise ScoutError(f"the videos of {game.id} aren't in playing order: add them as {names}")
-    return [f.path for f in game.files if f.fingerprint not in here]
+    there = {f.path for f in game.files if f.fingerprint in here}
+    return list(dict.fromkeys(f.path for f in game.files if f.path not in there))
 
 
 def _check_same(clip: Workspace, game_id: str, first: int, fps: float, frames: int) -> None:

@@ -308,3 +308,19 @@ def test_a_game_without_one_of_its_files_goes_on_and_names_it(tmp_path):
     said = []
     assert len(cut_moments(data, GAME, load_config().moments, said.append)) == 4
     assert broken.path in said[0]
+
+
+def test_a_replaced_file_is_not_called_missing(tmp_path):
+    from scout_amador.pipeline.moments import cut_moments
+
+    data = tmp_path / "data"
+    game_in(data, "train")
+    registry = Registry.load(data)
+    file = registry.games[0].files[0]
+    earlier = GameFile(path=file.path, fingerprint="earlier")  # as split keeps it
+    game = registry.games[0].model_copy(update={"files": [file, earlier]})
+    Registry(games=[game]).save(data)
+
+    said = []
+    assert len(cut_moments(data, GAME, load_config().moments, said.append)) == 4
+    assert file.path not in "\n".join(said)

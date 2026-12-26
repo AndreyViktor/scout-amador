@@ -28,12 +28,15 @@ def split_games(root: Path, config: SplitConfig, say: Callable[[str], None] = la
     old = Registry.load(root)
     saved = {g.id: g for g in old.games} if old else {}
     places = choose_places(found, {i: g.place for i, g in saved.items()}, config)
-    games, missing = [], []
+    games, missing, replaced = [], [], []
     for game_id in sorted(places):
         here = found.get(game_id, [])
         gone = _gone(saved[game_id].files if game_id in saved else [], here)
-        if gone:
+        paths = {f.path for f in here}
+        if any(f.path not in paths for f in gone):
             missing.append(game_id)
+        if any(f.path in paths for f in gone):
+            replaced.append(game_id)
         games.append(RegisteredGame(id=game_id, place=places[game_id], files=_in_order(here, gone)))
     _refuse_shared_videos(games)
     registry = Registry(games=games)
@@ -47,13 +50,18 @@ def split_games(root: Path, config: SplitConfig, say: Callable[[str], None] = la
         say(f"skipped, not a date or no video in it: {', '.join(skipped)}")
     if missing:
         say(f"files missing, place kept: {', '.join(missing)}")
+    if replaced:
+        say(f"files replaced, the earlier ones stay in the list: {', '.join(replaced)}")
     return registry
 
 
 def _gone(before: list[GameFile], here: list[GameFile]) -> list[GameFile]:
-    """The saved files that are no longer there, by name or by content. They still identify the game."""
-    paths, prints = {f.path for f in here}, {f.fingerprint for f in here}
-    return [f for f in before if f.path not in paths and f.fingerprint not in prints]
+    """The saved files whose content is no longer there, also if another file now has their name.
+
+    They still identify the game: a workspace may have been made from them.
+    """
+    prints = {f.fingerprint for f in here}
+    return [f for f in before if f.fingerprint not in prints]
 
 
 def _in_order(here: list[GameFile], gone: list[GameFile]) -> list[GameFile]:

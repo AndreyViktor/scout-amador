@@ -61,6 +61,22 @@ def test_an_ignored_signal_stays_ignored():
     assert signal.getsignal(signal.SIGHUP) is signal.SIG_IGN
 
 
+def test_held_signals_wait_for_the_end_and_the_first_one_decides():
+    from scout_amador.pipeline.draft import exit_on_signals, hold_signals
+
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)  # as nohup does
+    finished = False
+    with pytest.raises(KeyboardInterrupt), exit_on_signals(), hold_signals():
+        for s in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM):
+            signal.raise_signal(s)
+        finished = True
+
+    assert finished
+    assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
+    assert signal.getsignal(signal.SIGTERM) is signal.SIG_DFL
+    assert signal.getsignal(signal.SIGHUP) is signal.SIG_IGN
+
+
 def test_outside_the_main_thread_no_handler_is_set():
     from scout_amador.pipeline.draft import exit_on_signals
 

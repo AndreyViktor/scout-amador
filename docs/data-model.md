@@ -64,7 +64,7 @@ data/registry.json     every game and its place in the split, written by scout g
 |---|---|
 | `id` | The game's date, as its folder is called |
 | `place` | `train`, `tune` or `holdout`: [the split](evaluation.md#splits) |
-| `files` | In playing order, each with its `path` inside `data/` and its `fingerprint`, the same one as in `game.json`. Files that are gone stay in the list |
+| `files` | In playing order, each with its `path` inside `data/` and its `fingerprint`, the same one as in `game.json`. Files that are gone stay in the list. So does a file replaced by another with the same name, right after the new one: two entries can share a `path` |
 
 ### Training
 

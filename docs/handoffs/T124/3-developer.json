@@ -1,0 +1,101 @@
+{
+  "version": "0.4.0",
+  "task": "T124",
+  "role": "developer",
+  "summary": "The five defects are fixed and the three missing tests exist. The page was checked in Node, and scout draft with real processes. No row of FINDINGS.md was changed: the evidence lists the eight that the user has to mark.",
+  "evidence": [
+    "docs/evidence/T124.md"
+  ],
+  "decisions": [
+    "The removal is tried again for 3 s, REMOVE_SECONDS in pipeline/draft.py: it belongs to the folder, which draft.py makes, not to stopping claude",
+    "A game can be named both as missing a file and as having one replaced, if both happened",
+    "A replaced video that is later put in another game is refused as the same video twice. It is a limit in the evidence, as correcting a folder's date already was"
+  ],
+  "deviations": [],
+  "components": [
+    {
+      "path": "src/scout_amador/pipeline/split.py",
+      "symbols": [
+        "split_games",
+        "_gone"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/moments.py",
+      "symbols": [
+        "_missing_files"
+      ]
+    },
+    {
+      "path": "src/scout_amador/pipeline/draft.py",
+      "symbols": [
+        "REMOVE_SECONDS",
+        "hold_signals",
+        "_remove",
+        "_run"
+      ]
+    },
+    {
+      "path": "src/scout_amador/evaluation/players.py",
+      "symbols": [
+        "read_who",
+        "_problem"
+      ]
+    },
+    {
+      "path": "src/scout_amador/review/doubt_review/ui.html",
+      "symbols": [
+        "picked",
+        "open",
+        "answer",
+        "draw"
+      ]
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_split.py",
+      "symbols": [
+        "test_every_file_a_video_replaced_stays_in_the_list"
+      ]
+    },
+    {
+      "path": "tests/test_moments.py",
+      "symbols": [
+        "test_a_replaced_file_is_not_called_missing"
+      ]
+    },
+    {
+      "path": "tests/test_draft_stop.py",
+      "symbols": [
+        "test_held_signals_wait_for_the_end_and_the_first_one_decides"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_split.py",
+      "reason": "adds a test of a video replaced twice whose first version comes back; no existing test changed"
+    },
+    {
+      "path": "tests/test_moments.py",
+      "reason": "adds a test that a replaced file isn't called missing; no existing test changed"
+    },
+    {
+      "path": "tests/test_draft_stop.py",
+      "reason": "adds a test of hold_signals: ignored signals, several signals, handlers put back; no existing test changed"
+    },
+    {
+      "path": "tests/test_draft.py",
+      "reason": "C6: the test of the prompt expects both whole instructions instead of the texts tmp and /tmp, and the import of re, no longer used, is gone"
+    },
+    {
+      "path": "tests/test_clip.py",
+      "reason": "C7: the test of the delay also has a file without sound that starts at 0.1 s"
+    },
+    {
+      "path": "tests/test_linking.py",
+      "reason": "C8: a new case with a chain that goes on before and after the two parts of a cut"
+    }
+  ]
+}

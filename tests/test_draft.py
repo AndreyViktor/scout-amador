@@ -7,7 +7,6 @@ import contextlib
 import errno
 import json
 import os
-import re
 import shutil
 import signal
 import stat
@@ -215,8 +214,8 @@ def test_the_prompt_states_the_format_for_this_clip(fake_claude, scout, tmp_path
     assert "frames/0.jpg to frames/6.jpg" in text and "one row for every frame, in order, from 0 to 6" in text
     assert "leave x, y and source empty" in text
     assert calls(fake_claude)[0]["tmp_dir"]  # the folder the prompt names exists when claude starts
-    assert re.search(r"(?<![/\w])tmp\b", text)  # the folder, by its name
-    assert "/tmp" in text  # and /tmp, which claude must not use
+    assert "Every temporary file goes in tmp, inside this folder" in text
+    assert "Never write in /tmp or any other place" in text
 
 
 def test_the_example_rows_in_the_prompt_pass_the_importer(tmp_path):

@@ -165,6 +165,10 @@ def test_the_delay_of_a_video_counts_from_the_start_of_its_file(tmp_path):
     game = numbered(tmp_path / "game.mp4", "30000/1001", 30)
     assert video_delay(game) == 0
     assert video_delay(late(tmp_path / "late.mp4", game)) == pytest.approx(0.1, abs=0.001)
+    shifted = tmp_path / "shifted.mp4"  # without sound: the whole file starts at 0.1 s
+    ffmpeg("-itsoffset", 0.1, "-i", game, "-c", "copy", shifted)
+    assert video_start(shifted) == pytest.approx(0.1, abs=0.02)
+    assert video_delay(shifted) == 0
     broken = tmp_path / "broken.mp4"
     broken.write_bytes(b"not a video")
     with pytest.raises(ScoutError, match=r"broken\.mp4"):

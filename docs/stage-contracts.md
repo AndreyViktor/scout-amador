@@ -159,12 +159,12 @@ uv run --no-sync scout speed <game>
 `scout draft <clip>...` lets Claude draft the ball labels of one or more clips, on the user's subscription ([ADR-015](decisions/015-opus-drafts.md)). Full games are refused. **Settings:** `draft`, which no stage reads. They come from the defaults and `--config`, not from a game's own `config.yaml`. `--name` changes the name the drafts are saved under.
 
 - **What Claude sees:** a temporary folder with copies of the clip's frames, numbered as in the label tool, and a prompt with the format below. Nothing else is put there but an empty `tmp` folder. The run isn't locked into it: the prompt only asks it to stay there.
-- **Temporary files:** they go in that `tmp`, which Claude gets as `TMPDIR` and `CLAUDE_CODE_TMPDIR`. The whole folder is removed after every run, good, refused or interrupted.
+- **Temporary files:** they go in that `tmp`, which Claude gets as `TMPDIR` and `CLAUDE_CODE_TMPDIR`. The whole folder is removed after every run, good, refused or interrupted. If something still writes in it, scout tries again for a few seconds. If that doesn't help, the output names the folder, to be removed by hand, and the draft is saved as usual.
 - **Account:** the user's `CLAUDE*` and `ANTHROPIC_*` variables aren't passed on, so an API key is never charged.
 - **Skipped:** a clip that already has a draft with that name. So the same command again drafts only what is missing.
 - **Refused:** a draft that breaks the format, or a run that ends without one. The other clips go on, and the command ends with an error. To use a refused draft, fix `labels/drafts/<name>.csv` and give it to `scout import-draft`. Running `scout draft` again replaces that file.
 - **Stopped:** when a run doesn't finish, such as at a usage limit, nothing from it is imported and no other clip is started. The drafts made before it stay.
-- **Interrupted:** Ctrl+C, `kill` and a closed terminal stop `claude` first, and then remove the folder. No draft is saved. What can still leave it behind: [limits](evidence/T119.md#limits).
+- **Interrupted:** Ctrl+C, `kill` and a closed terminal stop `claude` first, and then remove the folder. One that comes while the folder is being removed waits until that is done. No draft is saved, but if `claude` had finished, its CSV is in `labels/drafts/`, for `scout import-draft`. What can still leave it behind: [limits](evidence/T119.md#limits).
 
 ### Draft import
 
@@ -190,7 +190,7 @@ Anything else is rejected, with the reasons. Nothing is repaired silently.
 `scout games split` finds the games in `data/incoming/<date>/`, gives each new one a place, and saves [the registry](data-model.md#the-game-registry). It reads the first and last MiB of each video, and changes nothing in `incoming/`. **Settings:** `split`, from `configs/default.yaml` only. No stage reads it. [Why it works this way](decisions/023-game-split.md).
 
 - **Places:** by a hash of the date, first holdout, then tune, and the rest train. Games in `split.never_holdout` are passed over for holdout.
-- **Running it again** adds new games and files. A place that was saved never changes, even if the game's files are gone, which the output says.
+- **Running it again** adds new games and files. A place that was saved never changes, even if the game's files are gone, which the output says. If a video was replaced by another with the same name, the earlier one stays in the registry too, and the output names the game: what was made from it is still refused.
 - **Playing order:** `GOPRnnnn`, then `GO01nnnn`, `GO02nnnn` and so on. A game with a single file may have any name.
 - **Skipped,** and named in the output: folders that aren't a date, or have no `.mp4`. Loose files and hidden ones are ignored.
 - **Refused, and nothing is written:** no games, too few to fill tune and holdout and leave one for train, several files in a game not named as a GoPro does, the same video twice, a saved holdout game that is now in `split.never_holdout`, and a registry that can't be read.

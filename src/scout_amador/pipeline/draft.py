@@ -5,6 +5,7 @@ import shutil
 import signal
 import tempfile
 import threading
+import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -24,6 +25,9 @@ from scout_amador.labels.store import LabelMeta, LabelStore, check_draft_name
 from scout_amador.storage.workspace import Workspace
 
 from .label import extract_missing_frames, label_meta
+
+#: How long to go on trying to remove a draft's folder, if something still writes in it.
+REMOVE_SECONDS = 3.0
 
 
 def draft_clips(clips: list[Workspace], config: DraftConfig, say: Callable[[str], None]) -> None:
@@ -54,7 +58,7 @@ def draft_clips(clips: list[Workspace], config: DraftConfig, say: Callable[[str]
     for i, ws in enumerate(todo):
         meta, store = metas[ws.id], LabelStore(ws.labels_dir)
         say(f"{ws.id}: drafting {meta.frames} frames, clip {i + 1} of {len(todo)}")
-        reply, csv_file = _run(claude, ws, meta, config)
+        reply, csv_file = _run(claude, ws, meta, config, say)
         if reply.stopped is not None:
             left = ", ".join([*refused, *(w.id for w in todo[i:])])
             raise ScoutError(f"{ws.id}: claude didn't finish: {reply.stopped}\nstill without a draft: {left}")
@@ -97,21 +101,63 @@ def exit_on_signals() -> Iterator[None]:
             signal.signal(s, signal.SIG_DFL)
 
 
-def _run(claude: str, ws: Workspace, meta: LabelMeta, config: DraftConfig) -> tuple[Reply, Path | None]:
+@contextlib.contextmanager
+def hold_signals() -> Iterator[None]:
+    """Let Ctrl+C, `kill` and a closed terminal wait until the block ends. Then the first one takes effect.
+
+    An ignored signal stays ignored.
+    """
+    held: list[int] = []
+    before = {}
+    try:
+        if threading.current_thread() is threading.main_thread():  # Python allows it nowhere else
+            for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+                if callable(handler := signal.getsignal(s)):
+                    before[s] = handler
+                    signal.signal(s, lambda number, _frame: held.append(number))
+        yield
+    finally:
+        for s, handler in before.items():
+            signal.signal(s, handler)
+        if held:
+            signal.raise_signal(held[0])
+
+
+def _remove(tmp: tempfile.TemporaryDirectory[str], say: Callable[[str], None]) -> None:
+    """Remove the draft's folder. If something goes on writing there, say which folder stays."""
+    deadline = time.monotonic() + REMOVE_SECONDS
+    while True:
+        try:
+            return tmp.cleanup()
+        except OSError as e:
+            if time.monotonic() >= deadline:
+                say(f"can't remove {tmp.name}: {e}\n  it holds copies of the footage: remove it by hand")
+                return None
+        time.sleep(0.1)
+
+
+def _run(
+    claude: str, ws: Workspace, meta: LabelMeta, config: DraftConfig, say: Callable[[str], None]
+) -> tuple[Reply, Path | None]:
     """Run Claude on copies of the frames. Its reply and its CSV, if any, are kept next to the drafts."""
     drafts = LabelStore(ws.labels_dir).drafts_dir
     kept = drafts / f"{config.name}.csv"
-    with exit_on_signals(), tempfile.TemporaryDirectory(prefix="draft-") as tmp:
-        folder = Path(tmp)
-        (folder / FRAMES_DIR).mkdir()
-        (folder / TMP_DIR).mkdir()
-        for n in range(meta.frames):  # copies, because a link would lead to the clip's labels
-            shutil.copyfile(ws.frames_dir / f"{n}.jpg", folder / FRAMES_DIR / f"{n}.jpg")
-        reply = run_claude(claude, folder, prompt(meta), config)
-        drafts.mkdir(parents=True, exist_ok=True)
-        if reply.text:
-            (drafts / f"{config.name}.json").write_text(reply.text, encoding="utf-8")
-        written = (folder / DRAFT_FILE).is_file()
-        if written:
-            shutil.copyfile(folder / DRAFT_FILE, kept)
+    with exit_on_signals():
+        tmp = tempfile.TemporaryDirectory(prefix="draft-")
+        try:
+            folder = Path(tmp.name)
+            (folder / FRAMES_DIR).mkdir()
+            (folder / TMP_DIR).mkdir()
+            for n in range(meta.frames):  # copies, because a link would lead to the clip's labels
+                shutil.copyfile(ws.frames_dir / f"{n}.jpg", folder / FRAMES_DIR / f"{n}.jpg")
+            reply = run_claude(claude, folder, prompt(meta), config)
+            drafts.mkdir(parents=True, exist_ok=True)
+            if reply.text:
+                (drafts / f"{config.name}.json").write_text(reply.text, encoding="utf-8")
+            written = (folder / DRAFT_FILE).is_file()
+            if written:
+                shutil.copyfile(folder / DRAFT_FILE, kept)
+        finally:
+            with hold_signals():
+                _remove(tmp, say)
     return reply, kept if written else None

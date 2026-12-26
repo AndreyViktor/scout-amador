@@ -1,5 +1,6 @@
 """Score tracklets and linked players against the list of who is who. Definitions: docs/evaluation.md."""
 
+import re
 from bisect import bisect_right
 from collections import Counter
 from collections.abc import Mapping, Sequence
@@ -23,7 +24,8 @@ _BOX = ["x1", "y1", "x2", "y2"]
 #: Times are floats, so a stretch of exactly the limit may come out a hair shorter.
 _TIME_TOLERANCE_S = 1e-6
 
-_Number = Annotated[str, Field(pattern=r"^(0|[1-9][0-9]*)$")]
+_NUMBER = r"^(0|[1-9][0-9]*)$"
+_Number = Annotated[str, Field(pattern=_NUMBER)]
 _Entry = tuple[Annotated[StrictInt, Field(ge=0)], StrictStr]
 
 
@@ -47,8 +49,9 @@ def read_who(path: Path) -> dict[int, list[tuple[int, str | None]]]:
         raise ScoutError(f"cannot read the list of who is who {path}: {e}") from e
     except ValidationError as e:
         # Without the values, and without the cause: they can hold people's names.
-        problems = "; ".join(_problem(p["loc"], p["msg"]) for p in e.errors(include_input=False))
-        raise ScoutError(f"{path} isn't a list of who is who: {problems}") from None
+        # A wrong key gives several errors, which all read the same.
+        problems = dict.fromkeys(_problem(p["loc"], p["msg"]) for p in e.errors(include_input=False))
+        raise ScoutError(f"{path} isn't a list of who is who: {'; '.join(problems)}") from None
     return {
         int(tracklet): [(first, _name(name)) for first, name in entries]
         for tracklet, entries in names.items()
@@ -56,7 +59,8 @@ def read_who(path: Path) -> dict[int, list[tuple[int, str | None]]]:
 
 
 def _problem(loc: tuple[int | str, ...], message: str) -> str:
-    if "[key]" in loc:
+    # Errors about the values under a key have it in their place too, and a wrong key can be a name.
+    if len(loc) > 1 and not re.fullmatch(_NUMBER, str(loc[1])):
         return "names: a tracklet must be a whole number, such as 12"
     return f"{'.'.join(map(str, loc)) or 'file'}: {message}"
 

@@ -197,6 +197,21 @@ def test_a_replaced_video_keeps_the_old_fingerprint_and_says_so(root: Path):
     assert (root / "registry.json").read_bytes() == before
 
 
+def test_every_file_a_video_replaced_stays_in_the_list(root: Path):
+    video = root / "incoming" / HOLDOUT / "GOPR0001.MP4"
+    contents = [video.read_bytes(), b"a second video", b"a third video"]
+    _split(root)
+    for content in [*contents[1:], contents[0]]:  # replaced twice, and then the first one comes back
+        video.write_bytes(content)
+        _, said = _split(root)
+        assert "files replaced" in said
+        assert "files missing" not in said
+    game = next(g for g in _saved(root)["games"] if g["id"] == HOLDOUT)
+    prints = [f["fingerprint"] for f in game["files"] if f["path"].endswith("GOPR0001.MP4")]
+    assert len(prints) == len(set(prints)) == 3
+    assert prints[0] == fingerprint(video)  # the one that is there comes first
+
+
 # Games that are never holdout
 
 

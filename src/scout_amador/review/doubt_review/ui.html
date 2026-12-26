@@ -38,7 +38,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const ANSWERS = [["yes", "Yes"], ["no", "No"], ["unknown", "I don't know"]];
-let game = "", choices = [], doubts = [], at = 0, part = 0, teams = null, saving = false, asked = 0;
+let game = "", choices = [], doubts = [], at = 0, part = 0, teams = null, picked = new Set(), saving = false, asked = 0;
 
 const time = s => `${Math.floor(s / 60)}:${(Math.floor(s * 10 % 600) / 10).toFixed(1).padStart(4, "0")}`;
 const teamName = t => t === "uncertain" ? "Can't tell" : t;
@@ -66,7 +66,7 @@ function draw() {
     const row = document.createElement("div");
     row.className = "row team";
     row.append(`Team of ${person.name}:`, ...choices.map(t =>
-      button(teamName(t), () => { teams[i] = t; draw(); }, { chosen: teams[i] === t })));
+      button(teamName(t), () => { teams[i] = t; picked.add(i); draw(); }, { chosen: teams[i] === t })));
     return row;
   }));
   $("answers").replaceChildren(...ANSWERS.map(([a, text], i) =>
@@ -122,6 +122,7 @@ function open(i) {
   at = Math.min(Math.max(i, 0), doubts.length - 1);
   const people = doubts[at].people;
   teams = doubts[at].kind === "event" ? people.map(p => p.team) : null;
+  picked = new Set(); // the people whose team is chosen here by hand
   play(0);
   $("doubts").children[at].scrollIntoView({ block: "nearest" });
 }
@@ -139,7 +140,10 @@ async function answer(a) {
     if (at === item.doubt) {
       const next = nextUnanswered();
       if (next === undefined) draw(); else open(next);
-    } else draw(); // the person already moved to another doubt
+    } else { // the person already moved to another doubt: it gets the new teams, but keeps those chosen there
+      if (teams) teams = doubts[at].people.map((p, i) => picked.has(i) ? teams[i] : p.team);
+      draw();
+    }
   } catch (e) {
     $("status").textContent = "Not saved: " + (e instanceof TypeError ? "the command has stopped." : e.message);
   } finally { saving = false; }
