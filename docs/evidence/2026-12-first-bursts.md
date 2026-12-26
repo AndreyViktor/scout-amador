@@ -1,4 +1,4 @@
-# The first thirty one-second bursts drafted by Claude
+# The first bursts and the tune clips drafted by Claude
 
 **2026-12-25, M1 Mac.** `scout draft` with Opus 5.6 at low effort and the code of commit `4887c2b`, on the second and third burst of 5 train games: 2026-01-21, 04-08, 06-17, 08-12 and 10-28. The drafts are named `opus56`. Twenty more were drafted the same day, and the user reviewed all thirty: [the review](#the-review-of-all-thirty).
 
@@ -32,13 +32,30 @@
 - **Six bursts have no ball in any frame:** five are out of the image and one is hidden throughout.
 - **The review is quick:** the last 28 bursts were saved within 14 minutes.
 
+## The second batch, and the tune clips
+
+The same day, with the same code. Costs are at list price.
+
+| | Train bursts | Tune clips |
+|---|---|---|
+| Drafted | 20, of 20 train games | All 10, of 5 tune games |
+| Frames | 600 | 4,500 |
+| Frames with a position | 498 | 3,898 |
+| Price, whole and per 100 frames | $9.30, $1.55 | $15.87, $0.35 |
+| Reviewed by the user | All 20 | Not yet |
+
+- **In the 20 bursts the user changed 34 of 600 frames** and moved no position. Four frames marked hidden show the ball. One whole burst, `2026-07-15-048519`, is hidden and not out of the image.
+- **In all 50 reviewed bursts,** 49 of 1,500 frames changed (3.3%), none of the 1,131 drafted positions moved, and 1,150 frames show the ball.
+- **A long clip costs less per frame** than a burst, and less than clip01 did.
+- **Twelve frames of each tune draft were looked at, enlarged.** Most marks are on the ball. In `2026-09-16-081294`, at frames 0 and 190, no ball could be seen under the mark.
+
 ## What the rest would use
 
-The thirty cost $13.62 at list, $0.45 a burst. At that price, the 114 train bursts left cost about $52. By the estimate of T112 that is 1.5 limits of 5 hours. The user's own meter, which also counted other work, gives at most 3.3.
+The fifty bursts cost $22.92 at list, $0.46 a burst. At that price, the 94 train bursts left cost about $43. By the estimate of T112 that is 1.2 limits of 5 hours. The user's own meter, which also counted other work, gives at most 2.7.
 
-The 9,000 tune and holdout frames, if they cost what clip01 did: $53, or 1.4 limits. Their clips are longer than clip01, so this has to be measured.
+The 10 holdout clips, if they cost what the tune clips did: about $16.
 
 ## Limits
 
 - **The review started from the draft,** and one key accepts a whole burst. An error of a few pixels could go unnoticed, so "none moved" doesn't measure the precision of the positions.
-- **All bursts are from train games.**
+- **No draft of a tune clip has been compared with a review yet.**
