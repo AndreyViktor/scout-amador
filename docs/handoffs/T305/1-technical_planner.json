@@ -1,0 +1,271 @@
+{
+  "version": "0.4.0",
+  "task": "T305",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "`scout training-set --format wasb` writes data/training/ball-wasb/ with train/ and valid/, from the same labelled train clips as the RF-DETR set and with the same games on each side. Tune and holdout games, and clips outside the split such as clip01, are never in it. WASB's own reader opens each side.",
+      "verification": "Test in tests/test_wasb_training.py with the made-up games of tests/test_training.py (CLIPS, _clip, _registry): build both sets from the same data, compare the games and clips of each side in the two set.json files, and open every clip folder of train/ and valid/ with open_export of tests/wasb_reader.py. It fails if a game changes side between the two sets, or if a tune, holdout or outside clip appears."
+    },
+    {
+      "id": "C2",
+      "criterion": "Each sample is 3 consecutive reviewed frames cut at one place, in the shape of the network's input and at the frame's own scale. Each of the 3 images has its own ball position, in pixels of the crop, or none when the ball is hidden, out, or has its centre outside the crop. The first crop of a triple with a visible ball holds that ball. The same labels and settings give the same files.",
+      "verification": "Tests in tests/test_wasb_training.py: the bright dot of each image is at that image's own position in Label.csv, for a ball that moves from frame to frame. A hidden frame and a ball outside the crop have visibility 0. A gap in the reviewed frames is never inside a sample. Two runs give identical files. It fails if the frames are swapped, the crop's offset is wrong, or a triple crosses a gap."
+    },
+    {
+      "id": "C3",
+      "criterion": "`scout train <WASB set> <new folder>` runs a few steps, starting from random weights, and writes weights.pth, metrics.csv and training.json. `scout bench <clip> --model wasb@<window>:<folder>/weights.pth` loads those weights and gives a result. The published weights aren't read anywhere in this path.",
+      "verification": "RED in tests/test_wasb_training.py: the real commands on a made-up set, with the real WasbNet on the CPU, one epoch, few samples and workers 0. It then checks that results.json has the model with the weights_sha256 of training.json, and that training.json has the settings and a copy of set.json. It fails today because `training-set` has no `--format`."
+    },
+    {
+      "id": "C4",
+      "criterion": "The training teaches the ball's position that the benchmark reads: the wanted heat is highest at the label, in the map of its own frame, and is empty for a frame without a ball. The weights kept are those of the epoch with the lowest loss on valid/, and a training whose loss is never a number gives an error and no weights.",
+      "verification": "Tests in tests/test_wasb_training.py: the wanted heat of a crop, read back with Wasb._candidates, gives the label within 1 px of the network's input, also when the crop is resized. The loss equals a value worked out by hand. A short training on dots, with the input size made small by the test, puts the highest heat on the dot. Scripted losses per epoch show which weights are kept, and NaN gives a ScoutError. It fails with swapped maps, a wrong scale or the last epoch kept."
+    },
+    {
+      "id": "C5",
+      "criterion": "notebooks/train_wasb.ipynb installs the package from the lockfile on Colab, runs `scout train` on the WASB set and gives the three files back. It has no saved outputs, sends nothing outside the session, and has the name of the output folder in one place only.",
+      "verification": "Tests in tests/test_wasb_training.py: the checks of test_the_notebook_has_no_outputs_installs_from_the_lockfile_and_stays_in_the_session on the new notebook, the folder's name written once in the code cells, and the RED of C3 runs the notebook's own `scout train` line in a new process with Colab's MPLBACKEND, as _run_as_colab does in tests/test_training.py."
+    },
+    {
+      "id": "C6",
+      "criterion": "Refusals write nothing and leave an earlier set as it was: no registry, too few train games, a side without any 3 reviewed frames in a row, a frame that can't be read. `scout train` refuses an incomplete WASB set and an output folder that exists.",
+      "verification": "Tests in tests/test_wasb_training.py, one case each, that compare all files before and after, like test_a_refused_training_set_writes_nothing and test_a_refused_training_writes_nothing. Taking away one image or one Label.csv must be refused."
+    },
+    {
+      "id": "C7",
+      "criterion": "Nothing changes for RF-DETR: `scout training-set` without the option and `scout train` on its set do what they did, and `scout bench` with WASB finds the same as before.",
+      "verification": "The existing tests of tests/test_training.py, tests/test_wasb.py and tests/test_bench.py pass with their assertions untouched. The evidence compares the RF-DETR set of the real bursts file by file, before and after the change, on a temporary copy."
+    },
+    {
+      "id": "C8",
+      "criterion": "The same path works on the real bursts: a set from a temporary copy of the registry and labelled clips, a run of a few steps, and `scout bench` with the weights. The docs say how to use it, and that the training starts from nothing until the user decides about the published weights.",
+      "verification": "docs/evidence/T305.md, with the commands, the amounts of each side, a look at some samples, what the short run gave, and the limits (not run on Colab). The reviewer checks it against the code, ADR-029, stage-contracts.md, data-model.md and status.md."
+    }
+  ],
+  "steps": [
+    "Write the RED in a new file, tests/test_wasb_training.py: `training-set --format wasb`, `train`, `bench` on made-up clips (C3). Reuse _clip, _registry, _invoke, _settings and _files by importing them from test_training, as test_export.py imports wasb_reader. Import code that doesn't exist yet inside the test.",
+    "Add a section `wasb_training` to configs/default.yaml and core/config.py: window_px 512, epochs 30, batch_size 8, learning_rate 0.001. Everything else comes from `training`: every, crops, check_games, seed and workers. That keeps both sets on the same clips, and the RF-DETR records as they are.",
+    "labels/export.py: take the splitting into stretches and the writing of one Label.csv out of to_wasb, so the export and the training windows share them, and add a reader of Label.csv next to the writer. to_wasb's output doesn't change.",
+    "labels/windows.py: choose the triples of a clip and their windows, as pure functions with a seeded random.Random, like choose_crops. A sample's folder is <side>/<clip>/<first frame, 6 digits>-<crop>/, with 000000.jpg to 000002.jpg and Label.csv: the layout of T116 with one stretch per sample.",
+    "pipeline/training.py: build_training_set takes the format. Choosing clips (_labelled_clips) and check games (_check_games) stays one piece of code that runs before the format matters. Only the writing of a side differs. set.json of a WASB set also says `\"format\": \"wasb\"`; without that key a set is RF-DETR's. Reuse replacing, extract_missing_frames and _write_json.",
+    "detection/wasb.py: turn Wasb._cut into a function that both the detector and the training call, so an image is resized and normalised in one way only.",
+    "detection/wasb_training.py: the wanted heat, the loss, and the loop over epochs, from a list of samples (three image paths and three positions or None). It writes the best weights as {\"model_state_dict\": ...}, which wasb._load opens, and the losses of each epoch in metrics.csv.",
+    "pipeline/training.py `train`: read set.json, and train the model that the set is for. For WASB don't ask for the training packages: torch is enough. training_setup takes the names of the packages to record, because pytorch-lightning may be missing. cli/main.py: `--format` with the existing ExportFormat, and a last line with the right name for `scout bench`.",
+    "notebooks/train_wasb.ipynb, from the text and cells of notebooks/train_rfdetr.ipynb, without `--group train`.",
+    "Run it on the real bursts in a temporary folder with SCOUT_DATA, a few steps on the CPU. Then docs/evidence/T305.md, ADR-029 and the docs."
+  ],
+  "files": [
+    {
+      "path": "tests/test_wasb_training.py",
+      "symbols": [],
+      "reason": "RED of C3 and the tests of C1 to C6",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/core/config.py",
+      "symbols": [
+        "EngineConfig",
+        "TrainingConfig"
+      ],
+      "reason": "The section wasb_training. window_px at least 128, as MIN_WASB_WINDOW, and at most 1080, so that a window always fits in a landscape frame"
+    },
+    {
+      "path": "configs/default.yaml",
+      "symbols": [
+        "training"
+      ],
+      "reason": "The defaults of wasb_training, and a note on which settings of `training` both models use"
+    },
+    {
+      "path": "src/scout_amador/labels/export.py",
+      "symbols": [
+        "to_wasb",
+        "_settled",
+        "WASB_FILE",
+        "WASB_COLUMNS"
+      ],
+      "reason": "Stretches and Label.csv shared with the training windows, and its reader"
+    },
+    {
+      "path": "src/scout_amador/labels/windows.py",
+      "symbols": [],
+      "reason": "Which 3 frames and which window go in each sample",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/detection/wasb.py",
+      "symbols": [
+        "Wasb",
+        "_load"
+      ],
+      "reason": "The resizing and normalising of an image as a function that the training also calls"
+    },
+    {
+      "path": "src/scout_amador/detection/wasb_training.py",
+      "symbols": [],
+      "reason": "The wanted heat, the loss and the training loop",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/detection/training.py",
+      "symbols": [
+        "training_setup"
+      ],
+      "reason": "The packages to record depend on the model"
+    },
+    {
+      "path": "src/scout_amador/pipeline/training.py",
+      "symbols": [
+        "build_training_set",
+        "train",
+        "_labelled_clips",
+        "_check_games",
+        "_write_side",
+        "_read_set"
+      ],
+      "reason": "Both formats of set, with one choice of clips and sides, and the training of the model that a set is for"
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "training_set",
+        "train",
+        "ExportFormat"
+      ],
+      "reason": "The option --format, the folder of each format, and the last line of `scout train`"
+    },
+    {
+      "path": "notebooks/train_wasb.ipynb",
+      "symbols": [],
+      "reason": "The Colab notebook of the task",
+      "new": true
+    },
+    {
+      "path": "docs/decisions/029-wasb-training.md",
+      "symbols": [],
+      "reason": "ADR: our own training loop, from nothing, on the same clips and sides as E3",
+      "new": true
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "The list of decisions and the rows of detection/ and labels/"
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "Training: the WASB set, its training, the settings and the refusals"
+    },
+    {
+      "path": "docs/data-model.md",
+      "symbols": [],
+      "reason": "data/training/ball-wasb/, and what is in models/<name>/ for WASB"
+    },
+    {
+      "path": "docs/evaluation.md",
+      "symbols": [],
+      "reason": "WASB: weights of our own have a window width they were trained at"
+    },
+    {
+      "path": "README.md",
+      "symbols": [],
+      "reason": "The rows of training-set and train"
+    },
+    {
+      "path": "docs/evidence/T305.md",
+      "symbols": [],
+      "reason": "The evidence of the task",
+      "new": true
+    },
+    {
+      "path": "docs/evidence/README.md",
+      "symbols": [],
+      "reason": "The list of evidence"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "The state of T305 and its link to the evidence"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "What is done, the next step, the known gap about the notebooks, and the question about the weights, which now comes before T306"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "The state of the task"
+    }
+  ],
+  "patterns": [
+    "src/scout_amador/labels/crops.py: choose_crops chooses with random.Random(f\"{clip}-{frame}-{i}-{seed}\"), so the same labels and settings give the same crops",
+    "src/scout_amador/pipeline/training.py: train checks everything before it makes the output folder, and writes training.json last",
+    "src/scout_amador/detection/training.py: the module gets paths and settings and knows nothing of games. A training that ends without weights raises ScoutError",
+    "tests/wasb_reader.py: open_export(root, match) opens one clip folder with WASB's own Tennis class, and gives the windows of 3 frames with a centre for each frame",
+    "tests/test_training.py: _run_as_colab and _notebook_line run the notebook's own line in a new process with the kernel's MPLBACKEND",
+    "tests/test_wasb.py: the fixture `wasb` and _image make bright dots and read them back as candidates",
+    "docs/evidence/T301.md and docs/decisions/027-first-ball-training.md: the same kind of evidence and ADR for RF-DETR"
+  ],
+  "constraints": [
+    "Start from random weights. Whether the training may start from the published weights is the user's open question (docs/status.md, ADR-028), so there is no option for it, and nothing here reads that file.",
+    "No new package. The loop uses torch, OpenCV and numpy only.",
+    "Modules import only core, or their own module: tests/test_architecture.py. So detection/ doesn't read Label.csv; pipeline/ reads it through labels/ and hands over the samples.",
+    "No session writes in data/, the lab or models/. Runs on real bursts use a temporary copy and SCOUT_DATA, and the copy is removed. No footage or frame goes into git, the evidence or a handoff.",
+    "Tests use workers 0: in T301, training inside pytest with 2 workers hung in the sandbox. The gate `test` has 900 s for the whole suite, and WasbNet is slow on the CPU: one step with 2 samples at 512x288 took about 17 s here. Use few samples.",
+    "Measured numbers go only in docs/evidence/."
+  ],
+  "dependencies": [
+    "T116 gives the layout and to_wasb, T207 gives WasbNet, Wasb and the name wasb@<window>:<weights>, and T301 gives training-set, train and their tests. All three are DONE.",
+    "Checked on the user's labels, read only: 50 clips of 36 train games, all 1920x1080 at 30 fps and 30 frames long, all with 3 reviewed frames in a row. With every: 3 they give 500 triples: 375 with the ball in all 3 frames, 17 in some, 108 in none. No game would be lost, so the sides equal E3's."
+  ],
+  "decisions": [
+    "One command for each step, not new ones: `scout training-set --format wasb` uses the ExportFormat of `scout export`, and `scout train` sees from set.json which model the set is for.",
+    "The set is windows of 3 frames, not whole frames. It is small enough to upload by hand, the choice of windows is tested on the Mac, and each sample opens with WASB's own reader.",
+    "A triple starts at each frame whose number divides by training.every, when it and the next two are reviewed and settled. With 3, no frame is in two triples.",
+    "The window is 512 px wide at 1080p, scaled to the frame height: the network's own size, so a far ball isn't shrunk. It is also the width that `wasb:<weights>` uses by default. It isn't tuned; --config can give another, such as 900.",
+    "In the first window of a triple, the visible ball nearest to the middle frame is at a random place. The others are anywhere. A frame has a ball when the label is inside the window. The rule of choose_crops about never cutting a ball isn't used: WASB learns the centre, not a box, and in the benchmark windows cut balls too.",
+    "The wanted heat is the one in the authors' code (src/utils/heatmap.py, gen_heatmap, MIT), written anew: 0.6 * exp(1 - d^2 / 2.5^2), at most 1, and 0 where it is below 0.5. d is the distance to the ball in pixels of the 512x288 input.",
+    "The loss is their quality focal loss with beta 2 (src/losses/quality_focal_loss.py): the mean of |p - t|^2 times the binary cross entropy, worked out from the logits. The optimiser is Adam at 0.001 with batches of 8, divided by 10 after a third and two thirds of the epochs. Their settings divide at epochs 10 and 20. Their repository has only the evaluation code, so it isn't known whether the published weights were trained this way.",
+    "I tried that loss on made-up dots with WasbNet from random weights, on the CPU: after 20 steps the highest heat was on the dot in 4 of 4 images. No special start of the last layer is needed.",
+    "The only change made to images while training is a mirror image, for half of the samples, the same for all 3 frames and their positions. rfdetr changes its images too, and without any the comparison with E3 would be less fair.",
+    "The epoch with the lowest loss on valid/ is kept. No other figure is needed: T307 judges the weights on the tune clips."
+  ],
+  "test_strategy": [
+    "RED: the three commands from end to end on made-up clips (C3). It is the task's `Done when`.",
+    "Pure functions for the choice of triples and windows, the wanted heat and the loss, without files.",
+    "The set is read back with WASB's own reader, not with ours.",
+    "One short training at a small input size shows that it learns where the ball is. If it takes more than about a minute, make it smaller, not absent.",
+    "The run on real bursts is by hand, in the evidence."
+  ],
+  "edge_cases": [
+    "A ball visible in 1 or 2 of the 3 frames",
+    "A ball so fast that it leaves the window between frames: up to 82 px in a triple of the real labels",
+    "A ball at the edge of the image, where the window can't have it in the middle",
+    "A clip with reviewed frames but never 3 in a row: left out and named in the output, without changing the side of any game",
+    "A frame that isn't 1080 px high: the window is scaled, and its positions follow the resizing to 512x288",
+    "A last batch of one sample",
+    "The output of an earlier RF-DETR set, whose set.json has no format"
+  ],
+  "invariants": [
+    "Only train games reach a set, and a game is on one side only",
+    "The RF-DETR set and its set.json stay the same, byte for byte",
+    "`scout run`, `scout attacks` and `scout speed` still refuse WASB",
+    "to_wasb and `scout export --format wasb` write what they wrote",
+    "Weights files are opened with weights_only=True"
+  ],
+  "out_of_scope": [
+    "The real training on Colab (T306) and any figure of quality (T307)",
+    "Starting from the published weights, or going on from an earlier training",
+    "The authors' training code, their other settings, colour changes and hard examples",
+    "The findings of T301 and T207 in docs/FINDINGS.md, and any change to notebooks/train_rfdetr.ipynb",
+    "Tuning the window, the epochs or the learning rate"
+  ],
+  "risks": [
+    "Few labels and a start from nothing may give weak weights, and then E4 says little about WASB itself. The user has to answer the question about the published weights before T306. A yes needs a small new task, because this one has no option for it.",
+    "The time and memory on Colab aren't known. The notebook has to say that batch_size can be halved.",
+    "The sandbox has no network, so the install on Colab isn't tried, as in T301."
+  ]
+}
