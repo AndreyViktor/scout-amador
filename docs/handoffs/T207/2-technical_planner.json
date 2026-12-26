@@ -1,0 +1,229 @@
+{
+  "version": "0.4.0",
+  "task": "T207",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "One `scout bench <clip> --model rfdetr-small@1280 --model wasb@<width>:<weights>` scores both and keeps both: two entries in results.json, and two candidates files with every candidate in full-frame pixels, on the frame it belongs to. WASB's rows have no size, and its entry has no people figure.",
+      "verification": "Suggested RED, tests/test_bench.py: the command through CliRunner on `_clip`, with a moving dot. RfdetrDetector is replaced as in test_bench_keeps_the_full_width_pass_and_the_tiles_side_by_side, and scout_amador.detection.wasb.WasbNet by a small torch module whose heat is high where each of its 3 frames is bright. Its state dict is saved as the weights. Both entries and files exist, and both hit the ball in every frame that has the dot. Today it fails with ScoutError `unknown model 'wasb@...'`."
+    },
+    {
+      "id": "C2",
+      "criterion": "The network is WASB's: the published soccer weights load with every key matched, and give what the authors' own code gave on clip01.",
+      "verification": "A test marked `footage` in tests/test_wasb.py loads data/experiments/2026-12-25-wasb-clip01/wasb_soccer_best.pth.tar strictly into WasbNet, skipped if the file is absent. A test without footage checks that a 1x9x64x96 input gives 1x3x64x96. docs/evidence/T207.md repeats the 900 px row of docs/evidence/2026-12-wasb-first-look.md with that script's 6 windows and WasbNet: 3%, 8% and 26% reachable at heat 0.5, 0.3 and 0.1, and by zone at 0.1 70%, 39%, 21% and 6%."
+    },
+    {
+      "id": "C3",
+      "criterion": "Every frame gets heat once, from 3 consecutive frames in order, also when the number of frames isn't a multiple of 3. A clip of fewer than 3 frames is refused with a ScoutError.",
+      "verification": "tests/test_bench.py: with the 10 frames of `_clip`, and a dot in every frame, each frame has exactly one candidate, at its own place. The last group is frames 7 to 9, and only frame 9 is new. A clip of 2 frames gives the ScoutError."
+    },
+    {
+      "id": "C4",
+      "criterion": "The windows cover all of the frame that crop_top leaves, and overlap. A ball that two windows see comes back once, with the stronger heat. Two balls in one window both stay.",
+      "verification": "tests/test_wasb.py: windows of 512, 900 and 1920 px on 1920x1080 and 2334x1160 frames, with and without crop_top: every pixel is covered, neighbours overlap by at least a fifth, and a window as wide as a 1080p frame gives one window. With the fake network: a dot in a corner, in the middle and in an overlap comes back once within 2 px; two dots 40 px apart give two candidates; a black frame gives none; nothing is found above crop_top."
+    },
+    {
+      "id": "C5",
+      "criterion": "WASB runs in the benchmark only. `scout run`, `scout attacks` and `scout speed` refuse it with a ScoutError before loading anything, and so does a bad name, a missing file, or a file that holds other weights.",
+      "verification": "tests/test_wasb.py: make_detector('wasb@900:<file>') says that WASB runs only in scout bench. `wasb`, `wasb@900`, `wasb@10:<file>` and a path that doesn't exist are refused, each saying what is expected. A text file and a torch file with other keys give a ScoutError that names the file."
+    },
+    {
+      "id": "C6",
+      "criterion": "The licences of the code, the weights and the dataset behind them are written down, with what they allow here.",
+      "verification": "docs/evidence/T207.md has the table of the licences in `decisions` below, with the links and the date 2026-12-26. ADR-028 says that the published weights are for measuring only. The review compares both with this plan."
+    },
+    {
+      "id": "C7",
+      "criterion": "clip01 has WASB's candidates next to the detector's, from `scout bench` with the published weights.",
+      "verification": "docs/evidence/T207.md: a run on a temporary copy of clip01 with rfdetr-small@1280 and wasb@900. By zone, for both: reachable at each step, the tracker, candidates and ms per frame, and the balls that only WASB reaches. It says it ran on the CPU."
+    },
+    {
+      "id": "C8",
+      "criterion": "Nothing changes for RF-DETR, and no saved detection is redone.",
+      "verification": "The existing tests pass unchanged, apart from tests added to tests/test_bench.py. The `detect` stage keeps its version, and configs/default.yaml and core/ aren't touched. In the run of C7, rfdetr-small@1280 gives the CPU figures of docs/evidence/T302.md: 60 right, 58 wrong, reachable 37.7%."
+    }
+  ],
+  "steps": [
+    "detection/wasb_net.py: WasbNet, the HRNet of WASB's src/configs/model/wasb.yaml, written anew for these fixed sizes, with the parameter names of the published weights. No argument, 9 channels in, 3 out, logits. The layout is in `patterns`. The planner wrote it this way in about 50 lines: the weights loaded strictly and C2's figures came out the same.",
+    "detection/wasb.py: `windows(width, height, window, top)` and a class Wasb(weights, window, device, crop_top). Called with 3 RGB images, it returns one array (n, 3) of x, y, score per image, strongest first, like motion_candidates. It also has describe(). Reuse pick_device from detection/rfdetr.py.",
+    "In Wasb: for each window, cut it from the 3 images, resize it to 512x288, normalise, and stack the frames in order into 9 channels, RGB. After the sigmoid, each group of touching pixels above a heat of 0.1 is one candidate, at its heat-weighted centre, taken back to frame pixels. Then remove copies between windows.",
+    "detection/registry.py: parse_wasb(spec) gives None for another model's name, or the window and the weights. The form is wasb[@<window width>]:<weights>, with 512 when there is no width. make_detector refuses a WASB name before anything loads. Update the form in the `unknown model` message.",
+    "pipeline/bench.py: _detect_all keeps the single-image loop for RF-DETR. For WASB, a loop over groups of 3 frames gives the same kind of rows, with size None, and the time per frame. Everything after it in run_benchmark stays the same. persons_per_frame is None for WASB.",
+    "cli/main.py, bench: leave the people out of the printed line when there are none, and add WASB to the help of --model.",
+    "Run the comparison of C2 and the benchmark of C7 on a temporary copy of clip01, with SCOUT_DATA there. Then the evidence, ADR-028 and the docs."
+  ],
+  "files": [
+    {
+      "path": "src/scout_amador/detection/wasb_net.py",
+      "symbols": [
+        "WasbNet"
+      ],
+      "reason": "the network, apart so that T305 can train it",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/detection/wasb.py",
+      "symbols": [
+        "Wasb",
+        "windows"
+      ],
+      "reason": "windows, heat to candidates, weights",
+      "new": true
+    },
+    {
+      "path": "src/scout_amador/detection/registry.py",
+      "symbols": [
+        "parse_spec",
+        "make_detector",
+        "parse_wasb"
+      ],
+      "reason": "the name wasb@900:<weights>, for the benchmark only"
+    },
+    {
+      "path": "src/scout_amador/pipeline/bench.py",
+      "symbols": [
+        "_detect_all",
+        "run_benchmark"
+      ],
+      "reason": "runs a model that takes 3 frames at a time"
+    },
+    {
+      "path": "src/scout_amador/cli/main.py",
+      "symbols": [
+        "bench"
+      ],
+      "reason": "no people figure for WASB, and the help"
+    },
+    {
+      "path": "tests/test_bench.py",
+      "symbols": [
+        "_clip"
+      ],
+      "reason": "RED of C1, and C3"
+    },
+    {
+      "path": "tests/test_wasb.py",
+      "symbols": [],
+      "reason": "C2, C4 and C5",
+      "new": true
+    },
+    {
+      "path": "docs/decisions/028-wasb-weights.md",
+      "symbols": [],
+      "reason": "the published weights are for measuring only",
+      "new": true
+    },
+    {
+      "path": "docs/architecture.md",
+      "symbols": [],
+      "reason": "lists ADR-028, and WASB in the detection module"
+    },
+    {
+      "path": "docs/evaluation.md",
+      "symbols": [],
+      "reason": "how to benchmark WASB next to the detector"
+    },
+    {
+      "path": "README.md",
+      "symbols": [],
+      "reason": "the scout bench row"
+    },
+    {
+      "path": "docs/evidence/T207.md",
+      "symbols": [],
+      "reason": "licences, C2 and clip01",
+      "new": true
+    },
+    {
+      "path": "docs/evidence/README.md",
+      "symbols": [],
+      "reason": "lists T207.md"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "what is done, the next task, and the user's question about the weights"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "state and evidence link"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "state of the task"
+    }
+  ],
+  "patterns": [
+    "WasbNet, start: conv1 9>64 and conv2 64>64, 3x3, stride 1, no bias, each with bn and ReLU. layer1 is one Bottleneck of 32 giving 128 channels, with a 1x1 downsample. Branches have 16, 32, 64 and 128 channels, each at half the size of the one before.",
+    "WasbNet, stages: transition1 is 3x3 from 128 to 16, and stride 2 to 32. transition2.2 and transition3.3 are 3x3 stride 2 from the last branch, to 64 and 128. stage2, stage3 and stage4 have one module each, with 2, 3 and 4 branches of 2 BasicBlocks. final_layers.0 is a 1x1 convolution, 16>3, with bias, on branch 0 of stage 4.",
+    "WasbNet, fuse_layers.i.j: j>i is a 1x1 convolution, bn and nearest upsampling by 2^(j-i). j<i is i-j convolutions 3x3 stride 2 with bn, where all but the last keep the channels of j and have a ReLU. j=i is nothing. The outputs are summed, then ReLU. The names of the 428 entries in the weights file settle the nesting.",
+    "data/experiments/2026-12-25-wasb-clip01/wasb_soccer_best.pth.tar: a dict with model_state_dict. The planner loaded it with weights_only=True. try.py beside it has the first look's windows, resizing, ImageNet mean and std, and heat to candidates: a starting point, not code to copy as it is.",
+    "src/scout_amador/detection/tiles.py: Tiles and tile_spans, for how windows are explained, joined and tested",
+    "src/scout_amador/motion/candidates.py: motion_candidates returns an (n, 3) array of x, y, score, strongest first",
+    "src/scout_amador/pipeline/bench.py: motion_in_frames writes rows with no size",
+    "src/scout_amador/detection/rfdetr.py: _open_weights for the ScoutError on bad weights, describe for the hash",
+    "tests/test_bench.py: test_bench_keeps_the_full_width_pass_and_the_tiles_side_by_side replaces only the model, not the registry",
+    "docs/evidence/T302.md: the tables of a benchmark run on the CPU, and its limits"
+  ],
+  "constraints": [
+    "No session writes in data/, which holds the weights and clip01. Copy clip01 to a temporary folder and set SCOUT_DATA. The weights can be read where they are.",
+    "The weights never go into git. The .gitignore covers *.pth but not *.pth.tar, so don't copy them into the repo. models/ is ignored.",
+    "There is no internet in the later sessions, and WASB's hrnet.py isn't on this Mac. The network is written from this plan and the weights file.",
+    "No new package: torch, OpenCV and NumPy are enough.",
+    "torch.load with weights_only=True: a weights file from outside must not run code.",
+    "wasb_net.py says in its docstring that the design is HRNet (Microsoft, MIT) as set up in WASB-SBDT (NTT Communications, MIT), with the link.",
+    "detection/ imports core only. torch stays out of the registry's top-level imports, as today.",
+    "Tests import scout_amador.detection.wasb inside the test function (AGENTS.md)."
+  ],
+  "dependencies": [
+    "T202, done: the benchmark scores the tracker too",
+    "The weights file in data/experiments/2026-12-25-wasb-clip01/, already on this Mac: sha256 d0369572807c2baf751880d6cdf3cce9fc6283fa8d153f18af6baf4e64d2646c"
+  ],
+  "decisions": [
+    "Licence of the code, read on 2026-12-26: https://github.com/nttcom/WASB-SBDT is MIT, copyright 2023 NTT Communications Corporation. Its src/models/hrnet.py has Microsoft's MIT header. Both allow this use.",
+    "Licence of the weights: neither the README, MODEL_ZOO.md nor GET_STARTED.md gives one. They are linked from the MODEL_ZOO as Google Drive files.",
+    "Terms of the dataset: GET_STARTED.md gets Soccer from https://pspagnolo.jimdofree.com/download/, which says: \"This dataset is available for non-commercial research in video signal processing only.\" The repository doesn't say outright that the soccer weights were trained on it, but it names no other soccer dataset.",
+    "So the published weights are for measuring only, as the task already says. They never become a default, and nothing in the product comes from them. ADR-006 accepts only a permissively licensed ball detector. Starting T305's training from them is the user's decision: status.md asks, and nothing here assumes a yes. This doesn't block T207.",
+    "`Next to the detector's` means a second --model in the same command, with its own entry and candidates file. That is how T302 compares, and T208 can join the two files by frame. A source of its own in the tracker is T209.",
+    "In the benchmark WASB takes the detector's place, so its rows have the source `detector`. A new Source would change core/ and the tracker for nothing yet.",
+    "The score is the blob's highest heat, from 0 to 1. The authors add up the heat, which has no upper limit, while score_top's thresholds and ball.min_score expect 0 to 1. Say in the docs that the ranking differs from theirs.",
+    "The least heat is 0.1, a constant in wasb.py. It is the first look's lowest and equals the default ball.min_score. The authors use 0.5, where almost nothing is found here.",
+    "The width of a window is part of the name, and 512 is the default, because the network takes 512x288: that is the native scale the roadmap asks for. T208 chooses the width on the tune clips. Nothing is chosen on clip01.",
+    "Windows start at crop_top and end at the bottom, with at least a fifth shared. This differs from the first look, which skipped the top 420 px of clip01. Copies between windows are candidates less than 10 px apart at 1080p, scaled to the frame height, and the stronger one stays. That is half the 20 px that count as a hit."
+  ],
+  "test_strategy": [
+    "C1 and C3 go through the command and the real registry. Only the network is fake, so the order of the frames, the windows and the coordinates are all real.",
+    "The fake network turns the brightness of each frame's channels into logits. It shows that frame k of a group gives heat map k: give each frame its dot in another place.",
+    "The real network is tested by the strict load of the published weights, and by the comparison with the first look in the evidence. A strict load alone doesn't prove how the parts are joined.",
+    "Known sandbox failures: tests in test_attacks.py, test_labels.py and test_clip_review.py that need a port or the video encoder"
+  ],
+  "edge_cases": [
+    "A number of frames that isn't a multiple of 3, and fewer than 3 frames",
+    "A window wider or taller than what crop_top leaves: on clip01 a window as wide as the frame is taller than it. Fill with black, and give no candidate outside the frame",
+    "A ball in the overlap of four windows, and at a corner of the frame",
+    "No heat anywhere: an empty (0, 3) array, and a clip with no candidate at all still gets a score",
+    "Weights saved from several GPUs, whose names start with `module.`",
+    "A path with a colon or with two extensions, such as .pth.tar"
+  ],
+  "invariants": [
+    "rfdetr names give the same detector and the same figures as before",
+    "The default model, the settings, the schemas and every stage's version stay the same",
+    "Positions are in full-frame pixels, and a frame's candidates come only from its own heat map",
+    "The holdout games stay refused: refuse_holdout runs first"
+  ],
+  "out_of_scope": [
+    "Training WASB, and choosing what its training starts from: T305",
+    "The tune clips, and choosing the width of the windows: T208",
+    "WASB in the detect stage, or as a source of its own in the tracker: T209",
+    "The authors' own online tracker, their step of 1 frame, and their dataset or its scores",
+    "Half precision, batches for scout speed, and TensorRT"
+  ],
+  "risks": [
+    "It is slow on the sandbox's CPU. The planner measured 2.9 s per frame with 6 windows of 900 px, 12 minutes for clip01. wasb@900 needs 9 windows, so allow about 20 minutes, in the background. 512 px windows would take over an hour: leave them for the Mac's GPU.",
+    "WASB finds little here, as the first look showed. A low score is the expected result, not a bug, as long as C2 holds.",
+    "The user has to run the command once on the Mac to have the result in data/. Put the command in the evidence, with the weights' path."
+  ]
+}
