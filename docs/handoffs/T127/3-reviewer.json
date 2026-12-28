@@ -1,0 +1,100 @@
+{
+  "version": "0.4.0",
+  "task": "T127",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved, with no findings. I wrote the wrong versions again from the text of the ten findings, and tried each alone in a scratch copy with the six test modules: all 28 of the evidence, and 7 more that it doesn't have. Each one failed at least one test, and the unchanged copy passed, 288 tests against 265 at d8e98f1. The 7 more are: the tracklet's number used only in the reviewed row or only in the match of candidates, visibility always 1, a rejection counted only when both people are missing, only the part before a cut looked at again, 30 fps fixed, and _gone comparing names and content together. I also checked both places where the evidence calls T107/7#R2 out of date, and it is right. The user still has to mark the ten rows of FINDINGS.md as virou T127.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_events.py: with the team of the first tracklet only, test_a_player_has_the_team_that_only_a_later_tracklet_knows is the one test that fails. With no teams in _possession, both cases of test_corrected_teams_reach_possession_and_events in tests/test_corrections.py fail"
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_corrections.py: test_answers_about_a_joined_player_use_the_player_not_the_tracklet fails with the tracklet's number used everywhere, only in the reviewed row, and only in the match of candidates. So the corrected and the rejected half each hold on their own"
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "tests/test_corrections.py: gap 0, visibility 0 or 1, confidence medium and flag team_unknown each fail the first test. Accepted answers left out of asked fails test_an_event_moved_to_other_seconds_still_answers_its_candidate, and rejections left out of unplaced fails test_a_rejection_of_people_who_are_not_tracked_is_counted"
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "tests/test_cuts.py: only the part after a cut fails the case of 4, 7 and 5, the latest of equal splits fails the case of 5, 5, 5 and 5, and no tolerance fails test_the_least_votes_are_a_time_not_a_number_of_frames"
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "tests/test_cuts.py: names, colors and min_ratio left out of vote one at a time each fail test_a_colour_setting_redoes_the_cuts_but_not_tracking. 10 fps fixed fails the case of 8 blue frames, and 30 fps fixed fails two older tests"
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "tests/test_player_score.py: test_the_command_says_that_a_run_had_nothing_to_cut is the one test that fails when an empty list of cuts becomes None in score_run"
+    },
+    {
+      "criterion": "C7",
+      "status": "proven",
+      "evidence": "tests/test_player_score.py: with the first stretch compared in _joins alone, the right, wrong and not judged cases of test_a_join_is_judged_by_who_the_first_tracklet_ends_with all fail"
+    },
+    {
+      "criterion": "C8",
+      "status": "proven",
+      "evidence": "tests/test_player_score.py: the shortest name kept, only the longest stretch returned, ? counted, same_box_iou fixed, min_stretch_s fixed, and <= in _same_boxes were tried one at a time, and each fails the test that the evidence names"
+    },
+    {
+      "criterion": "C9",
+      "status": "proven",
+      "evidence": "tests/test_split.py: each check left out of choose_places fails only its own new test, and _gone by names fails the renamed file and four older tests. Without the tune check, 13 games with tune at 9 are still refused. A replaced file dropped from the list fails test_every_file_a_video_replaced_stays_in_the_list"
+    },
+    {
+      "criterion": "C10",
+      "status": "proven",
+      "evidence": "tests/test_moments.py: test_a_train_game_gives_four_one_second_bursts fails with typer.echo left out of the call in cli/main.py"
+    },
+    {
+      "criterion": "C11",
+      "status": "proven",
+      "evidence": "git diff d8e98f1 HEAD -- src configs is empty. docs/evidence/T127.md has 28 rows, whose tests match the ones that failed for me, and the ten IDs for the user. The test gate passed on 701457b"
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_events.py",
+      "approved": true,
+      "reason": "Only one new test was added"
+    },
+    {
+      "path": "tests/test_corrections.py",
+      "approved": true,
+      "reason": "Three new tests, and new checks after the ones that were there. No line that existed changed"
+    },
+    {
+      "path": "tests/test_cuts.py",
+      "approved": true,
+      "reason": "two_shirts gives the same 25 frames at 10 fps, blue from 12, now through shirts(). The check of min_share moved into the loop with the three new settings and expects the same stages. The rest is added"
+    },
+    {
+      "path": "tests/test_player_score.py",
+      "approved": true,
+      "reason": "_run_command only passes more options on, and still checks that no file changes and no name is printed. The rest is six new tests"
+    },
+    {
+      "path": "tests/test_split.py",
+      "approved": true,
+      "reason": "Only three new tests were added"
+    },
+    {
+      "path": "tests/test_moments.py",
+      "approved": true,
+      "reason": "Two checks of the command's output were added to one test. No line that existed changed"
+    }
+  ],
+  "exception": {
+    "approved": true,
+    "reason": "The behaviour exists and is right, so no test could fail for lack of it: the new tests pass on unchanged src/. The wrong versions I tried myself show that each finding's test can fail"
+  }
+}
