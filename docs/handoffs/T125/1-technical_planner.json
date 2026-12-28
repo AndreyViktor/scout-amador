@@ -1,0 +1,172 @@
+{
+  "version": "0.4.0",
+  "task": "T125",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "T302/4#R1: tests hold how the boxes of two tiles are joined: nothing but a real copy is removed.",
+      "verification": "New cases in tests/test_tiles.py. In a scratch copy at least one fails with each of: SAME_IOU 0.05, COVERED 0.05, COVERED 0.95, EDGE_PX 0, EDGE_PX 60, the cover rule applied to whole boxes too, a box at the image's own right edge counted as cut, and removed boxes still removing others."
+    },
+    {
+      "id": "C2",
+      "criterion": "T302/4#R2: a test builds a tiled model with crop_top above 0 through make_detector.",
+      "verification": "New test in tests/test_tiles.py. It fails with make_detector returning the Tiles without CropTop."
+    },
+    {
+      "id": "C3",
+      "criterion": "T207/5#R1: tests notice a change in what the real network computes, and a weights file that would run code.",
+      "verification": "New tests in tests/test_wasb.py. The heat test fails with the net in training mode, bilinear upsampling, no ReLU at the end of the bottleneck, and a wrong mean for green or for blue. The other fails with weights_only=False. The heat test must run, not be skipped: check with -rs."
+    },
+    {
+      "id": "C4",
+      "criterion": "T207/5#R2: tests notice a crop that doesn't reach WASB in scout bench, a wrong MIN_HEAT, and a wrong time per frame.",
+      "verification": "New tests in tests/test_bench.py (crop, time) and tests/test_wasb.py (least heat). They fail with a crop of 0 given to Wasb in run_benchmark, with MIN_HEAT 0.45, and without the division by 3 in _detect_in_threes."
+    },
+    {
+      "id": "C5",
+      "criterion": "T305/4#R1: a test notices if scout train learns from valid/ and checks with train/.",
+      "verification": "New test in tests/test_wasb_training.py. It fails with samples['train'] and samples['valid'] swapped in the call to train_wasb in pipeline/training.py."
+    },
+    {
+      "id": "C6",
+      "criterion": "T305/4#R2: tests notice images left in BGR, a check without net.eval(), samples not shuffled, and samples not mirrored.",
+      "verification": "New tests in tests/test_wasb_training.py. They fail with _read returning the BGR picture, with net.eval() removed from _check, with shuffle=False, with mirror=False for learning, and with mirror=True for checking."
+    },
+    {
+      "id": "C7",
+      "criterion": "No product code changes, unless a test shows a defect. The evidence says which test caught each wrong version.",
+      "verification": "git diff a84bcbd HEAD -- src configs is empty, or the evidence describes the defect. docs/evidence/T125.md has one row per wrong version of C1 to C6 with the test that failed, and the six IDs for the user to mark. The test gate passes."
+    }
+  ],
+  "steps": [
+    "C1, tests/test_tiles.py: reuse joined() and its 2 tiles, 0-550 and 450-1000. All boxes are PERSON, y 50-150 unless said, and x below is in the image (take 450 away for tile 2). Tile 1 has 460-500 at 0.9 and tile 2 has 487-527 at 0.8: both stay. Tile 1 has a small one, 460-480 with y 100-150, at 0.5, and tile 2 a big one, 465-535, at 0.9: both stay.",
+    "C1, cut boxes: tile 1 has 500-550 at 0.9. With a whole 540-640 at 0.5 in tile 2 both stay (a fifth is covered), and with 520-640 only the whole one stays (60% covered, IoU 0.21). At the edge: tile 1 has 500-549 or 500-540 at 0.9 and tile 2 has 520-640 at 0.5: one stays with 549, two with 540.",
+    "C1, the image's right edge, the mirror of test_a_box_at_the_images_own_edge_is_not_cut: 9 tiles, the 8th (700-900) has 820-895 at 0.5 and the 9th (800-1000) has 820-1000 at 0.9. Only the second stays. A chain: tile 1 has 460-500 at 0.9 and 490-530 at 0.7, tile 2 has 475-515 at 0.8. Both of tile 1 stay.",
+    "C2, tests/test_tiles.py: replace rfdetr.RfdetrDetector with a lambda that gives a Dots(), as tests/test_bench.py does. make_detector('rfdetr-small@1280+3tiles', 'cpu', 0.25) on image(1000, 200, (500, 150)): the box is [500, 150, 506, 156], inner.shapes is three times (150, 400, 3), and describe() has crop_top '0.25' and tiles '3'.",
+    "C3, heat: a test marked footage beside test_the_published_weights_load_with_every_name_matched, with the same skip. Three 512x288 images of colour (60,120,40), with [60:110, 90:110] = (30,60,200), [180:230, 300:320] = (200,30,40), and a 7x7 square of (250,240,200) centred on (200,140), (212,135), (224,130), one per image. Compare _heat(images, [(0, 0)])[0] at these three places in each map.",
+    "C3, heat, values of today, one row per map: [0.1145, 0.0797, 0.0373], [0.0174, 0.6568, 0.0769], [0.0061, 0.0225, 0.2760]. Measure them again before writing them down. Use an absolute tolerance of 0.002: with a wrong mean for green the largest difference is only 0.014.",
+    "C3, code in a file: torch.save({'model_state_dict': X}) where X.__reduce__ gives (Path.touch, (marker,)). Wasb(512, path, 'cpu') raises ScoutError 'can't open the weights' and the marker doesn't exist. Then torch.load(path, weights_only=False) in the test does create it, which proves that the file is armed.",
+    "C4, least heat, tests/test_wasb.py: with the wasb fixture, brightness 92 gives a heat of about 0.2 and 52 about 0.05. _found(wasb(900), (400, 300, 92), (800, 300, 52)) gives only the first, with a score of about 0.2.",
+    "C4, tests/test_bench.py: extend _bench_wasb with optional extra dots and command options. Crop: detect.crop_top 0.5 on the 360 px frame, the usual dots at y 100 and others at y 250. Only those at 250 are in the candidates of every frame, and results.json has detector.crop_top '0.5'. Time: replace bench.time with a SimpleNamespace whose perf_counter moves 3 s per call; ms_per_frame is 1000.",
+    "C5, tests/test_wasb_training.py: _small_set, then replace scout_amador.pipeline.training.train_wasb with a fake (learn, check, out, *_) that keeps both lists and writes out/weights.pth, because train hashes it. The images of learn are exactly the .jpg files under train/, and those of check the ones under valid/. Neither is empty.",
+    "C6, colours: with small_input, three PNG files with a pure red, green and blue square, written in BGR by cv2. In _Samples(...)[0] the square is bright in channels 0, 4 and 8 only. The input also equals wasb.network_input of the same files read by bench._load, which is how scout bench reads them.",
+    "C6, check: a WasbNet in training mode, a copy of every value of its state_dict, _check on a loader of two _dots samples: no value differs.",
+    "C6, loaders: replace _learn and _check, as _scripted does, with fakes that go through the loader they get. 16 _dots samples, one epoch, given to train_wasb. Match each input with the plain samples, as is or flipped. Learning: every sample once, not in the order given, some as is and some mirrored. Checking: all as is, in the order given.",
+    "In tests/test_bench.py drop the out-of-date comment 'WasbNet doesn't exist yet' in test_bench_scores_rfdetr_and_wasb_side_by_side (T207/5#R4 asks for it when the file is next changed).",
+    "Try every wrong version of C1 to C6 in a copy of src, tests and configs under $TMPDIR, with PYTHONPATH=src and data linked for reading. Never in the repo. Write the result in docs/evidence/T125.md, then the state in docs/TASKS.md, docs/status.md and docs/PROGRESS.md."
+  ],
+  "files": [
+    {
+      "path": "tests/test_tiles.py",
+      "symbols": [
+        "joined",
+        "Dots",
+        "image"
+      ],
+      "reason": "C1 and C2"
+    },
+    {
+      "path": "tests/test_wasb.py",
+      "symbols": [
+        "wasb",
+        "_found",
+        "PUBLISHED",
+        "_save_weights"
+      ],
+      "reason": "C3 and the least heat of C4"
+    },
+    {
+      "path": "tests/test_bench.py",
+      "symbols": [
+        "_bench_wasb",
+        "_clip",
+        "TRUTH",
+        "test_bench_scores_rfdetr_and_wasb_side_by_side"
+      ],
+      "reason": "The crop and the time of C4, and an out-of-date comment"
+    },
+    {
+      "path": "tests/test_wasb_training.py",
+      "symbols": [
+        "_small_set",
+        "_dots",
+        "small_input",
+        "_scripted"
+      ],
+      "reason": "C5 and C6"
+    },
+    {
+      "path": "docs/evidence/T125.md",
+      "symbols": [],
+      "reason": "Each wrong version with the test that caught it, limits, and the rows for the user",
+      "new": true
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "State and evidence link of T125"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "T125 is no longer next. The user's step in FINDINGS.md also covers its six rows"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task"
+    }
+  ],
+  "patterns": [
+    "tests/test_bench.py: test_bench_keeps_the_full_width_pass_and_the_tiles_side_by_side replaces only rfdetr.RfdetrDetector, so the real make_detector runs",
+    "tests/test_wasb_training.py: test_a_refused_training_writes_nothing replaces pipeline.training.train_wasb by its full name",
+    "tests/test_wasb_training.py: _scripted replaces _learn and _check",
+    "docs/evidence/T124.md: 'The tests that already passed' and 'Rows to mark in FINDINGS.md'"
+  ],
+  "constraints": [
+    "No change in src/ or configs/, unless a test shows a defect. If one does, describe it in the evidence",
+    "Never write in data/. The tests only read the published weights",
+    "Don't touch docs/FINDINGS.md: only the reviewer adds rows, and only a person changes one",
+    "Declare the four test files in test_changes: they exist already",
+    "The published weights are for measuring only (ADR-028): don't copy them into the repo"
+  ],
+  "dependencies": [
+    "T207, T302 and T305 are DONE",
+    "No new package"
+  ],
+  "decisions": [
+    "No RED: today's code is right, so each test is proved by the wrong version it catches",
+    "The heat test uses the published weights, as the finding asks. Random weights could run anywhere, but the published ones are what the first look confirmed. Without data/ the test is skipped",
+    "The heat is compared before candidates are made, so that MIN_HEAT and the grouping don't hide or add differences",
+    "The loaders are checked by what they give, not by their sampler's type, so that the test survives another way to shuffle",
+    "The clock is replaced in the bench module only, not in the whole time module",
+    "No ADR: nothing about how the engine works changes"
+  ],
+  "test_strategy": [
+    "Small tests, each named after what it protects. The commands run through CliRunner only where the wiring is what is tested: C4's crop and time, and C5",
+    "While planning, a draft of all of these passed on today's code and each wrong version of C1 to C6 failed at least one. The developer repeats it with the final tests, because names and details may change",
+    "Affected modules: test_tiles, test_wasb, test_bench and test_wasb_training. None needs a port or the Mac's video encoder"
+  ],
+  "edge_cases": [
+    "A box that is cut and covered by 60%, with an intersection over union below 0.3: only the cover rule can remove it",
+    "A box 1 px from the tile's edge, and one 10 px from it",
+    "The dot must stay clear of the crop's border: 180 px, with dots at 100 and 250",
+    "In the check, the network must be in training mode before _check, or a missing net.eval() changes nothing"
+  ],
+  "invariants": [
+    "The existing tests keep what they assert",
+    "The results of scout bench, scout detect and scout train don't change",
+    "The same seed gives the same order of samples, so the test of the loaders gives the same result each time"
+  ],
+  "out_of_scope": [
+    "The other open rows of docs/FINDINGS.md, which T126 and T127 take",
+    "A test of net.train() in _learn, which no finding asks for",
+    "Running WASB on clip01 or training on Colab"
+  ],
+  "risks": [
+    "If the published weights aren't in data/, the heat test is skipped and C3 is only partly proved. They are there today",
+    "The heat values were measured on this Mac's CPU with torch 2.15.0. A new torch version could move them a little"
+  ],
+  "exception": "The task adds tests for behaviour that already exists and is right, so no test can fail for lack of it. A draft of every planned test passed on the code of a84bcbd. Each test is proved instead by the wrong version it catches, tried in a scratch copy and recorded in docs/evidence/T125.md."
+}
