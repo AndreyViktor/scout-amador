@@ -76,6 +76,28 @@ def test_the_published_weights_load_with_every_name_matched():
     assert [c.shape[1] for c in found] == [3, 3, 3]
 
 
+@pytest.mark.footage
+def test_the_published_weights_give_the_heat_they_gave_before():
+    """The figures are those of this code on 2026-12-28, on the CPU. They hold what the network computes."""
+    from scout_amador.detection.wasb import Wasb
+
+    if not PUBLISHED.exists():
+        pytest.skip("the published weights aren't in data/")
+    balls = [(200, 140), (212, 135), (224, 130)]
+    images = []
+    for x, y in balls:
+        rgb = np.full((288, 512, 3), (60, 120, 40), np.uint8)
+        rgb[60:110, 90:110] = (30, 60, 200)
+        rgb[180:230, 300:320] = (200, 30, 40)
+        rgb[y - 3 : y + 4, x - 3 : x + 4] = (250, 240, 200)
+        images.append(rgb)
+    (maps,) = Wasb(512, PUBLISHED, "cpu")._heat(images, [(0, 0)])
+    heat = [[m[y, x] for x, y in balls] for m in maps]
+    # A wrong mean for green moves no value by more than 0.014, so the tolerance is small.
+    expected = [[0.1145, 0.0797, 0.0373], [0.0174, 0.6568, 0.0769], [0.0061, 0.0225, 0.2760]]
+    assert np.array(heat) == pytest.approx(np.array(expected), abs=0.002)
+
+
 def test_weights_saved_from_several_gpus_load_too(tmp_path):
     from scout_amador.detection.wasb import Wasb
 
@@ -160,6 +182,13 @@ def test_two_balls_in_one_window_both_stay_strongest_first(wasb):
     assert found[0, 2] > found[1, 2]
 
 
+def test_a_heat_of_a_fifth_is_a_candidate_and_a_twentieth_is_not(wasb):
+    found = _found(wasb(900), (400, 300, 92), (800, 300, 52))
+    assert len(found) == 1
+    assert found[0, :2] == pytest.approx((400, 300), abs=2)
+    assert found[0, 2] == pytest.approx(0.2, abs=0.02)
+
+
 def test_a_black_frame_gives_an_empty_array(wasb):
     assert _found(wasb(900)).shape == (0, 3)
 
@@ -239,3 +268,22 @@ def test_a_file_that_is_not_wasbs_weights_is_refused(tmp_path):
         torch.save(other, path)
         with pytest.raises(ScoutError, match=rf"other{i}\.pth are not WASB's"):
             Wasb(900, path, "cpu")
+
+
+def test_code_in_a_weights_file_never_runs(tmp_path):
+    import torch
+
+    from scout_amador.detection.wasb import Wasb
+
+    marker, path = tmp_path / "it ran", tmp_path / "armed.pth"
+
+    class Armed:
+        def __reduce__(self):
+            return Path.touch, (marker,)
+
+    torch.save({"model_state_dict": Armed()}, path)
+    with pytest.raises(ScoutError, match="can't open the weights"):
+        Wasb(512, path, "cpu")
+    assert not marker.exists()
+    torch.load(path, weights_only=False)  # the file does run code when it is let
+    assert marker.exists()

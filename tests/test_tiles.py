@@ -5,7 +5,7 @@ import pytest
 
 from scout_amador.core.errors import ScoutError
 from scout_amador.detection.base import CropTop, Detections
-from scout_amador.detection.registry import parse_spec
+from scout_amador.detection.registry import make_detector, parse_spec
 
 W, H = 1000, 200  # with 2 tiles: 0-550 and 450-1000
 PERSON, BALL, OTHER = "person", "ball", "other"
@@ -111,6 +111,18 @@ def test_boxes_come_back_in_full_frame_pixels(width, count, crop):
         assert d.is_ball.tolist() == [True]
 
 
+def test_a_tiled_model_with_a_crop_gets_both(monkeypatch):
+    from scout_amador.detection import rfdetr
+
+    inner = Dots()
+    monkeypatch.setattr(rfdetr, "RfdetrDetector", lambda *_: inner)
+    detector = make_detector("rfdetr-small@1280+3tiles", "cpu", 0.25)
+    assert detector(image(W, H, (500, 150))).xyxy.tolist() == [[500, 150, 506, 156]]
+    assert inner.shapes == [(150, 400, 3)] * 3
+    about = detector.describe()
+    assert (about["crop_top"], about["tiles"]) == ("0.25", "3")
+
+
 def test_a_ball_that_two_tiles_see_comes_back_once_with_the_better_score():
     assert joined([(BALL, 0.4, 500, 50, 510, 60)], [(BALL, 0.6, 52, 50, 62, 60)]) == [(BALL, 0.6, 502, 512)]
 
@@ -143,6 +155,43 @@ def test_a_box_at_the_images_own_edge_is_not_cut():
 def test_people_who_overlap_in_one_tile_both_stay():
     people = [(PERSON, 0.9, 460, 50, 500, 150), (PERSON, 0.8, 465, 50, 505, 150)]
     assert len(joined(people, [])) == 2
+
+
+def test_two_people_who_overlap_a_little_in_two_tiles_both_stay():
+    # 460-500 and 487-527: an intersection over union of 0.19.
+    assert len(joined([(PERSON, 0.9, 460, 50, 500, 150)], [(PERSON, 0.8, 37, 50, 77, 150)])) == 2
+
+
+def test_a_small_whole_person_in_front_of_a_big_one_stays():
+    # Three quarters of 460-480 are inside 465-535, but no tile cut it.
+    small, big = (PERSON, 0.5, 460, 100, 480, 150), (PERSON, 0.9, 15, 50, 85, 150)
+    assert len(joined([small], [big])) == 2
+
+
+def test_a_cut_person_goes_only_when_the_whole_one_covers_most_of_it():
+    cut = (PERSON, 0.9, 500, 50, 550, 150)
+    assert len(joined([cut], [(PERSON, 0.5, 90, 50, 190, 150)])) == 2  # 540-640 covers a fifth
+    # 520-640 covers 60%, with an intersection over union of 0.21.
+    assert joined([cut], [(PERSON, 0.5, 70, 50, 190, 150)]) == [(PERSON, 0.5, 520, 640)]
+
+
+@pytest.mark.parametrize(("end", "left"), [(549, 1), (540, 2)])
+def test_a_box_is_cut_when_it_ends_at_the_tiles_edge_or_just_before(end, left):
+    # The tile ends at 550. The other person, at 520-640, covers at least half of both boxes.
+    assert len(joined([(PERSON, 0.9, 500, 50, end, 150)], [(PERSON, 0.5, 70, 50, 190, 150)])) == left
+
+
+def test_a_box_at_the_images_right_edge_is_not_cut():
+    # With 9 tiles, the eighth is 700-900 and the last 800-1000.
+    before, at_edge = (PERSON, 0.5, 120, 50, 195, 150), (PERSON, 0.9, 20, 50, 200, 150)
+    assert joined(*[[]] * 7, [before], [at_edge]) == [(PERSON, 0.9, 820, 1000)]
+
+
+def test_a_removed_box_removes_nothing():
+    # 475-515 is a copy of 460-500. It overlaps 490-530 just as much, and would remove it if it still counted.
+    first, last = (PERSON, 0.9, 460, 50, 500, 150), (PERSON, 0.7, 490, 50, 530, 150)
+    copy = (PERSON, 0.8, 25, 50, 65, 150)
+    assert joined([first, last], [copy]) == [(PERSON, 0.7, 490, 530), (PERSON, 0.9, 460, 500)]
 
 
 def test_different_classes_never_remove_each_other():

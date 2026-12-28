@@ -1,7 +1,9 @@
 """`scout bench <clip> --model <spec>`: the detector's score and the tracker's, on a labelled clip."""
 
 import json
+from itertools import count
 from pathlib import Path
+from types import SimpleNamespace
 
 import cv2
 import numpy as np
@@ -284,7 +286,6 @@ def test_bench_keeps_the_full_width_pass_and_the_tiles_side_by_side(tmp_path: Pa
 
 
 def test_bench_scores_rfdetr_and_wasb_side_by_side(tmp_path: Path, monkeypatch):
-    # The import is inside the test: WasbNet doesn't exist yet, and the test must still name itself.
     import torch
 
     from scout_amador.detection import rfdetr
@@ -337,7 +338,7 @@ def test_bench_scores_rfdetr_and_wasb_side_by_side(tmp_path: Path, monkeypatch):
     assert len(list(ws.benchmark_dir.glob("candidates_*.parquet"))) == 2
 
 
-def _bench_wasb(root: Path, monkeypatch, frames: int):
+def _bench_wasb(root: Path, monkeypatch, *options: str, frames: int = FRAMES, more_dots=()):
     """Run WASB with a stand-in network on the first `frames` frames of a clip with a dot in every one."""
     import torch
 
@@ -347,18 +348,18 @@ def _bench_wasb(root: Path, monkeypatch, frames: int):
     weights = root / "w.pth"
     torch.save({"model_state_dict": WasbNet().state_dict()}, weights)
     monkeypatch.setenv("SCOUT_DATA", str(root))
-    ws = _clip(root, [(n, *TRUTH[n], 255) for n in range(FRAMES)])
+    ws = _clip(root, [*((n, *TRUTH[n], 255) for n in range(FRAMES)), *more_dots])
     if frames < FRAMES:
         for n in range(frames, FRAMES):
             (ws.frames_dir / f"{n}.jpg").unlink()
         store = LabelStore(ws.labels_dir)
         store.save_meta(store.meta().model_copy(update={"frames": frames}))
-    return ws, CliRunner().invoke(app, ["bench", "clip1", "--model", f"wasb@640:{weights}"])
+    return ws, CliRunner().invoke(app, ["bench", "clip1", "--model", f"wasb@640:{weights}", *options])
 
 
 @pytest.mark.parametrize("frames", [9, 10, 8, 3])
 def test_wasb_gives_each_frame_its_own_candidates_once(tmp_path: Path, monkeypatch, frames: int):
-    ws, result = _bench_wasb(tmp_path, monkeypatch, frames)
+    ws, result = _bench_wasb(tmp_path, monkeypatch, frames=frames)
     output = " ".join(result.output.split())
     assert result.exit_code == 0, output
     [path] = ws.benchmark_dir.glob("candidates_*.parquet")
@@ -376,8 +377,31 @@ def test_wasb_gives_each_frame_its_own_candidates_once(tmp_path: Path, monkeypat
 
 
 def test_wasb_refuses_a_clip_of_two_frames(tmp_path: Path, monkeypatch):
-    ws, result = _bench_wasb(tmp_path, monkeypatch, 2)
+    ws, result = _bench_wasb(tmp_path, monkeypatch, frames=2)
     assert result.exit_code == 1
     assert isinstance(result.exception, ScoutError)
     assert "3 frames at a time, and the clip has 2" in str(result.exception)
     assert not (ws.benchmark_dir / "results.json").exists()
+
+
+def test_the_crop_of_the_settings_reaches_wasb(tmp_path: Path, monkeypatch):
+    config = tmp_path / "crop.yaml"
+    config.write_text("detect: {crop_top: 0.5}\n")  # 180 px: the usual dots, at y 100, are above it
+    below = [(n, TRUTH[n][0], 250, 255) for n in range(FRAMES)]
+    ws, result = _bench_wasb(tmp_path, monkeypatch, "--config", str(config), more_dots=below)
+    assert result.exit_code == 0, f"{result.output} {result.exception!r}"
+    [path] = ws.benchmark_dir.glob("candidates_*.parquet")
+    found = pl.read_parquet(path)
+    assert found["frame"].to_list() == list(range(FRAMES))
+    assert found["y"].to_list() == pytest.approx([250] * FRAMES, abs=2)
+    [saved] = json.loads((ws.benchmark_dir / "results.json").read_text()).values()
+    assert saved["detector"]["crop_top"] == "0.5"
+
+
+def test_wasbs_time_per_frame_is_a_third_of_a_call(tmp_path: Path, monkeypatch):
+    clock = count(step=3)  # each look at the clock is 3 s after the one before
+    monkeypatch.setattr(bench, "time", SimpleNamespace(perf_counter=lambda: next(clock)))
+    ws, result = _bench_wasb(tmp_path, monkeypatch)
+    assert result.exit_code == 0, f"{result.output} {result.exception!r}"
+    [saved] = json.loads((ws.benchmark_dir / "results.json").read_text()).values()
+    assert saved["ms_per_frame"] == 1000

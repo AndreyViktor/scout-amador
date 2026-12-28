@@ -19,15 +19,18 @@ import numpy as np
 import pytest
 import torch
 from test_training import CLIPS, HEIGHT, POS, TRAIN_A, TRAIN_B, TRAIN_CLIPS, _clip, _files, _invoke, _registry
+from torch.utils.data import DataLoader
 from wasb_reader import open_export
 
 from scout_amador.core.config import load_config
 from scout_amador.core.errors import ScoutError
 from scout_amador.detection import wasb, wasb_training
+from scout_amador.detection.wasb_net import WasbNet
 from scout_amador.detection.wasb_training import Sample, heat_loss, train_wasb, wanted_heat
 from scout_amador.labels.export import Stretch, read_wasb_table, wasb_table
 from scout_amador.labels.store import LabelStore
 from scout_amador.labels.windows import choose_windows
+from scout_amador.pipeline import bench
 from scout_amador.storage.workspace import Workspace
 
 WINDOW = 512
@@ -369,6 +372,19 @@ def test_the_wanted_heat_has_the_authors_shape_and_is_empty_without_a_ball():
     assert not wanted_heat(None).any()
 
 
+def test_the_colours_reach_the_network_as_scout_bench_gives_them(tmp_path: Path, small_input):
+    paths = []
+    for name, bgr in (("red", (0, 0, 255)), ("green", (0, 255, 0)), ("blue", (255, 0, 0))):
+        image = np.zeros((72, 128, 3), np.uint8)
+        image[30:40, 50:60] = bgr
+        paths.append(tmp_path / f"{name}.png")
+        cv2.imwrite(str(paths[-1]), image)
+    x = wasb_training._Samples([Sample(paths, [None] * 3)], mirror=False)[0][0].numpy()
+    # Red of the first image, green of the second and blue of the third.
+    assert np.flatnonzero((x > 1).any(axis=(1, 2))).tolist() == [0, 4, 8]
+    assert np.array_equal(x, wasb.network_input([bench._load(p) for p in paths], 0, 0, 128))
+
+
 def test_a_mirrored_sample_has_its_ball_mirrored_too(tmp_path: Path, monkeypatch, small_input):
     (sample,) = _dots(tmp_path / "a", 1, seed=0)
     plain, plain_heat = wasb_training._Samples([sample], mirror=False)[0]
@@ -408,6 +424,47 @@ def test_a_short_training_learns_where_the_ball_is(tmp_path: Path, small_input):
     assert right >= 10  # of 11 dots, each in its own frame's map
 
 
+def test_the_check_changes_nothing_in_the_network(tmp_path: Path, small_input):
+    net = WasbNet().train()  # as _learn leaves it
+    before = {name: value.clone() for name, value in net.state_dict().items()}
+    samples = wasb_training._Samples(_dots(tmp_path / "a", 2, seed=0), mirror=False)
+    wasb_training._check(net, DataLoader(samples, 2), "cpu")
+    assert [name for name, value in net.state_dict().items() if not torch.equal(value, before[name])] == []
+
+
+def test_only_the_samples_to_learn_from_are_shuffled_and_mirrored(tmp_path: Path, monkeypatch, small_input):
+    given = {}
+
+    def keep(name: str, batches: DataLoader) -> float:
+        given[name] = [pair for x, wanted in batches for pair in zip(x, wanted, strict=True)]
+        return 0.5
+
+    monkeypatch.setattr(wasb_training, "_learn", lambda net, batches, *_: keep("learn", batches))
+    monkeypatch.setattr(wasb_training, "_check", lambda net, batches, *_: keep("check", batches))
+    learn, check = _dots(tmp_path / "learn", 16, seed=1), _dots(tmp_path / "check", 16, seed=2)
+    _train(tmp_path, learn, check, epochs=1, batch_size=4)
+
+    def matched(name: str, samples: list[Sample]) -> list[tuple[int, bool]]:
+        """For each sample given, its number in `samples` and whether it is mirrored."""
+        plain = list(wasb_training._Samples(samples, mirror=False))
+        found = []
+        for x, wanted in given[name]:
+            (match,) = [
+                (i, mirrored)
+                for i, (a, b) in enumerate(plain)
+                for mirrored in (False, True)
+                if torch.equal(x, a.flip(-1) if mirrored else a)
+                and torch.equal(wanted, b.flip(-1) if mirrored else b)
+            ]
+            found.append(match)
+        return found
+
+    order, mirrored = zip(*matched("learn", learn), strict=True)
+    assert sorted(order) == list(range(16)) and list(order) != sorted(order)
+    assert set(mirrored) == {False, True}
+    assert matched("check", check) == [(i, False) for i in range(16)]
+
+
 def _scripted(monkeypatch, losses: list[float]) -> None:
     """Each epoch puts its number in one weight, and has this loss on valid/."""
     epochs = iter(range(1, len(losses) + 1))
@@ -438,6 +495,22 @@ def test_a_loss_that_is_never_a_number_gives_no_weights(tmp_path: Path, monkeypa
     with pytest.raises(ScoutError, match="never a number"):
         _train(tmp_path, sample, sample, epochs=2)
     assert not (tmp_path / "out" / "weights.pth").exists()
+
+
+def test_it_learns_from_train_and_checks_with_valid(tmp_path: Path, monkeypatch):
+    dataset, given = _small_set(tmp_path, monkeypatch), {}
+
+    def keep(learn, check, out, *_):
+        given.update(train=learn, valid=check)
+        (out / "weights.pth").touch()
+
+    monkeypatch.setattr("scout_amador.pipeline.training.train_wasb", keep)
+    config = str(tmp_path / "wasb.yaml")
+    result = _invoke(tmp_path, monkeypatch, "train", str(dataset), str(tmp_path / "out"), "--config", config)
+    assert result.exit_code == 0, f"{result.output} {result.exception!r}"
+    for side in ("train", "valid"):
+        images = sorted(path for sample in given[side] for path in sample.images)
+        assert images == sorted((dataset / side).rglob("*.jpg")) != []
 
 
 def test_a_training_needs_no_training_packages_and_records_its_settings(
