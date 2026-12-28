@@ -95,6 +95,8 @@ R, B, G = "red", "blue", "green"
         ([(R, 10), (B, 20), (R, 10)], [10, 30]),
         ([(R, 20), (B, 3), (R, 2)], [20]),  # a difference of exactly 0.6
         ([(R, 10), (B, 10), (G, 10)], [10, 20]),
+        ([(R, 4), (B, 7), (R, 5)], [5, 11]),  # at 11 first, then before it, where a side needs 5 votes
+        ([(R, 5), (B, 5)] * 2, [5]),  # 5 and 15 change as much: the earliest
         ([(R, 20), (B, 2)], []),
         ([(R, 20), (B, 2), (R, 3)], []),
         ([(R, 1), (B, 1)] * 20, []),
@@ -114,6 +116,8 @@ def test_the_least_votes_are_a_time_not_a_number_of_frames():
     assert cut(runs, fps=10) == [20]
     assert cut(runs, fps=20) == []
     assert cut(runs, fps=20, min_colour_s=0.25) == [20]
+    # 7 votes, though 0.28 * 25 is a hair above 7 in floats.
+    assert cut([(R, 20), (B, 7)], fps=25, min_colour_s=0.28) == [20]
 
 
 def test_the_least_change_is_a_setting():
@@ -158,9 +162,8 @@ def test_without_tracklets_both_tables_are_empty():
     assert result.equals(table("tracklets")) and cuts.equals(table("cuts"))
 
 
-@pytest.fixture
-def two_shirts(tmp_path, monkeypatch):
-    """A clip of 25 frames at 10 fps with one still person. The picture is red, then blue from frame 12."""
+def shirts(tmp_path, monkeypatch, fps, red, blue):
+    """A clip with one still person. The picture is red for `red` frames, then blue for `blue`."""
 
     def still_person(rgb):
         box = np.array([[100.0, 80.0, 130.0, 160.0]])
@@ -168,12 +171,18 @@ def two_shirts(tmp_path, monkeypatch):
 
     still_person.describe = lambda: {"model": "fake"}
     path = tmp_path / "shirts.avi"
-    writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"MJPG"), 10.0, (320, 240))
-    for n in range(25):
-        writer.write(np.full((240, 320, 3), (0, 0, 220) if n < 12 else (220, 0, 0), np.uint8))
+    writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"MJPG"), fps, (320, 240))
+    for n in range(red + blue):
+        writer.write(np.full((240, 320, 3), (0, 0, 220) if n < red else (220, 0, 0), np.uint8))
     writer.release()
     monkeypatch.setattr(detect, "make_detector", lambda *a: still_person)
     return register(tmp_path / "data", "shirts", path, "clip")
+
+
+@pytest.fixture
+def two_shirts(tmp_path, monkeypatch):
+    """25 frames at 10 fps, blue from frame 12."""
+    return shirts(tmp_path, monkeypatch, 10.0, 12, 13)
 
 
 def redone(game, **settings):
@@ -228,9 +237,20 @@ def test_linking_does_not_join_the_two_parts_of_a_cut_again(two_shirts):
     assert players[before] != players[after], "both parts of a cut are one player"
 
 
+@pytest.mark.parametrize(("blue", "cuts"), [(8, 0), (15, 1)])
+def test_the_stage_counts_time_at_the_clips_own_frame_rate(tmp_path, monkeypatch, blue, cuts):
+    # Half a second is 15 votes at 30 fps. At 10 fps, 8 would be enough.
+    game = shirts(tmp_path, monkeypatch, 30.0, 20, blue)
+    redone(game)
+    assert len(read_table(latest_runs(game)["cuts"], "cuts")) == cuts
+
+
 def test_a_colour_setting_redoes_the_cuts_but_not_tracking(two_shirts):
     redone(two_shirts)
     after_teams = ["linking", "possession", "events", "review", "report"]
     assert redone(two_shirts, cuts={"min_change": 0.7}) == ["cuts", "teams", *after_teams]
-    assert redone(two_shirts, teams={"min_share": 0.2}) == ["cuts", "teams", *after_teams]
+    colors = load_config().model_dump(mode="json")["teams"]["colors"]
+    colors["red"] = [[[0, 100, 60], [10, 255, 255]], [[170, 100, 60], [180, 255, 255]]]
+    for teams in ({"min_share": 0.2}, {"min_ratio": 1.6}, {"names": ["red", "green"]}, {"colors": colors}):
+        assert redone(two_shirts, teams=teams) == ["cuts", "teams", *after_teams], teams
     assert redone(two_shirts, teams={"min_votes": 4}) == ["teams", *after_teams]

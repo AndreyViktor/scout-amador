@@ -79,6 +79,10 @@
 
 - Six findings about missing tests have them now: how the boxes of tiles are joined, what WASB's network computes, and which images its training uses, and how. Each test fails with the wrong code its finding describes, and no product code changed: [check](evidence/T125.md).
 
+## Done for the tests of the engine
+
+- Ten findings about missing tests of events, cuts, corrections, the score of players, the game split and `scout moments` have them now. Each wrong version tried fails a test, and no product code changed: [check](evidence/T127.md).
+
 ## Done for the GPU (M1)
 
 - `scout speed` times batches, half precision and TensorRT, and how long the detector waits for frames: [check](evidence/T117.md). It has only run on this Mac's CPU. TensorRT has never been built.
@@ -90,8 +94,8 @@
 - **The user, next:** T215, setting DP-03, the ball recall that ends M3. The numbers to set it from are [today's, by zone and by game](evidence/T206.md). The first training (T303) waits for it, and for a paid Colab.
 - **The user, before T313:** T114. The 10 holdout clips are drafted and wait for a review.
 - **Nothing to do for the training bursts:** 50 are [reviewed](evidence/2026-12-first-bursts.md#the-second-batch-and-the-tune-clips), and the first training [uses those](decisions/026-first-training-set.md). The other 94 (T121) wait for its result.
-- **The user, after T124 is approved:** mark its eight rows in [FINDINGS.md](FINDINGS.md) as `virou T124`: [which ones](evidence/T124.md#rows-to-mark-in-findingsmd). Flexus lets only a person change a row. After T125, do the same with its six, as `virou T125`: [which ones](evidence/T125.md#rows-to-mark-in-findingsmd). After T126, with its three, as `virou T126`: [which ones](evidence/T126.md#rows-to-mark-in-findingsmd).
-- **Claude, with [Flexus](flexus.md):** T127, the open tests of events, cuts, corrections and the split. One test of T301 needs the training packages, which are installed on this Mac: `uv sync --group train`. A plain `uv sync`, as in `make setup`, removes them, and the test is skipped. WASB's published weights, and the first look's script, are in `data/experiments/2026-12-25-wasb-clip01/`. T104 needs the internet, so it isn't for Flexus, and matters less now that every game is on the drive.
+- **The user, after T124 is approved:** mark its eight rows in [FINDINGS.md](FINDINGS.md) as `virou T124`: [which ones](evidence/T124.md#rows-to-mark-in-findingsmd). Flexus lets only a person change a row. After T125, do the same with its six, as `virou T125`: [which ones](evidence/T125.md#rows-to-mark-in-findingsmd). After T126, with its three, as `virou T126`: [which ones](evidence/T126.md#rows-to-mark-in-findingsmd). After T127, with its ten, as `virou T127`: [which ones](evidence/T127.md#rows-to-mark-in-findingsmd).
+- **Claude, with [Flexus](flexus.md):** no task is ready after T127. The others that are left wait for the user, or for T104. One test of T301 needs the training packages, which are installed on this Mac: `uv sync --group train`. A plain `uv sync`, as in `make setup`, removes them, and the test is skipped. WASB's published weights, and the first look's script, are in `data/experiments/2026-12-25-wasb-clip01/`. T104 needs the internet, so it isn't for Flexus, and matters less now that every game is on the drive.
 - **The user, before T306:** may WASB's training start from its published weights? They have no licence, and the dataset behind them is for non-commercial research only: [what was read](evidence/T207.md#licences). Today the training starts from nothing. A yes needs a small new task.
 - **The user, when possible:** run WASB on clip01 on the Mac's GPU, which also puts the result in `data/`: [the command](evidence/T207.md#limits).
 - **The user, for M1:** T118, renting an L4 for [the speed test](evidence/T117.md#for-t118).

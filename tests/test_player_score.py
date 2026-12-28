@@ -223,6 +223,44 @@ def test_a_join_with_nobody_known_at_its_edge_is_not_judged(third):
     assert score["joins"] == {"right": 1, "wrong": 0, "unjudged": 1}
 
 
+@pytest.mark.parametrize(
+    ("first", "second", "expected"),
+    [
+        ([(0, "ana"), (10, "bia")], "bia", "right"),
+        ([(0, "ana"), (10, "bia")], "ana", "wrong"),
+        ([(0, "ana"), (10, "bia"), (20, None)], "bia", "unjudged"),
+    ],
+)
+def test_a_join_is_judged_by_who_the_first_tracklet_ends_with(first, second, expected):
+    boxes = _boxes(1, 0, 29, 100) + _boxes(2, 30, 39, 100)
+    score = _score(boxes, {1: 1, 2: 1}, {1: first, 2: [(30, second)]})
+    assert score["joins"] == {"right": 0, "wrong": 0, "unjudged": 0} | {expected: 1}
+
+
+@pytest.mark.parametrize(
+    ("short", "expected"),
+    [
+        ([(0, "ana"), (4, "bia")], "right"),  # ana for 0.4 s, bia for 0.2 s
+        ([(0, "bia"), (4, "ana")], "wrong"),
+        ([(0, "ana"), (1, None)], "unjudged"),  # nobody known for 0.5 s, long enough to stay
+    ],
+)
+def test_what_stays_of_a_tracklet_with_only_short_stretches(short, expected):
+    boxes = _boxes(1, 0, 5, 100) + _boxes(2, 6, 19, 100)
+    score = _score(boxes, {1: 1, 2: 1}, {1: short, 2: [(6, "ana")]})
+    assert score["joins"] == {"right": 0, "wrong": 0, "unjudged": 0} | {expected: 1}
+
+
+def test_a_person_nobody_could_name_is_not_a_listed_one():
+    boxes = _boxes(1, 0, 9, 100) + _boxes(2, 0, 9, 200)
+    assert _score(boxes, None, {1: [(0, "ana")], 2: [(0, None)]})["people_listed"] == 1
+
+
+def test_boxes_that_share_exactly_the_limit_are_the_same():
+    half = [row | {"x2": 110.0} for row in _boxes(5, 0, 9, 100)]  # 10 of the listed one's 20 px
+    assert _score(half, None, {1: [(0, "ana")]}, _boxes(1, 0, 9, 100))["named"] == 1.0
+
+
 @pytest.mark.parametrize("run", [[], _boxes(5, 0, 9, 400)])
 def test_a_run_with_nobody_named_has_no_figures_per_person(run):
     score = _score(run, None, {1: [(0, "ana")]}, _boxes(1, 0, 9, 100))
@@ -323,11 +361,11 @@ def _set_last(ws, key: str, stages=("players", "linking")) -> None:
     (ws.runs_dir / "latest.json").write_text(json.dumps({s: f"{s}/{key}" for s in stages}))
 
 
-def _run_command(tmp_path) -> list[str]:
+def _run_command(tmp_path, *options: str) -> list[str]:
     from scout_amador.cli.main import app
 
     before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
-    result = CliRunner().invoke(app, ["score-players", "clip1"])
+    result = CliRunner().invoke(app, ["score-players", "clip1", *options])
     assert result.exit_code == 0, result.output
     assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before
     assert not any(name in result.output.lower() for name in ("ana", "bia", "caio"))
@@ -359,6 +397,31 @@ def test_the_command_lists_changes_and_wrong_joins(game, tmp_path):
         "joins: 1 right, 1 wrong, 0 not judged",
         "  #2 -> #3, from 1.9 to 2.2 s",
     ]
+
+
+@pytest.mark.parametrize(
+    ("run", "setting", "without", "line"),
+    [
+        (
+            "own",
+            "min_stretch_s: 2.5",  # both people of tracklet 1 are there for 2 s
+            "changes of person inside a tracklet: 1",
+            "changes of person inside a tracklet: 0",
+        ),
+        (
+            "new",
+            "same_box_iou: 0.95",  # its boxes share 19/21 with the listed ones
+            "people: 3 of 3 found",
+            "people: 0 of 3 found",
+        ),
+    ],
+)
+def test_the_command_uses_the_settings_of_config(game, tmp_path, run, setting, without, line):
+    _set_last(game, run)
+    settings = tmp_path / "settings.yaml"
+    settings.write_text(f"scoring:\n  {setting}\n")
+    assert without in _run_command(tmp_path)
+    assert line in _run_command(tmp_path, "--config", str(settings))
 
 
 def test_the_command_shows_a_dash_for_no_figure(game, tmp_path):
@@ -479,6 +542,14 @@ def test_the_command_scores_the_cut_tracklets_and_lists_wrong_cuts(game, tmp_pat
         "  #15 -> #16 at 1.2 s",
         "joins: 2 right, 0 wrong, 0 not judged",
     ]
+
+
+def test_the_command_says_that_a_run_had_nothing_to_cut(game, tmp_path):
+    boxes, players = _second_run()
+    _save_run(game, "whole", table("tracklets", boxes), players)
+    _save_cuts(game, "whole", table("tracklets", boxes), [])
+    _set_last(game, "whole", stages=("players", "cuts", "linking"))
+    assert "cuts where the shirt changes colour: 0 right, 0 wrong, 0 not judged" in _run_command(tmp_path)
 
 
 def test_the_list_still_names_its_own_run_after_the_cuts(game):

@@ -68,6 +68,15 @@ def test_a_player_has_the_known_team_of_any_of_their_tracklets(config):
     assert kinds == ["pass_candidate", "possession_change"]
 
 
+def test_a_player_has_the_team_that_only_a_later_tracklet_knows(config):
+    teams = {1: "uncertain", 2: "red", 3: "red"}
+    frames = by_frame([1] * 5 + [2] * 5 + [3] * 5)
+    found = possessions(frames, config, teams, joined={2: 1})
+    assert found.select("player_id", "team").rows() == [(1, "red"), (3, "red")]
+    kinds = candidate_events(found, frames, config.events)["type"].to_list()
+    assert kinds == ["pass_candidate"]
+
+
 def _player(tid, foot_x, frame=0):
     box = {"x1": foot_x - 20, "y1": 100, "x2": foot_x + 20, "y2": 200}
     place = {"foot_x": foot_x, "foot_y": 200, "score": 0.9, "state": "detected"}

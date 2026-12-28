@@ -49,6 +49,11 @@ def test_a_corrected_event_stays_reviewed_when_the_stages_run_again(video, tmp_p
         "blue",
         State.REVIEWED.value,
     )
+    # The gap is measured again, and what the engine doubted no longer counts.
+    assert 0 < candidate["ball_visible_in_gap"] < 1
+    assert event["gap_s"] == pytest.approx(candidate["gap_s"])
+    assert event["ball_visible_in_gap"] == pytest.approx(candidate["ball_visible_in_gap"])
+    assert (event["confidence"], event["flags"]) == ("high", "")
 
     # Settings that leave no candidate at all still keep the person's answer.
     settings = {"possession": {"max_distance": 0.01, "in_box_distance": 0.02}}
@@ -130,6 +135,31 @@ def test_a_corrected_event_follows_its_people_when_their_numbers_change(ball_sce
     assert (first["from_player"], first["to_player"]) == (0, 1)
     assert (second["from_player"], second["to_player"]) == (1, 2)
     assert (second["type"], second["state"]) == ("turnover", "reviewed")
+
+
+def test_answers_about_a_joined_player_use_the_player_not_the_tracklet(video, tmp_path, monkeypatch):
+    from test_linking_stage import SceneWithBall
+
+    # The person at x=100 comes back at 140 as tracklet 2, which linking joins to player 1.
+    monkeypatch.setattr(detect, "make_detector", lambda *a: SceneWithBall([280.0, 100.0], [140.0, 280.0]))
+    game = register(tmp_path / "data", "scene", video, "clip")
+    run_pipeline(DEFAULT_STAGES, game, load_config())
+    linked = {r["tracklet_id"]: r["player_id"] for r in table_of(game, "linking", "tracklet_players")}
+    assert linked == {0: 0, 1: 1, 2: 1}
+    [found] = table_of(game, "events", "events")
+    assert (found["from_player"], found["to_player"]) == (0, 1)
+
+    times = {"start": found["time_s"], "end": found["time_s"] + found["gap_s"], "xs": (280.0, 140.0)}
+    before = event("possession_change", teams=("uncertain", "uncertain"), **times)
+    after = event("turnover", **times)
+    corrections.append(game.corrections_path, "event", [{"before": before, "after": after}])
+    run_pipeline(DEFAULT_STAGES, game, load_config())
+    [fixed] = table_of(game, "events", "events")
+    assert (fixed["from_player"], fixed["to_player"], fixed["state"]) == (0, 1, "reviewed")
+
+    corrections.append(game.corrections_path, "event", [{"before": after, "after": None}])
+    run_pipeline(DEFAULT_STAGES, game, load_config())
+    assert table_of(game, "events", "events") == []
 
 
 @pytest.mark.parametrize(
@@ -302,6 +332,22 @@ def test_corrected_then_rejected_is_gone_and_can_come_back():
     assert corrected_events(made, (CANDIDATE, moved), (moved, None)) == []
     back = corrected_events(made, (CANDIDATE, None), (CANDIDATE, event()))
     assert back == [(0.9, "turnover", (0, 1), "reviewed")]
+
+
+def test_an_event_moved_to_other_seconds_still_answers_its_candidate():
+    moved = event(start=3.0, end=3.5)
+    rows = corrected_events([candidate(0.9, 1.5, (0, 1))], (CANDIDATE, moved))
+    assert rows == [(3.0, "turnover", (0, 1), "reviewed")]
+
+
+@pytest.mark.parametrize(("people", "count"), [((300.0,), 1), ((100.0, 50.0), 0)])
+def test_a_rejection_of_people_who_are_not_tracked_is_counted(people, count):
+    line = {"at": "now", "kind": "event", "before": CANDIDATE, "after": None}
+    said = corrections.read_events([line], ["red", "blue"])
+    frames = FRAMES.with_columns(tracklet_id=None, ball_visible=True)
+    player_of = {i: i for i in range(len(people))}
+    _, unplaced = correct_events(table("events"), said, boxes(*people), player_of, frames)
+    assert unplaced == count
 
 
 def test_neighbouring_reviewed_events_that_overlap_both_stay():

@@ -17,6 +17,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, task-evidence, progress, lint, format, test. No failing test comes first, because today's code is right. While planning, a draft of these tests passed on it and caught every wrong version. Older tests already caught two of them: a pipeline that gives no teams, and a split that compares files by name only.
 
-**State:** planned. Next is the developer.
+**State:** the tests are written and pass, and each of the 28 wrong versions fails at least one: [evidence](evidence/T127.md). No product code changed. Next is the review.
 
 **Blockers:** none. Flexus lets only a person change a row of FINDINGS.md, so the user marks the ten rows as `virou T127` after the run.

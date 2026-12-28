@@ -213,6 +213,17 @@ def test_every_file_a_video_replaced_stays_in_the_list(root: Path):
     assert prints[0] == fingerprint(video)  # the one that is there comes first
 
 
+def test_a_renamed_file_is_the_same_video_under_its_new_name(root: Path):
+    _split(root)
+    video = root / "incoming" / HOLDOUT / "GOPR0001.MP4"
+    video.rename(video.with_name("GOPR0002.MP4"))
+    places, said = _split(root)
+    assert places == PLACES
+    [file] = next(g["files"] for g in _saved(root)["games"] if g["id"] == HOLDOUT)
+    assert file["path"] == f"incoming/{HOLDOUT}/GOPR0002.MP4"
+    assert "missing" not in said and "replaced" not in said
+
+
 # Games that are never holdout
 
 
@@ -264,6 +275,22 @@ def test_no_incoming_or_no_game_or_too_few_is_refused(tmp_path: Path):
     with pytest.raises(ScoutError, match="too few games"):
         _split(tmp_path)
     assert not (tmp_path / "registry.json").exists()
+
+
+def test_too_few_games_for_holdout_is_refused(root: Path):
+    # Four may be holdout, and the other nine are enough for tune and train.
+    with pytest.raises(ScoutError, match="too few games"):
+        _split(root, never_holdout=GAMES[:9])
+    assert not (root / "registry.json").exists()
+
+
+def test_a_tune_that_grew_past_the_saved_games_is_refused(root: Path):
+    # Saved games keep their places, so tune stays at five while train still has three.
+    _split(root)
+    before = (root / "registry.json").read_bytes()
+    with pytest.raises(ScoutError, match="too few games"):
+        _split(root, tune=6)
+    assert (root / "registry.json").read_bytes() == before
 
 
 def test_the_same_video_in_two_games_is_refused(root: Path):

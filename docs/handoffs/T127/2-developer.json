@@ -1,0 +1,82 @@
+{
+  "version": "0.4.0",
+  "task": "T127",
+  "role": "developer",
+  "summary": "14 new tests, and new checks in 5 existing ones, cover the ten findings. Each of the 28 wrong versions, tried alone in a scratch copy, failed at least one test. All pass on today's code and showed no defect, so src/ and configs/ are unchanged. The six test modules pass whole.",
+  "evidence": [
+    "docs/evidence/T127.md"
+  ],
+  "decisions": [
+    "The wrong version without teams in the pipeline is caught by test_corrected_teams_reach_possession_and_events, which already existed, so nothing was added for it",
+    "The command with --config is also run without it in the same test, so the changed line can only come from the setting"
+  ],
+  "deviations": [],
+  "components": [],
+  "tests_added": [
+    {
+      "path": "tests/test_events.py",
+      "symbols": [
+        "test_a_player_has_the_team_that_only_a_later_tracklet_knows"
+      ]
+    },
+    {
+      "path": "tests/test_corrections.py",
+      "symbols": [
+        "test_answers_about_a_joined_player_use_the_player_not_the_tracklet",
+        "test_an_event_moved_to_other_seconds_still_answers_its_candidate",
+        "test_a_rejection_of_people_who_are_not_tracked_is_counted"
+      ]
+    },
+    {
+      "path": "tests/test_cuts.py",
+      "symbols": [
+        "test_the_stage_counts_time_at_the_clips_own_frame_rate"
+      ]
+    },
+    {
+      "path": "tests/test_player_score.py",
+      "symbols": [
+        "test_a_join_is_judged_by_who_the_first_tracklet_ends_with",
+        "test_what_stays_of_a_tracklet_with_only_short_stretches",
+        "test_a_person_nobody_could_name_is_not_a_listed_one",
+        "test_boxes_that_share_exactly_the_limit_are_the_same",
+        "test_the_command_uses_the_settings_of_config",
+        "test_the_command_says_that_a_run_had_nothing_to_cut"
+      ]
+    },
+    {
+      "path": "tests/test_split.py",
+      "symbols": [
+        "test_a_renamed_file_is_the_same_video_under_its_new_name",
+        "test_too_few_games_for_holdout_is_refused",
+        "test_a_tune_that_grew_past_the_saved_games_is_refused"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_events.py",
+      "reason": "One new test for T212/5#R1. No existing test changed"
+    },
+    {
+      "path": "tests/test_corrections.py",
+      "reason": "Three new tests for T404/5#R1 and T404/5#R2, and checks of the gap, visibility, confidence and flags in test_a_corrected_event_stays_reviewed_when_the_stages_run_again. No assertion was removed"
+    },
+    {
+      "path": "tests/test_cuts.py",
+      "reason": "One new test, two new cases, a check of 0.28 s at 25 fps and three more colour settings, for T216/4#R1 and T216/4#R2. The body of the two_shirts fixture is now the function shirts, and the fixture gives the same clip. No assertion was removed"
+    },
+    {
+      "path": "tests/test_player_score.py",
+      "reason": "Six new tests for T216/4#R3, T214/4#R1 and T214/4#R3. _run_command takes more options and checks the same as before. No existing test changed"
+    },
+    {
+      "path": "tests/test_split.py",
+      "reason": "Three new tests for T107/7#R2. No existing test changed"
+    },
+    {
+      "path": "tests/test_moments.py",
+      "reason": "Two checks of what the command prints in test_a_train_game_gives_four_one_second_bursts, for T109/4#R1. No assertion was removed"
+    }
+  ]
+}

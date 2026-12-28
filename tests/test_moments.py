@@ -76,6 +76,8 @@ def test_a_train_game_gives_four_one_second_bursts(tmp_path, monkeypatch):
     assert [c.id for c in clips] == [f"{GAME}-{first:06d}" for first in (105, 345, 585, 825)]
     assert all(c.info.frames == 30 for c in clips)
     assert numbers(clips[0]) == list(range(105, 135))
+    assert all(c.id in result.output for c in clips)
+    assert f"{GAME} is train: 4 clips of 1 s, 4 new" in result.output
 
 
 @pytest.mark.parametrize("place", ["tune", "holdout"])
