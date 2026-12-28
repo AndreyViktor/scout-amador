@@ -1,0 +1,56 @@
+{
+  "version": "0.4.0",
+  "task": "T126",
+  "role": "developer",
+  "summary": "Both notebooks pick a new output folder at each training, and the last cell reads that one. scout games split lists the videos that are now in another game's folder and says what to do. The evidence of T124 is corrected.",
+  "evidence": [
+    "docs/evidence/T126.md"
+  ],
+  "decisions": [
+    "As planned: the split still refuses moved videos, and one message lists them all, with the fingerprint of each entry to remove",
+    "The check for repeated videos is one helper, used first on what is on the disk and last on the whole registry, so both refusals keep today's message",
+    "The 6 s trial of T124's script was run six times: no folder stayed in 1 run, one in 3, both in 2, and each one that stayed was named",
+    "Recovery: the gate progress took T126's own section for one of T124, whose ID was in its title. T124 has no section in docs/PROGRESS.md, so nothing was moved to the history: the title no longer names T124, and nothing else changed"
+  ],
+  "deviations": [],
+  "components": [
+    {
+      "path": "src/scout_amador/pipeline/split.py",
+      "symbols": [
+        "_refuse_shared_videos",
+        "_refuse_repeated",
+        "_refuse_moved"
+      ]
+    },
+    {
+      "path": "notebooks/train_rfdetr.ipynb",
+      "symbols": [
+        "OUT"
+      ]
+    },
+    {
+      "path": "notebooks/train_wasb.ipynb",
+      "symbols": [
+        "OUT"
+      ]
+    }
+  ],
+  "tests_added": [
+    {
+      "path": "tests/test_split.py",
+      "symbols": [
+        "test_a_video_moved_under_another_name_is_refused_until_it_is_put_back"
+      ]
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_training.py",
+      "reason": "_run_as_colab replaces {OUT}, because the notebook's training line now ends in it instead of a fixed folder. Nothing it checks changed"
+    },
+    {
+      "path": "tests/test_split.py",
+      "reason": "adds the case of one video moved to another game's folder under another name, refused until it is put back. The other tests are unchanged"
+    }
+  ]
+}

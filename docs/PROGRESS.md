@@ -2,7 +2,7 @@
 
 Flexus keeps the plan and result of the task it is on here. Where the project stands is in [status.md](status.md).
 
-## T126: two fixes and a correction of T124's evidence
+## T126: a second training on Colab, and swapped videos
 
 **Goal:** the open findings T301/6#R2, T124/4#R1 and T124/4#R2 are dealt with. The full plan is in [the handoff](handoffs/T126/1-technical_planner.json).
 
