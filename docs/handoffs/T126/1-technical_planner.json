@@ -1,0 +1,179 @@
+{
+  "version": "0.4.0",
+  "task": "T126",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "T301/6#R2: a second training in one Colab session can't bring back the first one's weights, whether the second one ends, crashes or is refused, and without the user having to rename anything. This holds for both notebooks.",
+      "verification": "New test in tests/test_notebooks.py, for both notebooks and the three ends. It runs the code of the training cell and of the download cell twice in one session, with a fake shell and a fake google.colab. After the second training, only its own files are taken, or the download stops with FileNotFoundError. All six cases fail on today's notebooks."
+    },
+    {
+      "id": "C2",
+      "criterion": "T124/4#R1: after two videos of the same name are swapped between their games' folders, scout games split says that each video was in the other game before, which entries to remove from registry.json, and when to put the videos back instead. Doing what it says makes the split work.",
+      "verification": "New test in tests/test_split.py. The error has both games' ids, both fingerprints and registry.json, and nothing is written. With those entries removed the next split passes, every place is the same, and each game has the fingerprint of the video now in its folder. It fails on today's code, whose message has no fingerprint."
+    },
+    {
+      "id": "C3",
+      "criterion": "A video that is in two folders at once is still refused as the same video twice, and what is refused today is still refused.",
+      "verification": "test_the_same_video_in_two_games_is_refused and the rest of tests/test_split.py pass unchanged. A new case has one fingerprint saved under two games and in neither folder: still refused."
+    },
+    {
+      "id": "C4",
+      "criterion": "T124/4#R2: the evidence of T124 is right about the folders that stay when a process writes for 6 s.",
+      "verification": "Read docs/evidence/T124.md against several runs of its real.py: the row says that how many folders stay changes from run to run, none, one or both, and that each one that stays is named. It must not say 'one or both': none stayed in 2 of the planner's 5 runs."
+    },
+    {
+      "id": "C5",
+      "criterion": "The docs say what the code and the notebooks now do.",
+      "verification": "Read docs/stage-contracts.md (The split), docs/evidence/T305.md (Limits), the text cells of both notebooks and docs/status.md. No text still asks to rename the folder. docs/evidence/T126.md has the results and the three rows for the user. The task-evidence, progress, lint, format and test gates pass."
+    }
+  ],
+  "steps": [
+    "Tester, C1: tests/test_notebooks.py, parametrized by notebook and by how the second training ends. Read the code cells with json. Find the training cell by 'scout train' and the download cell by 'files.download'. Replace /content with tmp_path. Turn each line that starts with ! into a call of a fake shell with an f-string, as IPython fills {OUT}, and exec both cells in one dict.",
+    "Tester, C1: the fake shell takes the last word as the output folder. If the folder exists it does nothing, as scout train refuses it. 'trains' makes the folder with the three files, whose content says which training it was. 'crashes' makes it empty. 'refused' makes nothing. The fake files.download raises FileNotFoundError for a missing file, as Colab's does.",
+    "Tester, C2: in tests/test_split.py use the root fixture, _split and _saved. Split, swap the contents of the GOPR0001.MP4 of HOLDOUT and TRAIN, and split again. Check the message and that registry.json has the same bytes, remove from it the entries whose fingerprints the message gives, and split once more.",
+    "Developer, C1: in the training cell of both notebooks, before the ! line, give OUT the first name that doesn't exist: n = 1, then while os.path.exists(OUT := f\"/content/rfdetr-small-ball-{n}\"): n += 1, and wasb-ball for the other. The ! line ends in {OUT}. The download cell of train_rfdetr.ipynb reads f\"{OUT}/{name}\", as the one of WASB does.",
+    "Developer, C1: change the text above the training cells. Each run gets a new folder, so training again, also after a crash, is only running this cell and then the last one. If the last cell can't find a file, the training didn't end. Keep the notes on memory and on MPLBACKEND.",
+    "Developer, C1: in tests/test_training.py, _run_as_colab replaces {OUT} instead of /content/rfdetr-small-ball, as test_the_notebooks_own_line_trains in tests/test_wasb_training.py does. Declare it in test_changes.",
+    "Developer, C2 and C3: _refuse_shared_videos also gets `found`, what is on the disk. First, a fingerprint in two folders, or twice in one, is refused as today. Then every saved file that is gone from its game and is now in another game's folder goes in one message. Then a fingerprint left under two games with no file there is refused as today.",
+    "Developer, C2: for each video the message gives the path where it is, the game that had it, and the fingerprint to remove from that game's files in registry.json. It ends with the choice: remove the entries if the videos were in the wrong folders before, or else put the videos back.",
+    "Developer, C4: correct the 6 s row of the table in docs/evidence/T124.md. In its Limits, the line about a video in the wrong game's folder can say that the message now says what to remove (T126).",
+    "Developer, C5: docs/stage-contracts.md (The split: a video that moved to another game's folder), the limit in docs/evidence/T305.md that asks for a new name, docs/evidence/T126.md, the row in docs/TASKS.md, docs/status.md and docs/PROGRESS.md."
+  ],
+  "files": [
+    {
+      "path": "notebooks/train_rfdetr.ipynb",
+      "symbols": [],
+      "reason": "C1: the folder's name is in two cells, and a second training needs a rename"
+    },
+    {
+      "path": "notebooks/train_wasb.ipynb",
+      "symbols": [
+        "OUT"
+      ],
+      "reason": "C1: if OUT isn't renamed, the second training is refused and the last cell downloads the first one's weights"
+    },
+    {
+      "path": "src/scout_amador/pipeline/split.py",
+      "symbols": [
+        "split_games",
+        "_refuse_shared_videos"
+      ],
+      "reason": "C2 and C3"
+    },
+    {
+      "path": "tests/test_notebooks.py",
+      "symbols": [],
+      "reason": "RED of C1, for both notebooks",
+      "new": true
+    },
+    {
+      "path": "tests/test_split.py",
+      "symbols": [
+        "root",
+        "_split",
+        "_saved"
+      ],
+      "reason": "RED of C2, and the new case of C3"
+    },
+    {
+      "path": "tests/test_training.py",
+      "symbols": [
+        "_run_as_colab"
+      ],
+      "reason": "The training line now ends in {OUT}. The developer changes it together with the notebook"
+    },
+    {
+      "path": "docs/evidence/T124.md",
+      "symbols": [],
+      "reason": "C4"
+    },
+    {
+      "path": "docs/evidence/T305.md",
+      "symbols": [],
+      "reason": "Its limit says that the next training needs a new name, as the notebook says"
+    },
+    {
+      "path": "docs/evidence/T126.md",
+      "symbols": [],
+      "reason": "What was checked, limits, and the three rows for the user",
+      "new": true
+    },
+    {
+      "path": "docs/stage-contracts.md",
+      "symbols": [],
+      "reason": "The split: what happens when a video is moved to another game's folder"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "State and evidence link of T126"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "T126 is no longer next. The user's step in FINDINGS.md also covers its three rows"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task"
+    }
+  ],
+  "patterns": [
+    "notebooks/train_wasb.ipynb: OUT is named in the training cell and read by the download cell",
+    "tests/test_wasb_training.py: test_the_notebooks_own_line_trains replaces {OUT} in the notebook's line",
+    "tests/test_split.py: test_a_registry_that_cannot_be_read_stops_everything_and_stays checks that a refusal writes nothing",
+    "docs/evidence/T125.md and T124.md: 'Rows to mark in FINDINGS.md'"
+  ],
+  "constraints": [
+    "Notebooks keep no outputs and no execution_count, and nothing in their code sends anything out of the session: tests check both",
+    "Change only the cells concerned, so that the notebooks' diff stays small: keep the JSON's indent and final newline",
+    "In train_wasb.ipynb, /content/wasb-ball must stay once in the code, and the download line as it is: a test checks both",
+    "Only one line of code in each notebook may have 'scout train' in it: the tests find the line by that",
+    "Never read or change the real data/registry.json, nor say in the repo which real games are holdout or tune",
+    "Don't touch docs/FINDINGS.md: only the reviewer adds rows, and only a person changes one"
+  ],
+  "dependencies": [
+    "T124 and T301 are DONE",
+    "No new package"
+  ],
+  "decisions": [
+    "The training cell picks the folder itself. Naming it once isn't enough: if the user forgets to rename it, the second training is refused, the cells after it still run, and the last one downloads the first weights",
+    "A number and not the time of day: two quick runs never share a name, and the test needs no clock",
+    "The swap is refused with a message, not accepted, as the finding suggests. Accepting it would let a holdout video become a train one without the user deciding it",
+    "One message lists every moved video. A swap has two, and naming one at a time would make the user edit registry.json twice",
+    "No option or command to edit the registry: the criterion asks for the message only",
+    "No ADR: the rule of the split in ADR-023 doesn't change"
+  ],
+  "test_strategy": [
+    "While planning, a draft of the tests of C1 and C2 failed on today's code (7 of 7) and passed with a draft of the changes. The rest of tests/test_split.py passed with it too",
+    "RED: the tester's tests of C1 and C2. The new case of C3 passes on today's code, so it isn't part of the RED",
+    "With the notebook changed, test_the_notebooks_training_gives_weights_that_bench_loads fails until _run_as_colab replaces {OUT}. It takes about 20 s, and runs on this Mac because the training packages and the stock weights are there",
+    "Affected modules: test_split, test_notebooks, test_training and test_wasb_training. None needs a port or the Mac's video encoder"
+  ],
+  "edge_cases": [
+    "The second training is refused before it makes its folder, for example for a bad setting: OUT names a folder that doesn't exist, and the download stops",
+    "A video moved to another game's folder without a swap, or under another name: the same message, with one entry",
+    "A swap back to where the videos were in the registry: accepted, with nothing to remove",
+    "A game left with no files in registry.json after the user removes its entry: it loads, and keeps its place",
+    "A game with two entries for one path, after a replaced video: only the fingerprint says which to remove"
+  ],
+  "invariants": [
+    "A refused split writes nothing",
+    "One fingerprint is never saved under two games",
+    "A game's place never changes",
+    "scout train still refuses an output folder that exists"
+  ],
+  "out_of_scope": [
+    "Running the notebooks on Colab: T303 and T306",
+    "The other open rows of docs/FINDINGS.md, T301/6#R3 included",
+    "The names that the browser gives to files downloaded twice, such as weights (1).pth",
+    "Unpacking a new set over an older one in the same session"
+  ],
+  "risks": [
+    "That Colab's files.download raises FileNotFoundError for a missing file is from memory of google.colab, which isn't installed here. If it only warned, the first weights still couldn't come back, because their folder isn't the one asked for",
+    "After the user removes an entry, what was made from that video counts as the other game's. That is right if the video was in the wrong folder, and wrong if they removed it by mistake. The message has to give both choices"
+  ]
+}
