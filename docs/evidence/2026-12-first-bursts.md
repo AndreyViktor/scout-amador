@@ -42,7 +42,7 @@ The same day, with the code from after T119. Costs are at list price.
 | Frames | 600 | 4,500 |
 | Frames with a position | 498 | 3,898 |
 | Price, whole and per 100 frames | $9.30, $1.55 | $15.87, $0.35 |
-| Reviewed by the user | All 20 | Not yet |
+| Reviewed by the user | All 20 | All 10, by 2026-12-27 |
 
 - **In the 20 bursts the user changed 34 of 600 frames** and moved no position. Four frames marked hidden show the ball. One whole burst, `2026-07-15-048519`, is hidden and not out of the image.
 - **In all 50 reviewed bursts,** 49 of 1,500 frames changed (3.3%), none of the 1,131 drafted positions moved, and 1,150 frames show the ball.
@@ -50,13 +50,42 @@ The same day, with the code from after T119. Costs are at list price.
 - **A long clip costs less per frame** than a burst, and less than clip01 did.
 - **Twelve frames of each tune draft were looked at, enlarged.** Most marks are on the ball. In one clip, at frames 0 and 190, no ball could be seen under the mark.
 
+## The tune clips, reviewed
+
+2026-12-27. The user reviewed all 4,500 frames, nine of the ten clips with the page of [T123](T123.md). The ball is visible in 3,991, hidden in 509 and never out of the image.
+
+| The draft said | The review says | Frames |
+|---|---|---|
+| Hidden | Visible | 91 |
+| Out of the image | Hidden | 164 |
+| Out of the image | Visible | 9 |
+| Visible | Hidden | 7 |
+| Visible | Visible, at another place | 7 |
+| **Changed** | | **278 (6.2%)** |
+
+- **One clip has 178 of the changes:** its draft says that the ball is out of the image for the last 5 s, and the user says hidden. Two clips have no change.
+- **The draft again gives up too early:** 91 of the 429 frames it marked hidden show the ball (21%), 59 of them in one clip.
+- **The seven positions moved** are at most 9 px away, inside the 20 px that count as a hit.
+
+### Zones
+
+Claude named [the zones](../evaluation.md#zones) from the reviewed positions and a picture every half second. **The user hasn't checked them.** The borders are off by a few frames at most where the ball leaves the ground, and "middle" and "far sideline" meet at a height in the image, not at a line on the pitch.
+
+| Zone | Frames | Ball visible | Games |
+|---|---|---|---|
+| Far sideline | 1,410 | 1,277 | 5 |
+| Goalmouth | 911 | 807 | 5 |
+| Middle | 805 | 765 | 5 |
+| Near camera | 772 | 589 | 3 |
+| In the air | 602 | 553 | 5 |
+
 ## What the rest would use
 
 The fifty bursts cost $22.92 at list, $0.46 a burst. At that price, the 94 train bursts left cost about $43. By the estimate of T112 that is 1.2 limits of 5 hours. The user's own meter, which also counted other work, gives at most 2.7.
 
-The 10 holdout clips, if they cost what the tune clips did: about $16.
+The 10 holdout clips were drafted on 2026-12-26 for $14.76 and wait for a review. Two more train bursts were drafted that day, for $0.89.
 
 ## Limits
 
 - **The review started from the draft,** and one key accepts a whole burst. An error of a few pixels could go unnoticed, so "none moved" doesn't measure the precision of the positions.
-- **No draft of a tune clip has been compared with a review yet.**
+- **The zones of the tune clips** are Claude's, and only a few frames of each clip were looked at to name them.

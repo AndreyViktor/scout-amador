@@ -44,7 +44,7 @@ The last two steps of [the plan](plans/attack-clips.md#steps).
 | T111 | DONE | – | `scout draft <clip>` runs Opus in an empty workspace, with [the command that worked](evidence/2026-12-opus-drafting.md#the-command-that-worked) and a prompt that states [the format](stage-contracts.md#draft-import), then imports the result. It takes several clips, and skips those already drafted | Tests with a fake `claude` cover a good draft, a bad one, and a run that stops partway. [Evidências](evidence/T111.md) |
 | T112 | DONE | T111 | A few test drafts on the user's Claude subscription, of clip01, and how much of the limit a clip uses | Evidence says how well the draft matches clip01's labels, and what share of the limit it used. [Evidências](evidence/T112.md) |
 | T113 | DONE | T110, T112 | Draft 50 training bursts in batches that fit the limit, and review them: enough for [the first training](decisions/026-first-training-set.md) | Every one of the 50 is reviewed. [Evidências](evidence/2026-12-first-bursts.md) |
-| T114 | BLOCKED | T110, T112 | [AGUARDA_HUMANO] Draft and review the holdout clips | Every frame is reviewed, and [the zones](evaluation.md#zones) are named |
+| T114 | BLOCKED | T110, T112 | [AGUARDA_HUMANO] Review the holdout clips. All 10 are drafted | Every frame is reviewed, and [the zones](evaluation.md#zones) are named |
 | T115 | DONE | – | `scout export` to COCO, for box detectors. Labels hold the ball's centre but not its size, so settle which box to write | clip01 exports, and a COCO reader finds the ball where the labels say. [Evidências](evidence/T115.md) |
 | T116 | DONE | T115 | `scout export` to WASB's format | WASB's own reader finds the ball where the labels say. [Evidências](evidence/T116.md) |
 | T117 | DONE | – | A speed test for an L4 that takes about 5 minutes: half precision, batching, TensorRT, and whether the GPU waits for frames | It runs on the Mac with what the Mac supports, and writes one table of results. [Evidências](evidence/T117.md) |
@@ -62,7 +62,7 @@ E0 to E2 are in [the table of experiments](roadmap.md#ball-experiments). A chang
 
 | ID | State | Depends on | Delivery | Done when |
 |---|---|---|---|---|
-| T201 | BLOCKED | T110, T112 | [AGUARDA_HUMANO] E0: draft and review the tune clips, with hidden frames marked | Every frame is reviewed, and [the zones](evaluation.md#zones) are named |
+| T201 | DONE | T110, T112 | E0: draft and review the tune clips, with hidden frames marked | Every frame is reviewed, and [the zones](evaluation.md#zones) are named. [Evidências](evidence/2026-12-first-bursts.md#the-tune-clips-reviewed) |
 | T202 | DONE | – | `scout bench` scores a tracker too, with the share of frames where it says "unavailable" | Today's baseline has a score on clip01, by zone. [Evidências](evidence/T202.md) |
 | T203 | DONE | T202 | The offline path search as a function, starting from [the lab's code](evidence/2026-12-ball-experiments.md#the-path-search) and vectorised with NumPy. It can answer "unknown" ([ADR-007b](decisions/007b-offline-ball-tracking.md)) | On clip01's saved candidates its recall is in the lab's range, and long gaps stay open. [Evidências](evidence/T203.md) |
 | T204 | DONE | T001, T203 | The `ball` stage uses it. Filled positions are `inferred`, and the stage's version goes up. `scout attacks` uses the same stage with fewer looks per second, so it changes too | On go010934 no goal loses its clip, and a full game's candidates take minutes. [Evidências](evidence/T204.md) |

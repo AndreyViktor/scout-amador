@@ -14,7 +14,7 @@ Whole games are split before any labelling: **5 tune, 5 holdout, and all the oth
 
 ## Zones
 
-Report every ball result by zone, never only as an average. In a labelled clip, zones are named time ranges in `labels/meta.json`, such as "far sideline", "in the air", "goalmouth" and "near camera".
+Report every ball result by zone, never only as an average. In a labelled clip, zones are named time ranges in `labels/meta.json`, such as "far sideline", "in the air", "goalmouth", "middle" and "near camera".
 
 ## Ball
 
