@@ -1,0 +1,70 @@
+{
+  "version": "0.4.0",
+  "task": "T125",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved, with no findings. I repeated the 24 wrong versions with my own script in a scratch copy: each fails the test that docs/evidence/T125.md names, and with no change all 16 new tests pass with none skipped. I also tried 12 wrong versions that the plan doesn't list. The new tests catch 9, and older tests catch 2: a box at the image's left edge counted as cut, and learning without net.train(). The last, EDGE_PX at 9, passes, but the finding only asks that a box 10 px away isn't cut. The heat differs from the written values by less than 0.0001 on this Mac, and by 0.0142 with the wrong mean for green, so the tolerance of 0.002 has room on both sides. The four modules pass whole, the two notebook tests in the repo itself because my copy had no notebooks. The user still has to mark the six rows of FINDINGS.md as virou T125.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_tiles.py: each of the eight wrong versions of tiles.py, tried alone in a scratch copy, fails at least one of the six new tests of the join. The mirror case, a box at the image's left edge counted as cut, fails the older test_a_box_at_the_images_own_edge_is_not_cut"
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_tiles.py: test_a_tiled_model_with_a_crop_gets_both goes through make_detector and fails when it returns the Tiles without CropTop. It checks the box, the shape of the three images and describe()"
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "tests/test_wasb.py: the heat test ran, not skipped, and fails with each of the five changes of the plan. It also fails with a wrong spread of the colours, and without the ReLU of the basic block or of the stage. test_code_in_a_weights_file_never_runs fails with weights_only=False, and shows that its file is armed"
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "tests/test_bench.py and tests/test_wasb.py: a crop of 0 given to Wasb, MIN_HEAT 0.45 and no division by 3 each fail their own test. So do MIN_HEAT 0.03 and a describe() that gives a crop of 0"
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "tests/test_wasb_training.py: test_it_learns_from_train_and_checks_with_valid fails with the two sides swapped, and also when valid/ is added to the images to learn from"
+    },
+    {
+      "criterion": "C6",
+      "status": "proven",
+      "evidence": "tests/test_wasb_training.py: the five wrong versions of the plan each fail their test. So do shuffling the samples that check, mirroring every sample, and mirroring the images without their heat"
+    },
+    {
+      "criterion": "C7",
+      "status": "proven",
+      "evidence": "git diff a84bcbd HEAD over src, configs, scripts and pyproject.toml is empty. docs/evidence/T125.md has 24 rows that match what I got, and the six IDs for the user to mark. The test gate passed on 4a32872"
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_bench.py",
+      "approved": true,
+      "reason": "Two tests added. _bench_wasb takes command options and more dots, and its two older callers pass frames by name with the same values. Only an out-of-date comment was removed, and no assertion changed"
+    },
+    {
+      "path": "tests/test_tiles.py",
+      "approved": true,
+      "reason": "Seven tests and an import added. Nothing that existed changed"
+    },
+    {
+      "path": "tests/test_wasb.py",
+      "approved": true,
+      "reason": "Three tests added. Nothing that existed changed"
+    },
+    {
+      "path": "tests/test_wasb_training.py",
+      "approved": true,
+      "reason": "Four tests and their imports added. Nothing that existed changed"
+    }
+  ],
+  "exception": {
+    "approved": true,
+    "reason": "The behaviour already exists and is right, so no test could fail for lack of it: the 16 new tests pass on unchanged product code. The wrong versions, which I repeated, prove that each test can fail"
+  }
+}
