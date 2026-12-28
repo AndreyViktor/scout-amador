@@ -41,6 +41,7 @@
 - The offline path search exists as a function, `best_path`. On clip01 it beats the baseline, except in the air: [check](evidence/T203.md).
 - The `ball` stage uses it, and so do `scout bench` and `scout attacks`. Short gaps are filled and marked `inferred`, and a filled position gives nobody possession. **The attack clips didn't get better:** the game of 2026-11-11 has as many goals and shots with a clip as before, and at a few looks per second the search chooses almost the same balls as the baseline: [check](evidence/T204.md).
 - The tracker can use motion blobs beside the detector's candidates, and `scout bench` compares the two by zone. **On clip01 motion helps the tracker little:** the ball is among the candidates far more often, but the search finds only a few more, none in the air, and reports many more wrong balls. The default is still the detector only: [check](evidence/T205.md).
+- **On the ten tune clips neither motion nor the roof crop goes in.** Motion adds little and is wrong more often, and the crop loses high balls. The tracker already uses nearly all that the detector gives it, so the next gain has to come from training: [numbers by zone and by game](evidence/T206.md).
 - The rule that links broken tracks exists as a function, `link_tracklets`: [a rough check](evidence/T210.md).
 - The `linking` stage uses it in every `scout run`, and saves which player each tracklet belongs to. The joins it wasn't sure about are the `id_switch` items of the review queue. The overlay shows the player's number beside the tracklet's, such as `#29 P10`: [check](evidence/T211.md).
 - Possession and events go by linked player, so a joined track no longer looks like a pass to oneself. On tabela and longer_video at every frame that changes little: [check](evidence/T212.md). A run from before this needs `scout run` again before `scout score-possession`. Detection isn't redone.
@@ -51,7 +52,7 @@
 
 ## Done for WASB (M2)
 
-- `scout bench` runs WASB next to the detector, with a name such as `wasb@900:<weights>`. No other command does. With its published weights on clip01, on the CPU, it finds fewer balls than the detector, but some in the air that the detector misses: [check](evidence/T207.md). T208 measures it on the tune clips. Those weights are [for measuring only](decisions/028-wasb-weights.md).
+- `scout bench` runs WASB next to the detector, with a name such as `wasb@900:<weights>`. No other command does. With its published weights on clip01, on the CPU, it finds fewer balls than the detector, but some in the air that the detector misses: [check](evidence/T207.md). On the tune clips it finds [far too little to be added](evidence/T208.md). Those weights are [for measuring only](decisions/028-wasb-weights.md).
 
 ## Done for corrections (M4)
 
@@ -81,11 +82,11 @@
 
 - **The user, now:** try the page of T405: `scout run tabela`, then `scout review tabela`. Only its server and its clips have tests: [what to look at](evidence/T405.md#to-try-by-hand). Timing a full game is T406, which waits for T402.
 - **The user, when possible:** the original of `GO010915.MP4`, of 2026-09-02, which [can't be read](evidence/T109.md#two-recordings-to-copy-again). OneDrive has the same size, so copying it again won't help. 2026-09-23 has two frame rates. Both games are train, and are left out of the cutting for now.
-- **Claude, next:** T206. The 10 tune clips are [reviewed and have zones](evidence/2026-12-first-bursts.md#the-tune-clips-reviewed), so motion and the roof crop can be measured on them. It needs `data/` and the Mac's GPU, so it isn't for Flexus.
+- **The user, next:** T215, setting DP-03, the ball recall that ends M3. The numbers to set it from are [today's, by zone and by game](evidence/T206.md). The first training (T303) waits for it, and for a paid Colab.
 - **The user, before T313:** T114. The 10 holdout clips are drafted and wait for a review.
 - **Nothing to do for the training bursts:** 50 are [reviewed](evidence/2026-12-first-bursts.md#the-second-batch-and-the-tune-clips), and the first training [uses those](decisions/026-first-training-set.md). The other 94 (T121) wait for its result.
 - **The user, after T124 is approved:** mark its eight rows in [FINDINGS.md](FINDINGS.md) as `virou T124`: [which ones](evidence/T124.md#rows-to-mark-in-findingsmd). Flexus lets only a person change a row.
-- **Claude, with [Flexus](flexus.md):** nothing new is ready. One test of T301 needs the training packages, which are installed on this Mac: `uv sync --group train`. A plain `uv sync`, as in `make setup`, removes them, and the test is skipped. WASB's published weights, and the first look's script, are in `data/experiments/2026-12-25-wasb-clip01/`. T104 needs the internet, so it isn't for Flexus, and matters less now that every game is on the drive.
+- **Claude, with [Flexus](flexus.md):** T125, T126 and T127, the open tests and two fixes. One test of T301 needs the training packages, which are installed on this Mac: `uv sync --group train`. A plain `uv sync`, as in `make setup`, removes them, and the test is skipped. WASB's published weights, and the first look's script, are in `data/experiments/2026-12-25-wasb-clip01/`. T104 needs the internet, so it isn't for Flexus, and matters less now that every game is on the drive.
 - **The user, before T306:** may WASB's training start from its published weights? They have no licence, and the dataset behind them is for non-commercial research only: [what was read](evidence/T207.md#licences). Today the training starts from nothing. A yes needs a small new task.
 - **The user, when possible:** run WASB on clip01 on the Mac's GPU, which also puts the result in `data/`: [the command](evidence/T207.md#limits).
 - **The user, for M1:** T118, renting an L4 for [the speed test](evidence/T117.md#for-t118).
@@ -99,13 +100,13 @@ They are in [CLAUDE.md](../CLAUDE.md#pending-decisions). None blocks attack clip
 
 | Gap | Task |
 |---|---|
-| Attack clips miss some goals and more than half of the listed shots: [numbers](evidence/T003.md). The path search [didn't change that](evidence/T204.md) | T206, then training: T303 |
+| Attack clips miss some goals and more than half of the listed shots: [numbers](evidence/T003.md). The path search [didn't change that](evidence/T204.md) | Training: T303 |
 | Attack clips have only been tried on full games at one venue. The game of 2026-09-09 is at another one, by its picture | None yet |
 | Footage must be on a local drive. All of the 2026 games are on the external one, copied from OneDrive by hand | T105 |
 | The copy of the labels on the Mac, in `../scout-amador-backup`, is made by hand | None yet |
 | Nothing has run on Linux or CUDA. The lockfile covers it, untested | T118 |
 | At a few looks per second the path search fills no gaps, and mostly picks the strongest candidate: [why](evidence/T204.md#what-the-divided-price-does) | None yet |
-| Motion candidates are saved but not used by default. With them the search [doesn't pick the ball in the air](evidence/T205.md), though it is often there | T206, T208 |
+| Motion candidates are saved but not used by default. With them the search [still misses more than half of the balls in the air](evidence/T206.md), though it is nearly always there | Try again with trained weights: T304 |
 | A wrong join hides a real pass, and nothing warns about it: [how many there are, and why](evidence/T217.md) | None yet |
 | `scout clean --remove` removes the run a list of who is who was made on, once the last run has other tracking settings. `scout score-players` then can't use the list: [limits](evidence/T214.md#limits) | None yet |
 | A wrong cut leaves one person as two players, and nothing asks about it or can undo it: [what it costs](evidence/T217.md) | None yet |

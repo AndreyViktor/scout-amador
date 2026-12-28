@@ -22,6 +22,8 @@ Don't edit an old result. Add a new file, or a dated section, when something is 
 | [T203.md](T203.md) | The offline path search on clip01, by zone and by setting |
 | [T204.md](T204.md) | The path search in the `ball` stage: attack clips before and after, clip01, and its speed |
 | [T205.md](T205.md) | Motion as a second source of candidates on clip01, by zone, and what the caps cost |
+| [T206.md](T206.md) | Today's ball tracker on the ten tune clips, by zone and by game, and what motion and the roof crop change |
+| [T208.md](T208.md) | WASB's published weights on the same clips, and the balls only it finds |
 | [T210.md](T210.md) | The linking rule on tabela and longer_video, against unreviewed drafts |
 | [T211.md](T211.md) | The linking stage on tabela and longer_video, at every frame |
 | [T212.md](T212.md) | Possession and events of tabela and longer_video by tracklet and by linked player |
