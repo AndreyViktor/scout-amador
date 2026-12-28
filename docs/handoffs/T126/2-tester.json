@@ -1,0 +1,46 @@
+{
+  "version": "0.4.0",
+  "task": "T126",
+  "role": "tester",
+  "red": {
+    "gate": "test",
+    "test": "test_a_second_training_in_one_session_takes_its_own_files_or_stops",
+    "cause": "AssertionError: assert {'weights.pth...m training 1'} == {'weights.pth...m training 2'}"
+  },
+  "tests": [
+    {
+      "path": "tests/test_notebooks.py",
+      "symbols": ["test_a_second_training_in_one_session_takes_its_own_files_or_stops"],
+      "criteria": ["C1"]
+    },
+    {
+      "path": "tests/test_split.py",
+      "symbols": ["test_videos_swapped_between_games_are_refused_and_say_what_to_do"],
+      "criteria": ["C2"]
+    },
+    {
+      "path": "tests/test_split.py",
+      "symbols": ["test_one_video_saved_under_two_games_and_in_neither_folder_is_still_refused"],
+      "criteria": ["C3"]
+    }
+  ],
+  "fixtures": [
+    {"path": "tests/test_split.py", "symbols": ["root", "_split", "_saved", "_line_with"]},
+    {"path": "tests/test_notebooks.py", "symbols": ["_Colab", "_cell", "_exec", "_take"]}
+  ],
+  "limitations": [
+    "C1 runs the notebooks' code with a fake shell and a fake google.colab. A real Colab session and a real scout train are not run here (T303, T306)",
+    "The fake files.download raises FileNotFoundError for a missing file, as the planner recalls Colab does. google.colab is not installed here, so this is not checked",
+    "The 'trains' ending makes the output folder with the three file names only, and does not check weights or metrics",
+    "C2 reads the message by fingerprint and by line: each line with a fingerprint must name the game that had the video. It does not fix the wording",
+    "The C3 case passes on today's code. It guards the developer's change and is not part of the RED",
+    "The training tests in test_training.py and test_wasb_training.py are not changed here. The new {OUT} in the training line is for the developer's _run_as_colab change",
+    "Full suite on this Mac: 12 failed and 14 errors, all in test_attacks, test_label_page, test_labels, test_clip_review and test_doubt_review, from the encoder and local-port PermissionError that AGENTS.md lists. Not run outside the sandbox, so they are not shown to fail on the base commit"
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_split.py",
+      "reason": "adds the C2 and C3 cases after test_the_same_video_in_two_games_is_refused, and imports re for the fingerprints in the message"
+    }
+  ]
+}

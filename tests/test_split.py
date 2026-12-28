@@ -6,6 +6,7 @@ train). The real dates are left out on purpose: the repo never says which real g
 """
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -271,6 +272,63 @@ def test_the_same_video_in_two_games_is_refused(root: Path):
     with pytest.raises(ScoutError, match=f"2027-01-20/GOPR0001.MP4 is the same video as .*{TRAIN}"):
         _split(root)
     assert not (root / "registry.json").exists()
+
+
+def _line_with(text: str, needle: str) -> str:
+    return next(line for line in text.splitlines() if needle in line)
+
+
+def test_videos_swapped_between_games_are_refused_and_say_what_to_do(root: Path):
+    holdout_video = root / "incoming" / HOLDOUT / "GOPR0001.MP4"
+    train_video = root / "incoming" / TRAIN / "GOPR0001.MP4"
+    _split(root)
+    holdout_print, train_print = fingerprint(holdout_video), fingerprint(train_video)
+    holdout_bytes, train_bytes = holdout_video.read_bytes(), train_video.read_bytes()
+    holdout_video.write_bytes(train_bytes)  # each video is now in the other game's folder
+    train_video.write_bytes(holdout_bytes)
+    before = (root / "registry.json").read_bytes()
+
+    with pytest.raises(ScoutError) as refused:
+        _split(root)
+
+    message = str(refused.value)
+    assert "registry.json" in message
+    assert holdout_print in message and train_print in message
+    assert HOLDOUT in _line_with(message, holdout_print)  # the entry to remove is in that game
+    assert TRAIN in _line_with(message, train_print)
+    assert "back" in message  # the other choice: put the videos back
+    assert (root / "registry.json").read_bytes() == before
+
+    # Doing what the message says: remove the entries whose fingerprints it gives, then split again.
+    given = set(re.findall(r"\b[0-9a-f]{32}\b", message))
+    saved = _saved(root)
+    for game in saved["games"]:
+        game["files"] = [f for f in game["files"] if f["fingerprint"] not in given]
+    (root / "registry.json").write_text(json.dumps(saved))
+    places, _ = _split(root)
+    assert places == PLACES
+    files = {g["id"]: [f["fingerprint"] for f in g["files"]] for g in _saved(root)["games"]}
+    assert files[HOLDOUT] == [fingerprint(holdout_video)]
+    assert files[TRAIN] == [fingerprint(train_video)]
+
+
+def test_one_video_saved_under_two_games_and_in_neither_folder_is_still_refused(root: Path):
+    _split(root)
+    holdout_video = root / "incoming" / HOLDOUT / "GOPR0001.MP4"
+    train_video = root / "incoming" / TRAIN / "GOPR0001.MP4"
+    shared = fingerprint(holdout_video)
+    holdout_video.write_bytes(b"replaced in the holdout game")  # the saved video is in neither folder now
+    train_video.write_bytes(b"replaced in the train game")
+    saved = _saved(root)
+    next(g for g in saved["games"] if g["id"] == TRAIN)["files"].append(
+        {"path": f"incoming/{TRAIN}/GOPR0001.MP4", "fingerprint": shared}
+    )
+    (root / "registry.json").write_text(json.dumps(saved))
+    before = (root / "registry.json").read_bytes()
+
+    with pytest.raises(ScoutError, match="is the same video as"):
+        _split(root)
+    assert (root / "registry.json").read_bytes() == before
 
 
 @pytest.mark.parametrize(
