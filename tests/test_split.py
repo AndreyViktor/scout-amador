@@ -312,6 +312,25 @@ def test_videos_swapped_between_games_are_refused_and_say_what_to_do(root: Path)
     assert files[TRAIN] == [fingerprint(train_video)]
 
 
+def test_a_video_moved_under_another_name_is_refused_until_it_is_put_back(root: Path):
+    _split(root)
+    before = (root / "registry.json").read_bytes()
+    video = root / "incoming" / HOLDOUT / "GOPR0001.MP4"
+    moved = root / "incoming" / TRAIN / "GO990001.MP4"
+    video.rename(moved)
+
+    with pytest.raises(ScoutError) as refused:
+        _split(root)
+    line = _line_with(str(refused.value), fingerprint(moved))
+    assert f"incoming/{TRAIN}/GO990001.MP4 was in {HOLDOUT}" in line
+    assert (root / "registry.json").read_bytes() == before
+
+    moved.rename(video)
+    places, _ = _split(root)
+    assert places == PLACES
+    assert (root / "registry.json").read_bytes() == before
+
+
 def test_one_video_saved_under_two_games_and_in_neither_folder_is_still_refused(root: Path):
     _split(root)
     holdout_video = root / "incoming" / HOLDOUT / "GOPR0001.MP4"

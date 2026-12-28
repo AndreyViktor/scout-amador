@@ -15,6 +15,6 @@ Flexus keeps the plan and result of the task it is on here. Where the project st
 
 **Checks:** diff-check, task-evidence, progress, lint, format, test.
 
-**State:** planned. Next is the failing tests.
+**State:** built, with [its evidence](evidence/T126.md). Next is the review.
 
 **Blockers:** none. Flexus lets only a person change a row of FINDINGS.md, so the user marks the three rows as `virou T126` after the run.

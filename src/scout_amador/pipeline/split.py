@@ -38,7 +38,7 @@ def split_games(root: Path, config: SplitConfig, say: Callable[[str], None] = la
         if any(f.path in paths for f in gone):
             replaced.append(game_id)
         games.append(RegisteredGame(id=game_id, place=places[game_id], files=_in_order(here, gone)))
-    _refuse_shared_videos(games)
+    _refuse_shared_videos(games, found)
     registry = Registry(games=games)
     registry.save(root)
 
@@ -71,13 +71,40 @@ def _in_order(here: list[GameFile], gone: list[GameFile]) -> list[GameFile]:
     return sorted([*here, *gone], key=lambda f: playing_order(Path(f.path).name) or last)
 
 
-def _refuse_shared_videos(games: list[RegisteredGame]) -> None:
+def _refuse_shared_videos(games: list[RegisteredGame], found: dict[str, list[GameFile]]) -> None:
     """The same video in two games could be on both sides of the split."""
+    _refuse_repeated([f for here in found.values() for f in here])
+    _refuse_moved(games, found)
+    _refuse_repeated([f for g in games for f in g.files])
+
+
+def _refuse_repeated(files: list[GameFile]) -> None:
     seen: dict[str, str] = {}
-    for f in (f for g in games for f in g.files):
+    for f in files:
         if f.fingerprint in seen:
             raise ScoutError(f"{f.path} is the same video as {seen[f.fingerprint]}")
         seen[f.fingerprint] = f.path
+
+
+def _refuse_moved(games: list[RegisteredGame], found: dict[str, list[GameFile]]) -> None:
+    """Stop if a saved video is now in another game's folder, and say what to do about all of them.
+
+    Only the user knows which folder is right, and a holdout video must not become a train one unnoticed.
+    """
+    now = {f.fingerprint: (game_id, f.path) for game_id, here in found.items() for f in here}
+    moved = [
+        f"  {now[f.fingerprint][1]} was in {g.id}: fingerprint {f.fingerprint}"
+        for g in games
+        for f in g.files
+        if f.fingerprint in now and now[f.fingerprint][0] != g.id
+    ]
+    if moved:
+        raise ScoutError(
+            "these videos are now in another game's folder:\n"
+            + "\n".join(moved)
+            + "\nIf they were in the wrong folder before, remove the entry with each fingerprint from the "
+            "files of the game it was in, in registry.json, and run this again. If not, put the videos back."
+        )
 
 
 def refuse_holdout(ws: Workspace) -> None:

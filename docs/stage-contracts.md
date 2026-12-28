@@ -191,9 +191,10 @@ Anything else is rejected, with the reasons. Nothing is repaired silently.
 
 - **Places:** by a hash of the date, first holdout, then tune, and the rest train. Games in `split.never_holdout` are passed over for holdout.
 - **Running it again** adds new games and files. A place that was saved never changes, even if the game's files are gone, which the output says. If a video was replaced by another with the same name, the earlier one stays in the registry too, and the output names the game: what was made from it is still refused.
+- **A video that is now in another game's folder** stops the split, also when two games' videos were swapped. The message lists every such video, the game it was in and its fingerprint. If it was in the wrong folder before, remove the entry with that fingerprint from that game's `files` in `registry.json`, and run the split again. If not, put the video back. The split doesn't choose, because a holdout video could become a train one unnoticed.
 - **Playing order:** `GOPRnnnn`, then `GO01nnnn`, `GO02nnnn` and so on. A game with a single file may have any name.
 - **Skipped,** and named in the output: folders that aren't a date, or have no `.mp4`. Loose files and hidden ones are ignored.
-- **Refused, and nothing is written:** no games, too few to fill tune and holdout and leave one for train, several files in a game not named as a GoPro does, the same video twice, a saved holdout game that is now in `split.never_holdout`, and a registry that can't be read.
+- **Refused, and nothing is written:** no games, too few to fill tune and holdout and leave one for train, several files in a game not named as a GoPro does, the same video twice, a video that is now in another game's folder, a saved holdout game that is now in `split.never_holdout`, and a registry that can't be read.
 
 **Holdout games are refused** by `scout export`, `scout bench`, `scout score-attacks`, `scout score-possession` and `scout score-players`, before any work. A game or clip counts as holdout if one of its files is in a holdout game, if it was cut from one, also through another clip, or if its id is the date or starts with it and `-`. Everything else, such as cutting, labelling and `scout run`, still works on them. Without a registry nothing is refused.
 

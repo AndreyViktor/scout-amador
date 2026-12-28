@@ -408,7 +408,7 @@ def _run_as_colab(line: str, root: Path, dataset: Path, out: Path) -> subprocess
     paths = {
         "/content/scout": root / "scout",
         "/content/ball": dataset,
-        "/content/rfdetr-small-ball": out,
+        "{OUT}": out,
     }
     for colab, here in paths.items():
         assert line.count(colab) == 1, line
