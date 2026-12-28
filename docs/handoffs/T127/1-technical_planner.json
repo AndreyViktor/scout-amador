@@ -1,0 +1,208 @@
+{
+  "version": "0.4.0",
+  "task": "T127",
+  "role": "technical_planner",
+  "criteria": [
+    {
+      "id": "C1",
+      "criterion": "T212/5#R1: a test has a player whose first tracklet is uncertain and a later one has a known team, and a pipeline test has a known team.",
+      "verification": "New test in tests/test_events.py. It fails with team_of_player built from the first tracklet only. With team_of = {} in _possession (pipeline/dag.py), test_corrected_teams_reach_possession_and_events, which already exists, fails: name it in the evidence, add nothing."
+    },
+    {
+      "id": "C2",
+      "criterion": "T404/5#R1: a pipeline test corrects and rejects an event of a player that linking joined.",
+      "verification": "New test in tests/test_corrections.py. It fails with players() in correct_events giving t in place of player_of[t]."
+    },
+    {
+      "id": "C3",
+      "criterion": "T404/5#R2: tests check gap_s, ball_visible_in_gap, confidence and flags of a reviewed event, an event moved to other seconds, and the count of a rejection whose people aren't tracked.",
+      "verification": "tests/test_corrections.py fails with each of: gap 0, visibility 0, confidence medium, flag team_unknown, befores of accepted answers left out of `asked`, and rejections left out of `unplaced`."
+    },
+    {
+      "id": "C4",
+      "criterion": "T216/4#R1: tests hold that both parts of a cut are looked at again, that the earliest of equal splits wins, and the tolerance on the seconds.",
+      "verification": "New cases in tests/test_cuts.py. They fail with parts += [(split, stop)] only, with the latest of equal splits, and without _TOLERANCE in `need`."
+    },
+    {
+      "id": "C5",
+      "criterion": "T216/4#R2: tests notice a team setting missing from _cuts_settings, and a fixed 10 fps in run_cuts.",
+      "verification": "tests/test_cuts.py fails with names, colors or min_ratio left out of `vote`, one at a time, and with 10 in place of ctx.workspace.info.fps."
+    },
+    {
+      "id": "C6",
+      "criterion": "T216/4#R3: a test runs score-players on a last run that has the cuts stage but no cut.",
+      "verification": "New test in tests/test_player_score.py. It fails when score_run gives None for an empty list of cuts."
+    },
+    {
+      "id": "C7",
+      "criterion": "T214/4#R1: a test has a join whose first tracklet changes person before it ends.",
+      "verification": "New test in tests/test_player_score.py: right, wrong and not judged. It fails when _joins compares the first stretch of the first tracklet."
+    },
+    {
+      "id": "C8",
+      "criterion": "T214/4#R3: tests hold which name stays in a tracklet with only short stretches, the long nameless stretch beside it, people_listed without ?, the settings of --config, and boxes that share exactly same_box_iou.",
+      "verification": "New tests in tests/test_player_score.py. They fail with min for max in `longest`, with only [longest] returned, with None counted in people_listed, with 0.5 fixed for same_box_iou or for min_stretch_s in score_run, and with <= for < in _same_boxes."
+    },
+    {
+      "id": "C9",
+      "criterion": "T107/7#R2: tests notice a short holdout or tune, and a file renamed after a split.",
+      "verification": "New tests in tests/test_split.py. They fail with the check on holdout, or on tune, left out of choose_places, and with _gone comparing only names (paths)."
+    },
+    {
+      "id": "C10",
+      "criterion": "T109/4#R1: a test checks what scout moments itself prints.",
+      "verification": "tests/test_moments.py fails with typer.echo left out of the call to cut_moments in cli/main.py."
+    },
+    {
+      "id": "C11",
+      "criterion": "No product code changes, unless a test shows a defect. The evidence says which test caught each wrong version.",
+      "verification": "git diff d8e98f1 HEAD -- src configs is empty, or the evidence describes the defect. docs/evidence/T127.md has one row per wrong version of C1 to C10 with the test that failed, and the ten IDs for the user to mark. The test gate passes."
+    }
+  ],
+  "steps": [
+    "C1, tests/test_events.py, with by_frame and possessions: holders [1]*5+[2]*5+[3]*5, teams {1: uncertain, 2: red, 3: red}, joined {2: 1}. Rows (player, team) are (1, red) and (3, red), and the only event is a pass_candidate.",
+    "C2, tests/test_corrections.py: SceneWithBall([280.0, 100.0], [140.0, 280.0]) run once. Linking gives players {0: 0, 1: 1, 2: 1}, and the one candidate goes from 0 to 1. Take its times from the row, with x 280 and 140. Corrected to a turnover, it still goes from 0 to 1 and is reviewed. Then rejected, events is empty.",
+    "C3, in test_a_corrected_event_stays_reviewed_when_the_stages_run_again, after the first correction: gap_s and ball_visible_in_gap equal the candidate's, confidence is high and flags is ''. Also assert that the candidate's visibility is between 0 and 1, or a fixed value could pass.",
+    "C3, on small tables: corrected_events with the candidate at 0.9-1.5 and the answer event(start=3.0, end=3.5) gives only the reviewed row at 3.0. A rejection (after None) through correct_events gives unplaced 1 when nobody stands at x=100 or 50, and 0 when both do.",
+    "C4, tests/test_cuts.py, in test_where_a_tracklet_is_cut: R4 B7 R5 is cut at [5, 11], and R5 B5 R5 B5 at [5]. In test_the_least_votes_are_a_time_not_a_number_of_frames: cut([(R, 20), (B, 7)], fps=25, min_colour_s=0.28) == [20].",
+    "C5, settings: in test_a_colour_setting_redoes_the_cuts_but_not_tracking, also change names to [red, green], colors (red with a saturation from 100, the others as in the defaults) and min_ratio to 1.6. Each one redoes cuts, teams and after_teams.",
+    "C5, frame rate: turn the body of the two_shirts fixture into a function shirts(tmp_path, monkeypatch, fps, red, blue), which the fixture calls with 10.0, 12, 13. At 30 fps with 20 red frames, 8 blue ones give no cut and 15 give one. Not 14: with 15 votes needed, the best split has 1 red and 14 blue after it, a change of 0.93, so it is cut.",
+    "C6, tests/test_player_score.py: _save_run and _save_cuts with the boxes of _second_run and no cuts, _set_last with the three stages, and the line 'cuts where the shirt changes colour: 0 right, 0 wrong, 0 not judged'.",
+    "C7: tracklet 1 in frames 0-29 is ana, and bia from 10. Tracklet 2 is in frames 30-39, and both are player 1. The join is right if 2 is bia, wrong if 2 is ana, and not judged if 1 has nobody known from 20 on.",
+    "C8, short stretches: tracklet 1 in frames 0-5, joined to 2, which is ana. ana then bia from 4: right. bia then ana from 4: wrong. ana then nobody known from 1 (0.5 s): not judged.",
+    "C8, the rest: a list with ana and None gives people_listed 1. Boxes 10 wide (x2 = 110) over listed ones 20 wide share exactly half, and all get a name.",
+    "C8, --config: let _run_command take more options. On the run 'own', scoring.min_stretch_s 2.5 leaves 0 changes instead of 1. On 'new', whose boxes share 19/21 with the listed ones, scoring.same_box_iou 0.95 finds 0 of 3 people.",
+    "C9, holdout: _split with never_holdout=GAMES[:9] leaves 4 for holdout and enough for the rest. It is refused with 'too few games' and no registry is written.",
+    "C9, tune: split first, then _split(root, tune=6). The saved games keep their places, so tune has 5. It is refused and the registry stays the same. The finding's own example, 13 games with tune 9, doesn't test this check: no game is left for train, which is refused anyway.",
+    "C9, renamed: after a split, GOPR0001.MP4 of HOLDOUT becomes GOPR0002.MP4. The second split keeps PLACES, the game has one file with the new path, and the output has neither 'missing' nor 'replaced'.",
+    "C10, tests/test_moments.py, in test_a_train_game_gives_four_one_second_bursts: result.output has the id of each clip and '2027-01-04 is train: 4 clips of 1 s, 4 new'.",
+    "Try every wrong version of C1 to C10 in a copy of src, tests and configs under $TMPDIR, with PYTHONPATH=src. Never in the repo. Running the six test modules takes about 15 s each time. Write the result in docs/evidence/T127.md, then the state in docs/TASKS.md, docs/status.md and docs/PROGRESS.md."
+  ],
+  "files": [
+    {
+      "path": "tests/test_events.py",
+      "symbols": [
+        "by_frame",
+        "possessions"
+      ],
+      "reason": "C1"
+    },
+    {
+      "path": "tests/test_corrections.py",
+      "symbols": [
+        "test_a_corrected_event_stays_reviewed_when_the_stages_run_again",
+        "corrected_events",
+        "event",
+        "table_of",
+        "boxes"
+      ],
+      "reason": "C2 and C3"
+    },
+    {
+      "path": "tests/test_cuts.py",
+      "symbols": [
+        "test_where_a_tracklet_is_cut",
+        "test_the_least_votes_are_a_time_not_a_number_of_frames",
+        "two_shirts",
+        "redone",
+        "test_a_colour_setting_redoes_the_cuts_but_not_tracking"
+      ],
+      "reason": "C4 and C5"
+    },
+    {
+      "path": "tests/test_player_score.py",
+      "symbols": [
+        "_score",
+        "_boxes",
+        "_run_command",
+        "_save_run",
+        "_save_cuts",
+        "_second_run"
+      ],
+      "reason": "C6, C7 and C8"
+    },
+    {
+      "path": "tests/test_split.py",
+      "symbols": [
+        "_split",
+        "_saved",
+        "GAMES",
+        "PLACES",
+        "HOLDOUT"
+      ],
+      "reason": "C9"
+    },
+    {
+      "path": "tests/test_moments.py",
+      "symbols": [
+        "test_a_train_game_gives_four_one_second_bursts"
+      ],
+      "reason": "C10"
+    },
+    {
+      "path": "docs/evidence/T127.md",
+      "symbols": [],
+      "reason": "Each wrong version with the test that caught it, limits, and the rows for the user",
+      "new": true
+    },
+    {
+      "path": "docs/TASKS.md",
+      "symbols": [],
+      "reason": "State and evidence link of T127"
+    },
+    {
+      "path": "docs/status.md",
+      "symbols": [],
+      "reason": "T127 is no longer next. The user's step in FINDINGS.md also covers its ten rows"
+    },
+    {
+      "path": "docs/PROGRESS.md",
+      "symbols": [],
+      "reason": "State of the task"
+    }
+  ],
+  "patterns": [
+    "docs/evidence/T125.md: the same kind of task, with one table of wrong versions and 'Rows to mark in FINDINGS.md'",
+    "tests/test_linking_stage.py: SceneWithBall, imported inside the test as tests/test_corrections.py already does",
+    "tests/test_player_score.py: test_a_join_with_nobody_known_at_its_edge_is_not_judged and test_the_command_scores_the_cut_tracklets_and_lists_wrong_cuts",
+    "tests/test_split.py: refusals compare the bytes of registry.json before and after"
+  ],
+  "constraints": [
+    "No change in src/ or configs/, unless a test shows a defect. If one does, describe it in the evidence",
+    "Don't touch docs/FINDINGS.md: only the reviewer adds rows, and only a person changes one",
+    "Declare the six test files in test_changes: they exist already",
+    "Made-up games and names only. The repo never says which real games are holdout or tune"
+  ],
+  "dependencies": [
+    "T109, T212, T214, T216 and T404 are DONE",
+    "No new package. test_moments needs ffmpeg, which is installed and works in the sandbox"
+  ],
+  "decisions": [
+    "No RED: today's code is right, so each test is proved by the wrong version it catches",
+    "The second half of T212/5#R1 is already covered: test_corrected_teams_reach_possession_and_events came after the finding and fails when _possession gives no teams",
+    "The third part of T107/7#R2 is out of date: since T124, _gone compares only fingerprints on purpose, and a replaced file stays in the list under the same path. test_every_file_a_video_replaced_stays_in_the_list holds that. No test for the old behaviour",
+    "The wrong version of T214/4#R1 is tried in _joins alone, because _same_person also serves _cuts, whose own test already catches a change there",
+    "No ADR: nothing about how the engine works changes"
+  ],
+  "test_strategy": [
+    "Extend the existing test when it already builds the scene (C3, C4, C5, C10), and add a small one when it doesn't. Commands and the pipeline run only where the wiring is what is tested",
+    "While planning, a draft of all of these passed on today's code (285 tests in the six modules), and each wrong version of C1 to C10 failed at least one. On the tests of d8e98f1 only two were caught: no teams in the pipeline, and _gone by names. The developer repeats it with the final tests",
+    "Affected modules: test_events, test_corrections, test_cuts, test_player_score, test_split and test_moments. All of them pass inside the sandbox"
+  ],
+  "edge_cases": [
+    "0.28 * 25 is a hair above 7 in floats",
+    "Two splits with exactly the same change",
+    "A stretch of nobody known of exactly min_stretch_s, just before a join",
+    "Boxes that share exactly same_box_iou",
+    "A tune that is short while train still has games, which only happens with saved places"
+  ],
+  "invariants": [
+    "The existing tests keep what they assert, and two_shirts gives the same clip as before",
+    "_run_command still checks that the command changes no file and prints no names, so write the settings file before calling it"
+  ],
+  "out_of_scope": [
+    "The other open rows of docs/FINDINGS.md",
+    "Any change to the engine's behaviour or messages"
+  ],
+  "exception": "The task adds tests for behaviour that already exists and is right, so no test can fail for lack of it. A draft of every planned test passed on the code of d8e98f1. Each test is proved instead by the wrong version it catches, tried in a scratch copy and recorded in docs/evidence/T127.md."
+}
