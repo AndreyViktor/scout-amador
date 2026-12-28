@@ -1,0 +1,76 @@
+{
+  "version": "0.4.0",
+  "task": "T126",
+  "role": "reviewer",
+  "verdict": "approved",
+  "summary": "Approved, with one medium and one low finding, neither against a criterion. In a scratch copy I tried nine wrong versions of split.py and the notebooks: each of the three checks of the split removed, only the first video listed, the wrong game named, only equal names compared, a fixed download folder, and no search for a new folder in each notebook. The new or older tests caught all nine. The four modules pass here, 113 tests with none skipped, so both notebooks' training lines ran for real. I repeated the 6 s trial of T124: with the script as it is, both folders stayed in all 22 runs, and with a slower writer none, one or both stayed, each one named. Colab wasn't run, as the evidence says. The user still has to mark the three rows of FINDINGS.md as virou T126.",
+  "criteria": [
+    {
+      "criterion": "C1",
+      "status": "proven",
+      "evidence": "tests/test_notebooks.py: the six cases pass, and the three of a notebook fail when its folder isn't new or its download is fixed. src/scout_amador/pipeline/training.py makes the folder before it trains and writes training.json last, as the fake shell assumes. Colab itself is simulated"
+    },
+    {
+      "criterion": "C2",
+      "status": "proven",
+      "evidence": "tests/test_split.py: test_videos_swapped_between_games_are_refused_and_say_what_to_do follows the message and splits again. It fails without the new check, with only the first video listed, and with the wrong game named"
+    },
+    {
+      "criterion": "C3",
+      "status": "proven",
+      "evidence": "tests/test_split.py: without the check of what is on the disk, test_the_same_video_in_two_games_is_refused fails, and without the last check, test_one_video_saved_under_two_games_and_in_neither_folder_is_still_refused fails. Read in the code: the last check is the old one, over the same files, so nothing refused before is accepted"
+    },
+    {
+      "criterion": "C4",
+      "status": "proven",
+      "evidence": "docs/evidence/T124.md, the 6 s row: my runs gave none, one and both folders, with as many named as stayed, both drafts saved and exit code 0. In _remove of pipeline/draft.py a folder either goes or is named"
+    },
+    {
+      "criterion": "C5",
+      "status": "proven",
+      "evidence": "Read: docs/stage-contracts.md, docs/evidence/T305.md, docs/evidence/T126.md, docs/status.md and the text of both notebooks match the code. A search finds no text that still asks to rename the folder. The three rows for the user are listed, and the gates passed on f2a1799"
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "medium",
+      "category": "implementation_defect",
+      "origin": "planning",
+      "criterion": null,
+      "file": "src/scout_amador/pipeline/split.py",
+      "problem": "If a game's whole folder gets another date, because the first one was wrong, the message leads a holdout game to train. I reproduced it with made-up games: a holdout folder was renamed, the split refused it, I removed its entries as the message says, and the next split saved the same videos as a new train game. The old date stayed as a holdout game with 0 files, so one real holdout game was lost. The new list shows both places, but neither the message nor docs/stage-contracts.md says that the place doesn't go along with the videos. Before T126 this was refused too, without advice. A swap between two games, which is what the task asks for, isn't affected in this way.",
+      "correction": "Say in the message, or at least in docs/stage-contracts.md, that a moved video takes the place of the game it is in now, and that for a folder that only got another date the user changes that game's id in registry.json instead of removing entries. I tried that: the place stays. Test it with a holdout folder that is renamed.",
+      "cause": {
+        "description": "The plan considered videos moved between two saved games, not a folder that becomes a new game, which choose_places gives a place of its own",
+        "basis": "confirmed"
+      }
+    },
+    {
+      "id": "R2",
+      "severity": "low",
+      "category": "incorrect_documentation",
+      "origin": "documentation",
+      "criterion": null,
+      "file": "notebooks/train_rfdetr.ipynb",
+      "problem": "Neither notebook says how to get the weights of an earlier training that weren't downloaded. If the second training crashes, or its cell is run again by mistake, the last cell stops, and the good files of the first are still in /content/rfdetr-small-ball-1. After a restart of the kernel, OUT doesn't exist and the last cell stops with a NameError. The text only says to run the training cell again, which costs hours of GPU, and the first files are lost when the session ends.",
+      "correction": "Add one sentence to the text of the last cell in both notebooks: download before training again, and the files of earlier trainings are in the numbered folders in the Files panel.",
+      "cause": {
+        "description": "OUT names only the newest folder, and the text covers only the newest training",
+        "basis": "confirmed"
+      }
+    }
+  ],
+  "test_changes": [
+    {
+      "path": "tests/test_split.py",
+      "approved": true,
+      "reason": "The tester and the developer only added lines: three tests, a helper and an import. No line that existed changed in either range"
+    },
+    {
+      "path": "tests/test_training.py",
+      "approved": true,
+      "reason": "Only the text that _run_as_colab replaces changed, from the fixed folder to {OUT}, as the notebook's line did. It still has to be there exactly once, and the real training ran with it"
+    }
+  ]
+}
