@@ -1,8 +1,8 @@
 # Set-up for Flexus, the task runner. How to use it: docs/flexus.md
 flexus_version: "0.1.0"
 project: scout-amador
-# The exact Flexus version. After a promotion, copy the new one from `flexus status`.
-runtime: "f78c734a03aa015e02f4b1858a0abeae52986da9"
+# The oldest Flexus version this project accepts. Runs use the active one.
+flexus: ">=0.14"
 profiles: []
 paths:
   architecture: docs/architecture.md

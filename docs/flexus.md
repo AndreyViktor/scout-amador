@@ -19,10 +19,10 @@ From this folder, with everything committed:
 flexus() { PATH="$HOME/.local/bin:$PATH" ../flexus/.venv/bin/python ../flexus-runtime/scripts/flexus-worktree.py "$@"; }
 
 flexus run --project-dir "$PWD" --harness claude-code --tasks T001 --dry-run         # shows the plan, starts nothing
-flexus run --project-dir "$PWD" --harness claude-code --tasks T001 --recoveries 1    # uses the Claude subscription
+flexus run --project-dir "$PWD" --harness claude-code --tasks T001                   # uses the Claude subscription
 ```
 
-`--tasks` takes several IDs. `--recoveries 1` lets it repeat one failed session per task. Each project has one run at a time: a second one here is refused. Runs of other projects don't block it, but they share the usage limit.
+`--tasks` takes several IDs. It repeats up to 2 failed sessions per task by itself. `--recoveries N` changes the 2, and 0 turns it off. Each project has one run at a time: a second one here is refused. Runs of other projects don't block it, but they share the usage limit.
 
 When the usage limit runs out, the run stops, and Flexus's scheduler on this Mac continues it after the reset, up to 5 times per run. `--auto-resume N` changes the 5, and 0 turns it off.
 
@@ -46,4 +46,4 @@ The page only reads, and only this Mac can open it. If the port is taken, add `-
 
 ## After a new version of Flexus
 
-A run uses the version in `flexus.yaml`, even after a newer one is promoted. To move to the new one, copy the active hash that `flexus status` shows into `runtime`, and commit. Do it between runs: a paused task continues with the version it started with.
+Nothing to do here. `flexus.yaml` names the oldest version this project accepts, and a new run uses the active one. A paused task continues with the version it started with. Raise the number only when the project needs something newer. To stay on one version, write it without `>=`, like `"0.14.0"`; it needs that version's tag.

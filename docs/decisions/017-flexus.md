@@ -30,7 +30,7 @@ How to use it: [flexus.md](../flexus.md).
 - No person reads a change before it is on `main`. Undoing one takes a `git revert`.
 - Nobody can edit this folder during a run.
 - A task takes at least four sessions of the Claude subscription.
-- `flexus.yaml` names one exact version of Flexus, so it changes with every promotion.
+- `flexus.yaml` names only the oldest Flexus version accepted, so a promoted version reaches this project without a commit here.
 - Tasks that write to `data/` need a normal session.
 - Two tests can't run inside a session, because its sandbox blocks the Mac's video encoder. Allowing it would weaken the network block. Flexus's own checks still run them.
 
