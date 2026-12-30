@@ -51,7 +51,7 @@ The last two steps of [the plan](plans/attack-clips.md#steps).
 | T118 | BLOCKED | T117 | [AGUARDA_HUMANO] Rent an L4, on Colab or serverless, and run the test and `make check` on it | Evidence has the measured speed and cost, in place of [the estimate](evidence/2026-12-gpu-costs.md), and says whether the tests pass on Linux |
 | T119 | DONE | T112 | `scout draft` leaves nothing behind: `claude` works, temporary files included, in a folder that is always removed, also when it fails or is stopped. One draft left 2.1 GB in `/tmp`: [what happened](evidence/T112.md) | Tests with the fake `claude` show that its temporary files are gone after a good draft, a refused one and an interrupted one. [Evidências](evidence/T119.md) |
 | T120 | DONE | T108 | A clip starts on the frame its id says also in a file whose video starts later than its sound: finding T108/4#R1 in [FINDINGS.md](FINDINGS.md) | A test with a video track that starts 0.1 s late fails before and passes after. [Evidências](evidence/T120.md) |
-| T121 | DEFERRED | T113, T304 | Draft and review the other 94 training bursts, only if T304 or T307 shows that [more labels could help](decisions/026-first-training-set.md) | Every burst is reviewed |
+| T121 | BLOCKED | T113 | [AGUARDA_HUMANO] Draft and review the other 94 training bursts, for [the third training](decisions/030-ball-goal.md). Claude drafts them, with the user's yes for the subscription, and the user reviews | Every burst is reviewed |
 | T122 | DONE | T107, T115 | `scout export` refuses clips of tune games too, not only holdout: training labels come [only from train](evaluation.md#splits). Clips whose game isn't in the split, such as clip01, still export | Tests show that a tune clip and a holdout clip are refused in both formats, with nothing written, and that a train clip and clip01 export. [Evidências](evidence/T122.md) |
 | T123 | DONE | T111 | `scout label` shows the ball moving: it plays the clip with a few seconds of its game before and after, the draft's mark on top, the clip alone in a loop, and slow motion. One key confirms every frame not reviewed yet as the draft says, hidden and out included. A clip without its game on the disk plays without the seconds around it. Several clips can be opened from one list. A prototype the user has reviewed with is in `data/experiments/2026-12-25-video-review/` | Tests cover the server: the video and where the clip starts in it, a clip whose game is missing, and one key that keeps each frame's own visibility and leaves reviewed frames alone. The evidence says what to try by hand. [Evidências](evidence/T123.md) |
 | T124 | DONE | T107, T119, T214, T405 | Fix the defects still open in [FINDINGS.md](FINDINGS.md) that can lose or show something they shouldn't: T107/7#R1, T119/4#R1, T119/4#R3, T214/4#R2 and T405/6#R3. Add the missing tests of T119/4#R2, T120/4#R1 and T217/7#R1 | Each defect has a test that fails before and passes after, or the evidence says how it was checked by hand. FINDINGS.md is up to date. [Evidências](evidence/T124.md) |
@@ -81,7 +81,7 @@ E0 to E2 are in [the table of experiments](roadmap.md#ball-experiments). A chang
 | T214 | DONE | T213 | A command that scores tracking and linking against that list, `labels/players.json`: tracklets per person, wrong joins, and changes of person inside a tracklet. The list belongs to one saved run, so the command also has to score a new run of the same clip, by matching boxes | Evidence has both clips, without anyone's name. [Evidências](evidence/T214.md) |
 | T216 | DONE | T214 | Cut a tracklet where the shirt changes colour for good, because it is probably another person from there on: [what we saw](evidence/T213.md). The parts can then be linked like any others | T214's command shows, on both clips, how many changes of person are left and how many cuts were wrong. [Evidências](evidence/T216.md) |
 | T217 | DONE | T216 | Fewer wrong joins after the cuts by shirt colour. The user decided on 2026-12-25 that linking must not join the two parts of a cut again. Look too at why a cut makes [other wrong joins](evidence/T216.md#every-cut). Don't fit settings to the two clips | T214's command shows, on both clips, right and wrong joins before and after, and no right cut joined again. [Evidências](evidence/T217.md) |
-| T215 | BLOCKED | T206, T208 | [AGUARDA_HUMANO] Set DP-03, the ball recall that ends M3 | It is in an ADR, and no longer pending in CLAUDE.md |
+| T215 | DONE | T206, T208 | Set DP-03, the ball recall that ends M3. The user did, on 2026-12-29 | It is in [an ADR](decisions/030-ball-goal.md), and no longer pending in CLAUDE.md |
 
 ## M3 Ball model v1
 
@@ -98,10 +98,12 @@ E3 to E6 are in [the table of experiments](roadmap.md#ball-experiments).
 | T307 | TODO | T304, T306 | Measure E4 on the tune clips, against E3 | Evidence has it, by game and zone |
 | T308 | DEFERRED | T307 | E5: train D-FINE-S | Evidence has it, by game and zone |
 | T309 | DEFERRED | T307 | E6: merge the candidates of E3 and E4 | Evidence has it, by game and zone |
-| T310 | TODO | T307 | Make the winner the default model, with an ADR | clip01 runs from start to finish with it |
+| T310 | TODO | T315 | Make the best of the three trainings the default model, with an ADR | clip01 runs from start to finish with it |
 | T311 | DONE | – | Score possession, by team and by player, and set the format of its labels | A small example gets the score worked out by hand. [Evidências](evidence/T311.md) |
 | T312 | BLOCKED | T114, T311 | [AGUARDA_HUMANO] Label possession on the holdout clips, in [this format](data-model.md#labels) | Every holdout clip has its labels |
-| T313 | TODO | T310, T312 | The final score on the holdout games, once: the ball by zone, and possession. The score by player also needs the user's [list of who each tracklet is](data-model.md#labels) in that run | Evidence has it, next to DP-03 |
+| T313 | TODO | T310, T312 | The final score on the holdout games, once: the ball by zone, and possession. The score by player also needs the user's [list of who each tracklet is](data-model.md#labels) in that run | Evidence has it, next to [the goal](decisions/030-ball-goal.md) |
+| T314 | BLOCKED | T121, T307 | [AGUARDA_HUMANO] The third training: the better of E3 and E4, on all the reviewed bursts, on Colab. Bring the weights back | The same as for E3 |
+| T315 | TODO | T314 | Measure the third training on the tune clips, against E3 and E4 | Evidence has it, by game and zone, next to [the goal](decisions/030-ball-goal.md) |
 
 ## M4 Full game
 

@@ -24,13 +24,13 @@ Labelled frames from our own games: take them from the external drive, [split th
 
 How far the ball gets without training, in experiments E0–E2 below, and broken tracks linked into players. [Tasks](TASKS.md#m2-tracking-without-training).
 
-**Done when** the ball tracker's gain holds on the 5 tune games, DP-03 is set from those numbers, and linking is measured on tabela and longer_video, which [is done](evidence/T214.md).
+**Done when** the ball tracker's gain holds on the 5 tune games, [the ball goal](decisions/030-ball-goal.md) is set from those numbers, and linking is measured on tabela and longer_video, which [is done](evidence/T214.md).
 
 ## M3 Ball model v1
 
 A ball detector trained on our labels: experiments E3 and E4, and E5–E6 only if their conditions are met. Then one final score on the holdout games, with possession on top. [Tasks](TASKS.md#m3-ball-model-v1).
 
-**Done when** the holdout score meets DP-03 and possession accuracy is known.
+**Done when** the three trainings are measured, the best one has its holdout score next to [the ball goal](decisions/030-ball-goal.md), and possession accuracy is known. A score below the goal doesn't hold M3 back: it becomes a known gap.
 
 ## M4 Full game
 
@@ -53,6 +53,7 @@ All use the same clips, the hit rule in [evaluation.md](evaluation.md), and resu
 | E2 | No training: WASB with its published soccer weights, on crops at native scale | It adds correct candidates in the air or far away that E1 misses |
 | E3 | Train RF-DETR Small on crops of the pitch. Compare one full-width pass with overlapping tiles, same weights | Tiles stay only if they beat the single pass after tracking |
 | E4 | Train WASB on the same clips | It beats E3 in the air or far away |
+| E3 or E4 again | Train the better of the two on all the reviewed bursts | Always done: [why](decisions/030-ball-goal.md) |
 | E5 | Train D-FINE-S, only if E3 beats E4 and detection is still the limit | It beats RF-DETR Small by more than the spread between games |
 | E6 | Merge the candidates of E3 and E4, only if they fail on different frames | Together they beat each alone |
 

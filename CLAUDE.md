@@ -87,7 +87,6 @@ If a task touches one, stop and ask.
 | ID | Decision | Blocks |
 |---|---|---|
 | DP-01 | Notice, legal basis (LGPD), retention, and publishing outside the group. Consent to process the footage is settled | Any pilot, and publishing clips or statistics |
-| DP-03 | The ball recall that ends M3. Set it from M2's numbers | Exit of M3 |
 | DP-04 | The object store for production | Production storage |
 
 ## Done means

@@ -136,6 +136,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | [027](decisions/027-first-ball-training.md) | The ball detector trains on crops from train games, with one command | Accepted |
 | [028](decisions/028-wasb-weights.md) | WASB's published weights are for measuring only | Accepted |
 | [029](decisions/029-wasb-training.md) | WASB trains from nothing, in our own loop, on the clips that RF-DETR trains on | Accepted |
+| [030](decisions/030-ball-goal.md) | The ball goal for M3, and three trainings whatever the first one gives | Accepted |
 
 ## Where later features plug in
 

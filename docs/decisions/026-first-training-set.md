@@ -1,7 +1,7 @@
 # ADR-026: The first training uses 50 bursts
 
 ## Status
-Accepted
+Accepted. [ADR-030](030-ball-goal.md) replaces one point: the other 94 bursts no longer wait for the first result.
 
 ## Date
 2026-12-25

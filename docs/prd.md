@@ -87,7 +87,7 @@ The targets are hypotheses to test, not promises. Definitions are in [evaluation
 | K01 | Calibration | Time to set up a new video | 5 minutes or less | Not started |
 | K02 | Players | Precision and recall by zone | Report every zone | Not measured |
 | K03 | Identity | IDF1 or HOTA, ID switches per minute | 80% of visible time assigned to a player after corrections | Not measured |
-| K04 | Ball | Precision and recall by zone, with gaps shown | To be set: DP-03 | [Baseline, stock model](evidence/2026-12-detector-benchmark.md) |
+| K04 | Ball | Precision and recall by zone, with gaps shown | [The goal for M3](decisions/030-ball-goal.md) | [Baseline, stock model](evidence/2026-12-detector-benchmark.md) |
 | K05 | Passes | Precision, for the event and for its author | 80% or more | Not measured |
 | K06 | Passes | Recall, for the event and for its author | 65% or more | Not measured |
 | K07 | Shots | Precision and recall | Set after a baseline | Not measured |
