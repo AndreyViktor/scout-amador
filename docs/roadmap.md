@@ -61,11 +61,22 @@ All use the same clips, the hit rule in [evaluation.md](evaluation.md), and resu
 
 Put off: adaptive detection (it saves cost, which isn't the bottleneck), optical flow, and TrackNetV3.
 
+## After the ball
+
+Agreed with the user on 2026-12-30. These come after M3, in this order. They have no tasks yet, and don't change the order of M3 to M5.
+
+1. **A higher camera, tried on one game.** Players should hide each other less, which helps identity. It is a first look at the gain, before talking to any venue. The models trained on today's footage have to be measured again on the new angle, and maybe trained on some of it.
+2. **Pitch calibration.** It opens distance, speed and heatmaps: [what it needs](decisions/014-pixel-coordinates.md).
+3. **Identity through a whole game.** The engine joins what it is sure of, and a person confirms the doubts by name.
+4. **Statistics per player,** on top of 2 and 3.
+5. **Two cameras, as an option for partner venues.** Never required: [the product works with one](prd.md#out-of-scope). It needs the two videos synchronised, the two sides joined, and players followed from one to the other.
+
+We keep training on the footage we have, which is the harder case. A better camera is a gain on top, not something to wait for.
+
 ## Later
 
 Each is a new stage or a layer above games: [where they plug in](architecture.md#where-later-features-plug-in).
-- Calibration, then distance, speed and heatmaps.
-- Statistics and profiles per player.
+- Player profiles over time.
 - Highlights beyond attack clips.
 - Line-ups and identity across games, then balanced teams.
 - The app.
