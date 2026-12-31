@@ -12,15 +12,27 @@ Linking joins tracklets by position, time, team and torso colour ([ADR-016](016-
 The user's view is that height and skin colour aren't biometrics here: at this resolution they can't identify anyone. They only say which of a few players on the pitch a person looks more like.
 
 ## Decision
-When it isn't clear which player a tracklet belongs to, the engine may compare:
+While a game is analysed, the engine may keep a temporary profile of each player, made from many frames, and compare it with a tracklet when it isn't clear whose it is. The profile may have:
 
 - **Clothes other than the vest:** shorts, socks, boots, and what is worn under the vest.
 - **Height,** between people in the same zone of the pitch, where the image has the same scale. This needs no calibration.
-- **Skin colour,** as a comparison of the image's colours.
+- **Skin colour,** as a colour measured in the image, never as a category.
+
+**The cues have an order, from the most reliable to the least.** The next one is used only while the answer isn't clear:
+
+1. Position, time and vest colour, as today.
+2. Shorts, then the other clothes.
+3. Height in the same zone.
+4. Skin colour.
+
+- The engine stops when one player is clearly ahead of the others.
+- A later cue can't overrule an earlier one. If two clearly disagree, it is a doubt for a person.
+- The order is a first guess. The test below can change it.
+- A profile is made only from stretches where the engine is sure who it is. Otherwise one wrong join would spoil it.
 
 **The limits, for skin colour and height:**
-- The comparison is temporary. It settles one doubt, within one game, and neither the values nor the comparison are saved.
-- Nothing about skin or race is ever written as a label, in any table, profile or report.
+- They are kept only while the game is analysed, which ends when its doubts are answered. Then they are deleted. They stay apart from the game's tables, and never go into a report, an export or a player's lasting profile.
+- Nothing about skin or race is ever written as a label, anywhere.
 - It is never used to recognise someone in another game.
 
 **Each cue has to earn its place.** They are tried one at a time against the lists of who is who, and only those that lower the errors stay. When it still isn't clear, the doubt goes to a person, as today.
@@ -31,11 +43,12 @@ When it isn't clear which player a tracklet belongs to, the engine may compare:
 
 ### Positive
 - Players of one team can be told apart by more than where they are.
+- A profile from many frames is steadier than one look, and later stages don't need the video.
 
 ### Negative
 - Only two short clips have a list of who is who, so the first test is a sign, not a proof.
 - Skin is a few pixels, and shade and blur change its colour. Height misleads when someone bends or is half hidden.
-- Stages talk through saved tables, and only `detect` reads the full video. A comparison that isn't saved needs another way to see the pixels, which has to be designed first.
+- The temporary profile needs a place of its own and a sure way to be deleted, also when a run stops halfway. Running the game again after that means measuring again.
 
 ### Neutral
 - DP-01, the legal basis for pilots, has to cover this use.
@@ -44,5 +57,6 @@ When it isn't clear which player a tracklet belongs to, the engine may compare:
 
 | Option | Why rejected |
 |--------|-------------|
+| Every cue at once, with equal weight | A weak cue, such as skin colour in the shade, could outvote a strong one. |
 | Clothes only | Players may wear the same, and then nothing is left to compare. |
-| Save skin colour with the player, like the torso colour | Not needed to settle a doubt, and data about racial origin is sensitive under the LGPD. |
+| Keep skin colour and height after the game | Not needed once the doubts are settled, and data about racial origin is sensitive under the LGPD. |

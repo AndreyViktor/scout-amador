@@ -62,7 +62,7 @@ R08 was "medium" in the older documents. It is high now, because clips leave the
 **Minimum policy**
 - Footage is never committed to git. It stays in OneDrive and on the development machine.
 - Footage may go to Claude for drafting, and to GPUs we rent (Colab, serverless L4). It goes to no other service.
-- No face recognition or other biometrics. Identity comes from the line-up, the team and tracking. Clothes, height and skin colour may be compared for a moment to settle a doubt, and what is seen of the body isn't saved: [the limits](decisions/031-telling-players-apart.md).
+- No face recognition or other biometrics. Identity comes from the line-up, the team and tracking. Clothes, height and skin colour may be compared to settle a doubt. Height and skin colour are kept only while the game is analysed, then deleted: [the limits](decisions/031-telling-players-apart.md).
 - No number without its origin, and none when confidence is too low.
 - No public rankings by default, and no belittling language such as "bad player".
 - Players can ask for correction or deletion.

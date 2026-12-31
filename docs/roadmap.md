@@ -68,7 +68,7 @@ Agreed with the user on 2026-12-30. These come after M3, in this order. They hav
 1. **A higher camera, tried on one game.** Players should hide each other less, which helps identity. It is a first look at the gain, before talking to any venue. The models trained on today's footage have to be measured again on the new angle, and maybe trained on some of it.
 2. **Pitch calibration.** It opens distance, speed and heatmaps: [what it needs](decisions/014-pixel-coordinates.md).
 3. **Identity through a whole game.** The engine joins what it is sure of, and a person confirms the doubts by name. Two things to try, on the clips with a list of who is who:
-   - Clothes other than the vest, height and skin colour, one at a time, [within limits](decisions/031-telling-players-apart.md).
+   - Clothes other than the vest, height and skin colour, in a temporary profile of each player, from the most reliable cue to the least, [within limits](decisions/031-telling-players-apart.md).
    - A language model that reads images, answering the review queue before a person does. It sees only the seconds behind each doubt, its answers are suggestions, and it is Claude or an open model on our Mac or a rented GPU ([privacy](risks-and-hypotheses.md#privacy)).
 4. **Statistics per player,** on top of 2 and 3.
 5. **Two cameras, as an option for partner venues.** Never required: [the product works with one](prd.md#out-of-scope). It needs the two videos synchronised, the two sides joined, and players followed from one to the other.
