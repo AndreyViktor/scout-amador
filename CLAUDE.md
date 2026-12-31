@@ -77,7 +77,7 @@ Agents in `.claude/agents/`: `architect` (plans), `reviewer` (before a commit), 
 - Tune on holdout games.
 - Add `ultralytics` or another AGPL dependency.
 - Write a measured number outside `docs/evidence/`.
-- Add face recognition or other biometrics.
+- Add face recognition or other biometrics. A temporary comparison to settle a doubt is allowed, [within limits](docs/decisions/031-telling-players-apart.md).
 - Change the lab.
 
 ## Pending decisions

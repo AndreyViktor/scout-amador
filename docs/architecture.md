@@ -137,6 +137,7 @@ Modules import `core` and their own libraries, never each other. Only `pipeline/
 | [028](decisions/028-wasb-weights.md) | WASB's published weights are for measuring only | Accepted |
 | [029](decisions/029-wasb-training.md) | WASB trains from nothing, in our own loop, on the clips that RF-DETR trains on | Accepted |
 | [030](decisions/030-ball-goal.md) | The ball goal for M3, and three trainings whatever the first one gives | Accepted |
+| [031](decisions/031-telling-players-apart.md) | Clothes, height and skin colour may settle a doubt between players | Accepted |
 
 ## Where later features plug in
 
